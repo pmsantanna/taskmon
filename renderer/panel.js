@@ -398,7 +398,7 @@
     const ids = areaOf(zsel);
     const caught = ids.filter((id) => state.dex.caught[id]).length;
     const [dName, dColor] = diffOf(zsel);
-    const showLabels = F.s >= 13;
+    const showLabels = F.s >= 11; // afastado demais: só os pontos
     // regiões (retângulos de terra), grade e nomes
     const regionsSvg = G.REGIONS.map((r) => {
       const a = areas[r.id];
