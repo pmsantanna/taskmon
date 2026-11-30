@@ -358,11 +358,28 @@
     return Object.entries(z.pool).sort((a, b) => b[1] - a[1]).map(([id]) => id)
       .filter((id) => !G.SPECIES[id].legendary || state.dex.seen[id]).slice(0, 4);
   }
-  /** Enquadramento: retângulo em células -> escala (px por célula) e deslocamento, centralizado. */
+  /**
+   * Enquadramento: retângulo em células -> escala (px por célula) que cabe tudo, com o centro. Por cima,
+   * o zoom (ui.mapZoom, ×) e o arrasto (ui.mapPan, em células) dos botões/mouse.
+   */
+  const MAP_S_MIN = 3, MAP_S_MAX = 40;
+  let lastMapFrame = null; // pro arrasto e a roda do mouse
   function mapFrame(b) {
     const w = Math.max(1, b[2] - b[0]), h = Math.max(1, b[3] - b[1]);
-    const s = Math.min(24, MAP_W / w, MAP_H / h);
-    return { s, ox: (MAP_W - w * s) / 2 - b[0] * s, oy: (MAP_H - h * s) / 2 - b[1] * s };
+    const base = Math.min(16, MAP_W / w, MAP_H / h);
+    const s = Math.max(MAP_S_MIN, Math.min(MAP_S_MAX, base * (ui.mapZoom || 1)));
+    const pan = ui.mapPan || [0, 0];
+    const cx = (b[0] + b[2]) / 2 + pan[0], cy = (b[1] + b[3]) / 2 + pan[1];
+    return (lastMapFrame = { s, base, cx, cy, bcx: (b[0] + b[2]) / 2, bcy: (b[1] + b[3]) / 2, ox: MAP_W / 2 - cx * s, oy: MAP_H / 2 - cy * s });
+  }
+  /** Zoom pra escala s mantendo o ponto (mx, my) do mapa parado. */
+  function mapZoomAt(s, mx = MAP_W / 2, my = MAP_H / 2) {
+    const F = lastMapFrame;
+    if (!F) return null;
+    s = Math.max(MAP_S_MIN, Math.min(MAP_S_MAX, s));
+    const wx = (mx - F.ox) / F.s, wy = (my - F.oy) / F.s; // célula embaixo do ponto
+    const ox = mx - wx * s, oy = my - wy * s;
+    return { mapZoom: s / F.base, mapPan: [(MAP_W / 2 - ox) / s - F.bcx, (MAP_H / 2 - oy) / s - F.bcy] };
   }
   function viewMapa() {
     const open = G.unlockedZones(state).map((z) => z.id);
@@ -372,7 +389,7 @@
     const vreg = G.REGIONS.find((r) => r.id === viewId) || null; // null = mundo todo
     const areas = Object.fromEntries(G.REGIONS.map((r) => [r.id, G.regionArea(r)]));
     const all = Object.values(areas);
-    const bounds = vreg ? [areas[vreg.id][0] - 1, areas[vreg.id][1] - 1.5, areas[vreg.id][2] + 1, areas[vreg.id][3] + 1] : [Math.min(...all.map((a) => a[0])) - 1, Math.min(...all.map((a) => a[1])) - 1, Math.max(...all.map((a) => a[2])) + 1, Math.max(...all.map((a) => a[3])) + 1];
+    const bounds = vreg ? [areas[vreg.id][0] - 2, areas[vreg.id][1] - 2.5, areas[vreg.id][2] + 2, areas[vreg.id][3] + 2] : [Math.min(...all.map((a) => a[0])) - 1, Math.min(...all.map((a) => a[1])) - 1, Math.max(...all.map((a) => a[2])) + 1, Math.max(...all.map((a) => a[3])) + 1];
     const F = mapFrame(bounds);
     const P = (x, y) => [Math.round(F.ox + x * F.s), Math.round(F.oy + y * F.s)];
     const regLocked = (z) => G.regionOf(z).locked;
@@ -452,7 +469,7 @@
         <button class="tab tab-off" data-cmd="mmenu" style="height:40px;min-width:200px;justify-content:space-between;padding:0 12px" aria-haspopup="listbox" aria-expanded="${!!ui.mapMenu}">
           <span style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span style="font-size:13px;line-height:1;color:#ead9b0">${esc(optName(vreg))}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${optSub(vreg)}</span></span>
           <span style="font-size:12px;color:#e0a040">${ui.mapMenu ? '▲' : '▼'}</span></button>
-        <span style="margin-left:auto;font-size:12px;color:#8a8f86;line-height:1.2;text-align:right">${vreg ? 'Escolha MUNDO pra ver tudo' : 'Clique numa região pra aproximar'}</span>
+        <span style="margin-left:auto;font-size:12px;color:#8a8f86;line-height:1.2;text-align:right">Arraste pra mover<br>${vreg ? 'Roda do mouse: zoom' : 'Clique numa região pra aproximar'}</span>
         ${menu}
       </div>
       <div class="inset map"><div style="position:absolute;left:0;top:0;width:${MAP_W}px;height:${MAP_H}px;overflow:hidden">
@@ -469,7 +486,8 @@
           <g transform="translate(414 318)" pointer-events="none"><path d="M0 -16L5 0L0 -3L-5 0Z" fill="#8a2e24"/><path d="M0 16L5 0L0 3L-5 0Z" fill="#3a3428"/><text x="-4" y="-20" font-family="Silkscreen, monospace" font-size="10" fill="#3a3428">N</text></g>
         </svg>
         ${nodes}${flag}
-      </div>${vreg && vreg.locked ? '<div style="position:absolute;left:0;right:0;top:150px;text-align:center;pointer-events:none"><span class="ss" style="background:#0a0c0e;color:#ead9b0;font-size:15px;letter-spacing:2px;padding:6px 12px">🔒 REGIÃO BLOQUEADA</span></div>' : ''}</div>
+      </div>
+      <div class="mapzoom"><button class="sq" data-cmd="mzoom" data-z="in" title="Aproximar" aria-label="Aproximar">+</button><button class="sq" data-cmd="mzoom" data-z="out" title="Afastar" aria-label="Afastar">−</button><button class="sq" data-cmd="mzoom" data-z="fit" title="Enquadrar tudo" aria-label="Enquadrar tudo"><svg width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges"><path d="M0 0h3v1H1v2H0zM4 0h3v3H6V1H4zM0 4h1v2h2v1H0zM6 4h1v3H4V6h2z" fill="currentColor"/></svg></button></div>${vreg && vreg.locked ? '<div style="position:absolute;left:0;right:0;top:150px;text-align:center;pointer-events:none"><span class="ss" style="background:#0a0c0e;color:#ead9b0;font-size:15px;letter-spacing:2px;padding:6px 12px">🔒 REGIÃO BLOQUEADA</span></div>' : ''}</div>
       <div class="inset zinfo">
         <div style="display:flex;align-items:center;gap:8px"><h3 class="ss sh" style="margin:0;font-size:15px;font-weight:400;letter-spacing:1px;color:#ead9b0">${esc(zsel.name.toUpperCase())}</h3>
           <span class="diff" style="background:${dColor}">${dName}</span>${wild ? `<span class="ss gold" style="margin-left:auto;font-size:13px">NV ${zsel.levels[0]}–${zsel.levels[1]}</span>` : ''}</div>
@@ -906,8 +924,17 @@
       case 'buyTm': send({ type: 'buyTm', tm: d.id }); break;
       case 'teachPick': modalState.teaching = modalState.teaching === d.uid ? null : d.uid; renderModal(); break;
       case 'teach': send({ type: 'teachTm', tm: d.id, uid: d.uid, replace: d.replace || null }); modalState.teaching = null; break;
-      case 'zsel': set({ zone: d.id, mapMenu: false }); break;
-      case 'mview': set({ mapView: d.id === 'mundo' ? 'mundo' : d.id, mapMenu: false }); break;
+      case 'zsel': if (!mapDragged) set({ zone: d.id, mapMenu: false }); break;
+      case 'mview':
+        if (mapDragged) break; // foi arrasto, não clique
+        set({ mapView: d.id === 'mundo' ? 'mundo' : d.id, mapMenu: false, mapZoom: 1, mapPan: [0, 0] });
+        break;
+      case 'mzoom': {
+        const F = lastMapFrame;
+        if (d.z === 'fit' || !F) set({ mapZoom: 1, mapPan: [0, 0] });
+        else set(mapZoomAt(d.z === 'in' ? F.s * 1.5 : F.s / 1.5) || {});
+        break;
+      }
       case 'mmenu': set({ mapMenu: !ui.mapMenu }); break;
       case 'zone': send({ type: 'zone', id: d.id }); break;
       case 'buy': send({ type: 'buy', item: d.item, qty: Number(d.qty) }); break;
@@ -977,6 +1004,42 @@
     }
   }
   document.addEventListener('click', onClick);
+
+  // Mapa: arrastar move (prévia com transform, grava ao soltar); roda do mouse dá zoom no ponto do cursor.
+  let mapDrag = null, mapDragged = false;
+  document.addEventListener('mousedown', (e) => {
+    const m = e.target.closest('.map');
+    if (!m || e.button !== 0 || e.target.closest('.mapzoom')) return;
+    mapDrag = { x: e.clientX, y: e.clientY, el: m.firstElementChild, moved: false };
+    mapDragged = false;
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!mapDrag) return;
+    const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
+    if (!mapDrag.moved && Math.hypot(dx, dy) < 4) return;
+    mapDrag.moved = true;
+    mapDrag.el.style.transform = `translate(${dx}px, ${dy}px)`;
+    mapDrag.el.style.cursor = 'grabbing';
+  });
+  document.addEventListener('mouseup', (e) => {
+    if (!mapDrag) return;
+    const d = mapDrag;
+    mapDrag = null;
+    if (!d.moved || !lastMapFrame) return;
+    mapDragged = true; // o click que vem logo depois não seleciona nada
+    setTimeout(() => { mapDragged = false; }, 0);
+    const F = lastMapFrame, pan = ui.mapPan || [0, 0];
+    Object.assign(ui, { mapPan: [pan[0] - (e.clientX - d.x) / F.s, pan[1] - (e.clientY - d.y) / F.s] });
+    saveUi(); rerender();
+  });
+  document.addEventListener('wheel', (e) => {
+    const m = e.target.closest('.map');
+    if (!m || !lastMapFrame) return;
+    e.preventDefault();
+    const r = m.getBoundingClientRect();
+    const z = mapZoomAt(lastMapFrame.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - r.left, e.clientY - r.top);
+    if (z) { Object.assign(ui, z); saveUi(); rerender(); }
+  }, { passive: false });
   document.addEventListener('change', (e) => {
     const ds = e.target.dataset || {};
     if (ds.f !== undefined) { boxFilter[ds.f] = e.target.value; rerender(); return; }

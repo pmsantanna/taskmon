@@ -216,7 +216,8 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
     a mochila (Itens, Segurar, MTs; em lista ou grade) e atalhos pra Baú, Creche, Golpes, Dex, Mapa e Loja.
   - **MAPA**: um mapa só, do mundo inteiro, com as regiões como áreas dele (as bloqueadas em cinza
     listrado, sem viagem). O seletor de cima dá zoom numa região ou mostra o **MUNDO** todo; no mundo,
-    clicar numa região aproxima nela. Cada lugar é um ponto ligado por caminhos (azul = caminho de
+    clicar numa região aproxima nela. Botões **+**, **−** e **enquadrar** no canto do mapa; arraste pra
+    mover e use a roda do mouse pra dar zoom no ponto do cursor. Cada lugar é um ponto ligado por caminhos (azul = caminho de
     água, que pode ligar regiões): cidade é quadrado, rota/caverna/água/lugar é círculo.
     Embaixo: dificuldade, nível, bichos da área e **VIAJAR**. No modo debug aparece a grade numerada,
     pra posicionar os lugares no `regions.js`.
