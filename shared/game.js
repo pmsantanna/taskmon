@@ -299,6 +299,14 @@
     }
     z.pool = pool;
   }
+  /** Retângulo da região no mapa do mundo, em células: area do regions.js ou a volta dos lugares + margem. */
+  function regionArea(r) {
+    if (Array.isArray(r.area) && r.area.length === 4) return r.area;
+    const zs = ZONES.filter((z) => z.region === r.id);
+    if (!zs.length) return [0, 0, 1, 1];
+    const xs = zs.map((z) => z.at[0]), ys = zs.map((z) => z.at[1]);
+    return [Math.min(...xs) - 2, Math.min(...ys) - 2, Math.max(...xs) + 2, Math.max(...ys) + 2];
+  }
   const START_ZONE = (zoneById(REGIONS[0].start) || ZONES.find(hasWild) || ZONES[0]).id;
   const FIRST_WILD = ZONES.find((z) => hasWild(z) && !regionOf(z).locked) ||
     ZONES.find(hasWild) || {
@@ -2012,6 +2020,7 @@
     START_ZONE,
     zoneById,
     regionOf,
+    regionArea,
     biomeOf,
     hasWild,
     zoneMatches,

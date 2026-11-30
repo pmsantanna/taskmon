@@ -147,6 +147,12 @@ nav.menu { height: 56px; flex-shrink: 0; display: flex; justify-content: center;
 .mlbl { position: absolute; width: 150px; display: flex; flex-direction: column; gap: 2px; text-shadow: 2px 0 0 #e2dbc4, -2px 0 0 #e2dbc4, 0 2px 0 #e2dbc4, 0 -2px 0 #e2dbc4; pointer-events: none; }
 .mlbl b { font-family: 'Silkscreen', monospace; font-weight: 400; font-size: 11px; color: #2a251c; line-height: 1; white-space: nowrap; }
 .mlbl span { font-size: 12px; font-weight: 600; color: #4a4030; line-height: 1; white-space: nowrap; }
+.mapmenu { position: absolute; left: 10px; top: 46px; width: 240px; padding: 4px; display: flex; flex-direction: column; gap: 4px; z-index: 10; box-shadow: 0 4px 0 rgba(0,0,0,.5); }
+.mapmenu .mm { display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 32px; padding: 0 10px; background: #262c32; border: 2px solid #0a0c0e; color: #a8b0a8; font-size: 12px; }
+.mapmenu .mm .ss { font-size: 12px; letter-spacing: 1px; color: #ead9b0; }
+.mapmenu .mm.on { background: #e0a040; color: #1b1608; }
+.mapmenu .mm.on .ss { color: #1b1608; }
+.mapmenu .mm:hover { filter: brightness(1.15); }
 .zinfo { height: 150px; flex-shrink: 0; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .diff { font-family: 'Silkscreen', monospace; color: #0a0c0e; border: 1px solid #0a0c0e; font-size: 10px; letter-spacing: 1px; padding: 2px 5px; line-height: 1.1; }
 .acell { width: 44px; height: 44px; box-sizing: border-box; border: 2px solid #0a0c0e; display: flex; align-items: center; justify-content: center; position: relative; }

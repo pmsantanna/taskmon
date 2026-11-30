@@ -214,8 +214,10 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
     de usar itens de esforço), os 4 golpes, a descrição do escolhido e o que aprende em breve.
   - **EQUIPE**: vitrine do bicho escolhido (natureza, genes, item segurado, líder/Baú), os 6 da equipe,
     a mochila (Itens, Segurar, MTs; em lista ou grade) e atalhos pra Baú, Creche, Golpes, Dex, Mapa e Loja.
-  - **MAPA**: uma aba por região (as bloqueadas aparecem em cinza, sem viagem). Cada lugar é um ponto
-    ligado por caminhos (azul = caminho de água): cidade é quadrado, rota/caverna/água/lugar é círculo.
+  - **MAPA**: um mapa só, do mundo inteiro, com as regiões como áreas dele (as bloqueadas em cinza
+    listrado, sem viagem). O seletor de cima dá zoom numa região ou mostra o **MUNDO** todo; no mundo,
+    clicar numa região aproxima nela. Cada lugar é um ponto ligado por caminhos (azul = caminho de
+    água, que pode ligar regiões): cidade é quadrado, rota/caverna/água/lugar é círculo.
     Embaixo: dificuldade, nível, bichos da área e **VIAJAR**. No modo debug aparece a grade numerada,
     pra posicionar os lugares no `regions.js`.
   - **Cidades** não têm bichos selvagens: a equipe só passeia e descansa (e acha itens no chão).
@@ -287,8 +289,9 @@ As duas conversam via BroadcastChannel e salvam no localStorage.
 ## Mexendo no jogo
 
 - **Novo lugar**: adicione em `ZONES` no `shared/regions.js` (o formato está explicado no topo do
-  arquivo): `kind`, `at: [coluna, linha]` (grade 25×20), `links`, `biome`, `unlock`, `levels`, `pool`.
-  Nova região: um item em `REGIONS` (com `locked: true` pra deixar bloqueada).
+  arquivo): `kind`, `at: [coluna, linha]` (grade global do mundo), `links`, `biome`, `unlock`, `levels`,
+  `pool`. Nova região: um item em `REGIONS` (com `locked: true` pra deixar bloqueada); a área dela no
+  mapa é a volta dos seus lugares, ou `area: [col1, lin1, col2, lin2]`.
 - **Nova criatura**: adicione em `SPECIES` (game.js), desenhe a grade em `SPRITES` (sprites.js),
   coloque em `SPECIES_ORDER`, no `pool` de alguma zona e dê uma lista em `LEARNSETS` (moves.js).
 - **Novo golpe**: adicione em `MOVES` (moves.js) e coloque no `LEARNSETS` de quem aprende.
