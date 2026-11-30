@@ -944,9 +944,54 @@
   }
   const drawPonds = () => { for (const { e, sx } of visibleEvents()) if (e.kind === 'pond') drawPond(e, sx); };
 
+  /** Item no chão: a cápsula de item (com um brilho) ou, se escondido, só um brilho piscando. */
+  const ITEM_Y = FEET + 2; // base do item no chão
+  function drawGroundItem(e, sx, lift = 0, alpha = 1) {
+    const cx = snap(sx + e.w / 2);
+    const tw = Math.floor(sim.anim * 2.5 + e.roll * 4) % 4; // brilho piscando
+    if (!e.hidden) {
+      const sheet = A.item(G.DEFAULT_BALL), box = sheetBox(sheet);
+      const kk = box.h <= 12 ? 2 : 20 / box.h; // pixel de arte = 2 px do design
+      const w = box.w * kk, h = box.h * kk;
+      const x = snap(cx - w / 2), y = snap(ITEM_Y - h - lift);
+      if (!lift) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x + 2, ITEM_Y - 2, w - 4, 2); } // sombra
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sheet.src, box.x, box.y, box.w, box.h, x, y, w, h);
+      ctx.globalAlpha = 1;
+      if (!lift && tw === 0) { ctx.fillStyle = '#fffbe0'; ctx.fillRect(x + 4, y + 2, 2, 2); ctx.fillRect(x + 2, y + 4, 6, 2); ctx.fillRect(x + 4, y + 6, 2, 2); }
+      return;
+    }
+    if (lift) return;
+    // escondido: brilho em cruz que pisca (maior/menor)
+    const y = ITEM_Y - 6;
+    ctx.fillStyle = tw === 2 ? '#f8e070' : '#fffbe0';
+    if (tw === 1 || tw === 3) ctx.fillRect(cx - 1, y - 1, 2, 2);
+    else { ctx.fillRect(cx - 1, y - 5, 2, 10); ctx.fillRect(cx - 5, y - 1, 10, 2); }
+  }
+  /** Itens do chão que ainda não foram pegos (o que está sendo pego anima no drawEventFx). */
+  const drawGroundItems = () => {
+    for (const { e, sx } of visibleEvents()) if (e.kind === 'item' && !sim.doneEvents.has(e.key)) drawGroundItem(e, sx);
+  };
+
+  /** Dá um item do loot ([id, peso]) e devolve o nome. 'coins' = moedas pelo nível da zona. */
+  function grantLoot(loot, mult = 1) {
+    const ok = (loot || []).filter(([id]) => id === 'coins' || G.SHOP[id] || G.HELD[id]);
+    const id = ok.length ? WLD.pickLoot(Math.random, ok) : 'coins';
+    if (id === 'coins') {
+      const zone = G.ZONES.find((z) => z.id === state.zone) || G.ZONES[0];
+      const coins = Math.round(((zone.levels[0] + zone.levels[1]) * 2 + Math.random() * 20) * mult);
+      state.coins += coins;
+      return `${coins} moedas`;
+    }
+    state.items[id] = (state.items[id] || 0) + 1;
+    G.today(state).items++;
+    return (G.SHOP[id] || G.HELD[id]).name;
+  }
+
   // ---------- Eventos do caminho ----------
   // Quando a frente do líder chega num evento, a caminhada para e o evento roda (fase 'event').
   // Pescaria: lança a linha na poça, espera, fisga e sai um bicho (luta), um item ou nada.
+  // Item no chão: o líder para, pega (a cápsula sobe e some) e ganha um item do loot da zona.
   function checkEvents() {
     if (!state.starterChosen) return;
     for (const { e, sx } of visibleEvents()) {
@@ -961,12 +1006,28 @@
       setPhase('event');
       bubble('lead', '· · ·', { accent: '#3a6a9a', color: '#c8e4ff', life: 99 });
       log(`${name(G.getLead(state))} achou uma poça de ${e.liquid === 'lava' ? 'lava' : 'água'} e jogou a linha.`);
+    } else if (e.kind === 'item') {
+      sim.event = { ...e, t: 0, done: false };
+      setPhase('event');
+      bubble('lead', e.hidden ? '?' : '!', { accent: '#e0a040', color: '#f8e070', life: 0.5 });
     }
   }
   function updateEvent(dt) {
     const ev = sim.event;
     if (!ev) { setPhase('walk'); return; }
     ev.t += dt;
+    if (ev.kind === 'item') {
+      if (!ev.done && ev.t >= 0.8) {
+        ev.done = true;
+        const msg = grantLoot(ev.loot, ev.hidden ? 2 : 1);
+        bubble('lead', 'ACHOU!', { accent: '#e0a040', color: '#e0a040', life: 1.2 });
+        toast(`${ev.hidden ? 'Achou escondido' : 'Achou'}: ${msg}!`, 3, { kind: 'success' });
+        log(`${name(G.getLead(state))} achou ${msg}.`);
+        save(); sync();
+      }
+      if (ev.t >= 1.8) { sim.event = null; setPhase('walk'); }
+      return;
+    }
     if (!ev.bit && ev.t >= ev.biteAt) { ev.bit = true; bubble('lead', '!', { accent: '#c0402e', color: '#e06a52', life: 0.7 }); }
     if (ev.bit && !ev.done && ev.t >= ev.biteAt + 0.6) {
       ev.done = true;
@@ -979,20 +1040,10 @@
         startEncounter(wild, pondX);
         return;
       }
-      if (r < 0.85) { // um item
-        const zone = G.ZONES.find((z) => z.id === state.zone) || G.ZONES[0];
-        let msg;
-        if (ev.liquid === 'lava' && Math.random() < 0.08) { state.items.pedra_fogo = (state.items.pedra_fogo || 0) + 1; msg = 'Pedra de Fogo'; }
-        else if (Math.random() < 0.4) {
-          const ball = ['poke-ball', 'poke-ball', 'great-ball', 'lure-ball', 'dive-ball', 'ultra-ball'][Math.floor(Math.random() * 6)];
-          state.items[ball] = (state.items[ball] || 0) + 1; msg = G.SHOP[ball].name;
-        } else {
-          const coins = Math.round((zone.levels[0] + zone.levels[1]) * 2 + Math.random() * 20);
-          state.coins += coins; msg = `${coins} moedas`;
-        }
+      if (r < 0.85) { // um item (loot da poça em shared/world.js)
+        const msg = grantLoot(ev.loot);
         bubble('lead', 'PESCOU!', { accent: '#e0a040', color: '#e0a040', life: 1.4 });
         toast(`Pescou: ${msg}!`, 3, { kind: 'success' });
-        G.today(state).items++;
       } else {
         bubble('lead', 'NADA…', { accent: '#6a6f66', color: '#a8b0a8', life: 1.4 });
       }
@@ -1001,7 +1052,16 @@
     }
     if (ev.done && ev.t >= ev.endAt) { sim.event = null; setPhase('walk'); }
   }
-  /** Vara e linha da pescaria (desenho por cima dos bichos). */
+  /** Desenho do evento por cima dos bichos: a cápsula subindo ao pegar o item, ou a vara de pesca. */
+  function drawEventFx() {
+    const ev = sim.event;
+    if (ev && ev.kind === 'item' && ev.t >= 0.35 && ev.t < 0.9) {
+      const k = (ev.t - 0.35) / 0.55;
+      drawGroundItem({ ...ev, hidden: false }, ev.x - sim.scroll, snap(k * 28), 1 - k * k);
+    }
+    drawFishing();
+  }
+  /** Vara e linha da pescaria. */
   function drawFishing() {
     const ev = sim.event;
     if (!ev || ev.kind !== 'pond') return;
@@ -1249,6 +1309,7 @@
     mirrorText = sceneFlip;
     drawGround();
     drawPonds();          // poças (eventos)
+    drawGroundItems();    // itens no chão (eventos)
     drawProps('behind');  // enfeites atrás dos pés
     if (sim.hit && sim.hit.crit) ctx.translate(snap(Math.sin(sim.hit.t * 90) * 2), 0); // tremidinha no crítico
 
@@ -1295,7 +1356,7 @@
 
     drawProps('front');   // enfeites na frente dos pés
     drawFrontTufts();
-    drawFishing();
+    drawEventFx();
     if (anim && animX != null) drawEvolution(animX, anim);
 
     // cápsula voando / balançando no chão / faíscas da captura

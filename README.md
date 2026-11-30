@@ -196,11 +196,17 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
   (`shared/world.js`), sempre iguais pra mesma semente. Cada zona tem suas regras (`BIOMES`): enfeites
   de fundo (árvores, cercas, estalagmites, respiradouros com fumaça...) que rolam devagar, enfeites
   no chão atrás e na frente dos pés (flores, capim, pedras, brasas) e **eventos** no meio do caminho.
+  - Eventos ficam em faixas de 960 px com no máximo um evento cada, longe das bordas: sempre sobram
+    pelo menos 520 px entre dois eventos (nunca dois na mesma tela).
+  - **Itens no chão**: uma cápsula de item visível (com brilho) ou um brilho escondido no chão (prêmio
+    melhor, moedas em dobro). O líder para, pega e ganha algo da tabela `loot` da zona (cápsulas,
+    itens de esforço, bagas, itens de segurar, pedras de evolução raras, moedas).
   - **Poças pra pescar**: água no Campina/Lago/Caverna e lava no Vulcão. Quando o líder chega numa
     poça, ele joga a linha, espera a boia afundar ("!") e fisga um bicho (que sai da poça pra lutar),
-    um item (Pokeball, Great, Lure, Dive, Ultra, moedas, às vezes Pedra de Fogo na lava) ou nada.
+    um item (do `loot` da poça: Lure, Dive, moedas, às vezes Pedra de Fogo na lava) ou nada.
   - Bichos da pescaria: espécies com `fishing: { zona: peso }` no `species.js`; sem nenhuma, vale a
     forma base de tipo água (ou fogo, na lava), senão os bichos da zona.
+  - Chances e prêmios: `chance` e `loot: [[id, peso], ...]` de cada evento em `BIOMES` ('coins' = moedas).
   - Evento novo: adicione `{ kind, chance }` em `BIOMES[zona].events` e trate o `kind` no `startEvent`
     do strip.js. A arte dos enfeites fica em `shared/props.js` (grade de pixels, igual às criaturas).
 - **Painéis** = janelas soltas de 470×660 (arraste pelo título; encolhem se não couberem acima da faixa):
