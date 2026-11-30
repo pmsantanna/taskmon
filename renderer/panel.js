@@ -342,62 +342,102 @@
   }
 
   // ---------- MAPA ----------
-  // posições dos lugares no mapa (px do design, 438×350) e nomes das regiões
-  const MAP_POS = { campina: [64, 274], lago: [168, 182], caverna: [292, 232], vulcao: [318, 92] };
-  const DIFF = [['FÁCIL', '#6f9a4a'], ['MÉDIO', '#e0a040'], ['DIFÍCIL', '#d0743a'], ['PERIGOSO', '#c0402e']];
+  // Regiões e lugares vêm do shared/regions.js. Cada lugar tem at: [coluna, linha] numa grade de 25×20
+  // células de 17 px; as ligações viram caminhos (horizontal e depois vertical). Cidade = quadrado.
+  const CELL = 17, MAP_OX = 12, MAP_OY = 12;
+  const mapXY = (z) => [MAP_OX + z.at[0] * CELL, MAP_OY + z.at[1] * CELL];
+  const KIND_LABEL = { cidade: 'Cidade', rota: 'Rota', caverna: 'Caverna', agua: 'Água', lugar: 'Lugar' };
+  const KIND_COLOR = { cidade: '#c0402e', rota: '#6f9a4a', caverna: '#8a7a6a', agua: '#3a8ad0', lugar: '#e0a040' };
+  /** Dificuldade pelo nível máximo dos selvagens. */
+  function diffOf(z) {
+    if (!G.hasWild(z)) return ['CIDADE', '#6fc0c0'];
+    const m = z.levels[1];
+    return m <= 12 ? ['FÁCIL', '#6f9a4a'] : m <= 26 ? ['MÉDIO', '#e0a040'] : m <= 40 ? ['DIFÍCIL', '#d0743a'] : ['PERIGOSO', '#c0402e'];
+  }
   function areaOf(z) {
     return Object.entries(z.pool).sort((a, b) => b[1] - a[1]).map(([id]) => id)
       .filter((id) => !G.SPECIES[id].legendary || state.dex.seen[id]).slice(0, 4);
   }
   function viewMapa() {
     const open = G.unlockedZones(state).map((z) => z.id);
-    const zsel = zoneOf(ui.zone || state.zone);
-    const zi = G.ZONES.indexOf(zsel);
+    let zsel = zoneOf(ui.zone || state.zone);
+    const reg = G.REGIONS.find((r) => r.id === ui.region) || G.regionOf(zsel);
+    if (zsel.region !== reg.id) zsel = G.ZONES.find((z) => z.region === reg.id) || zsel;
+    const zones = G.ZONES.filter((z) => z.region === reg.id);
     const here = state.zone === zsel.id, locked = !open.includes(zsel.id);
+    const wild = G.hasWild(zsel);
     const ids = areaOf(zsel);
     const caught = ids.filter((id) => state.dex.caught[id]).length;
-    const pine = (x, y, s = 21) => `<use href="#pine" x="${x}" y="${y}" width="${s}" height="${Math.round(s * 9 / 7)}"/>`;
-    const route = G.ZONES.map((z) => MAP_POS[z.id]);
-    const seg = (a, b) => `M${a[0] + 12} ${a[1] + 12}L${b[0] + 12} ${b[1] + 12}`;
-    const path = route.slice(1).map((p, i) => seg(route[i], p)).join('');
+    const [dName, dColor] = diffOf(zsel);
+    // caminhos (cada par uma vez só)
+    const seen = new Set();
+    let roads = '', water = '';
+    for (const z of zones) {
+      for (const l of z.links) {
+        const t = G.zoneById(l.to);
+        if (!t || t.region !== reg.id) continue;
+        const key = [z.id, t.id].sort().join('|');
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const [ax, ay] = mapXY(z), [bx, by] = mapXY(t);
+        const d = `M${ax} ${ay}H${bx}V${by}`;
+        if (l.water) water += d; else roads += d;
+      }
+    }
+    const grid = [];
+    for (let c = 0; c <= 24; c++) grid.push(`M${MAP_OX + c * CELL} 0V350`);
+    for (let r = 0; r <= 19; r++) grid.push(`M0 ${MAP_OY + r * CELL}H438`);
+    const debugAxis = state.settings.debug
+      ? [...Array(25).keys()].filter((c) => c % 2 === 0).map((c) => `<text x="${MAP_OX + c * CELL}" y="8" text-anchor="middle" font-family="Silkscreen, monospace" font-size="7" fill="#7a705a">${c}</text>`).join('')
+        + [...Array(20).keys()].filter((r) => r % 2 === 0).map((r) => `<text x="2" y="${MAP_OY + r * CELL + 3}" font-family="Silkscreen, monospace" font-size="7" fill="#7a705a">${r}</text>`).join('')
+      : '';
+    const labelOf = (z, x, y) => {
+      const pos = z.label || (z.kind === 'rota' ? 'none' : 'right');
+      if (pos === 'none') return '';
+      const ok = open.includes(z.id);
+      const sub = G.hasWild(z) ? `<span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : `🔒 NV ${z.unlock}`}</span>` : !ok && !reg.locked ? `<span>🔒 NV ${z.unlock}</span>` : '';
+      const st = pos === 'left' ? `right:${438 - x + 12}px;width:auto;top:${y - 7}px;align-items:flex-end`
+        : pos === 'up' ? `left:${x - 75}px;top:${y - (sub ? 34 : 22)}px;align-items:center`
+        : pos === 'down' ? `left:${x - 75}px;top:${y + 12}px;align-items:center`
+        : `left:${x + 12}px;top:${y - 7}px;align-items:flex-start`;
+      return `<span class="mlbl" style="${st}"><b>${esc(z.name.toUpperCase())}</b>${sub}</span>`;
+    };
+    const here0 = G.zoneById(state.zone);
     return `
-      <div class="inset legend">${G.ZONES.map((z, i) => `<div style="display:flex;align-items:center;gap:8px"><span class="sw" style="background:${DIFF[i][1]}"></span><span class="ss" style="font-size:11px;color:#d8dcd6;letter-spacing:1px">${esc(z.name.toUpperCase())}</span><span style="margin-left:auto;font-size:13px;color:#a8b0a8">${open.includes(z.id) ? `${z.levels[0]}–${z.levels[1]}` : `🔒 NV${z.unlock}`}</span></div>`).join('')}</div>
-      <div class="inset map"><div style="position:absolute;left:0;top:0;width:438px;height:350px">
-        <svg width="438" height="350" viewBox="0 0 438 350" role="img" aria-label="Mapa das zonas" style="position:absolute;left:0;top:0;display:block">
-          <defs><symbol id="pine" viewBox="0 0 7 9"><rect x="3" y="0" width="1" height="1" fill="#2e3f24"/><rect x="2" y="1" width="3" height="2" fill="#4f6a3e"/><rect x="1" y="3" width="5" height="2" fill="#4f6a3e"/><rect x="0" y="5" width="7" height="2" fill="#4f6a3e"/><rect x="2" y="1" width="1" height="2" fill="#6f8a58"/><rect x="0" y="6" width="7" height="1" fill="#2e3f24"/><rect x="3" y="7" width="1" height="2" fill="#5a4030"/></symbol></defs>
+      <div class="inset legend" style="display:flex;gap:8px;align-items:center">${G.REGIONS.map((r) => {
+        const rz = G.ZONES.filter((z) => z.region === r.id);
+        const sub = r.locked ? '🔒 BLOQUEADA' : `${rz.filter((z) => open.includes(z.id)).length}/${rz.length} LUGARES`;
+        return `<button class="tab ${r.id === reg.id ? 'tab-on' : 'tab-off'}" data-cmd="rsel" data-id="${r.id}" style="flex:1;height:40px;flex-direction:column;gap:3px;padding:0 8px"><span style="font-size:13px;line-height:1">${esc(r.name.toUpperCase())}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${sub}</span></button>`;
+      }).join('')}</div>
+      <div class="inset map"><div style="position:absolute;left:0;top:0;width:438px;height:350px;${reg.locked ? 'filter:grayscale(.85) brightness(.85);' : ''}">
+        <svg width="438" height="350" viewBox="0 0 438 350" role="img" aria-label="Mapa de ${esc(reg.name)}" style="position:absolute;left:0;top:0;display:block">
           <rect width="438" height="350" fill="#cfc8ad"/>
-          <g stroke="#c2ba9c" stroke-width="1" shape-rendering="crispEdges"><path d="M40 0V350M80 0V350M120 0V350M160 0V350M200 0V350M240 0V350M280 0V350M320 0V350M360 0V350M400 0V350M0 40H438M0 80H438M0 120H438M0 160H438M0 200H438M0 240H438M0 280H438M0 320H438"/></g>
-          <rect x="236" y="0" width="202" height="350" fill="#c4bc9e" opacity=".55"/>
-          <g fill="none" stroke="#a89f80" stroke-width="2"><path d="M300 50C330 26 400 40 402 90C404 140 340 150 312 128C284 106 276 72 300 50Z"/><path d="M318 66C338 52 380 62 380 92C380 120 344 126 326 112C308 98 300 78 318 66Z"/><path d="M262 210C286 196 340 206 340 246C340 280 298 286 278 274C258 262 244 226 262 210Z"/></g>
-          <ellipse cx="128" cy="214" rx="38" ry="20" fill="#86a8ad" stroke="#4d6f75" stroke-width="3"/><ellipse cx="118" cy="208" rx="14" ry="5" fill="#a8c4c8"/>
-          <path d="M0 150C40 160 80 190 100 205" fill="none" stroke="#4d6f75" stroke-width="4"/><path d="M0 150C40 160 80 190 100 205" fill="none" stroke="#86a8ad" stroke-width="2"/>
-          <path d="M236 0C222 80 252 160 242 230C234 290 270 320 284 350" fill="none" stroke="#7a705a" stroke-width="2" stroke-dasharray="3 5"/>
-          <path d="M330 70L346 48L362 70Z" fill="#a0482e" stroke="#5a2a1a" stroke-width="2"/><rect x="342" y="40" width="8" height="6" fill="#e0a040"/>
-          <g fill="none" stroke-linecap="square"><path d="${path}" stroke="#5a4e38" stroke-width="9"/><path d="${path}" stroke="#a8986e" stroke-width="5"/></g>
-          <g>${pine(20, 220)}${pine(44, 196)}${pine(110, 268)}${pine(14, 290, 18)}${pine(150, 300, 18)}${pine(200, 250, 18)}${pine(60, 120, 18)}${pine(190, 110, 18)}</g>
-          <text x="14" y="338" font-family="Silkscreen, monospace" font-size="15" fill="#8a8066" letter-spacing="2">VALE VERDE</text>
-          <text x="250" y="24" font-family="Silkscreen, monospace" font-size="15" fill="#8a8066" letter-spacing="2">SERRA QUENTE</text>
-          <g transform="translate(410 190)"><path d="M0 -16L5 0L0 -3L-5 0Z" fill="#8a2e24"/><path d="M0 16L5 0L0 3L-5 0Z" fill="#3a3428"/><text x="-4" y="-20" font-family="Silkscreen, monospace" font-size="10" fill="#3a3428">N</text></g>
+          <path d="${grid.join('')}" stroke="#c2ba9c" stroke-width="1" shape-rendering="crispEdges"/>
+          ${debugAxis}
+          <g fill="none" stroke-linecap="square" stroke-linejoin="miter">
+            <path d="${water}" stroke="#2e5a7a" stroke-width="9"/><path d="${water}" stroke="#86c0dd" stroke-width="5"/>
+            <path d="${roads}" stroke="#5a4e38" stroke-width="9"/><path d="${roads}" stroke="#e8e0c8" stroke-width="5"/>
+          </g>
+          <g transform="translate(414 318)"><path d="M0 -16L5 0L0 -3L-5 0Z" fill="#8a2e24"/><path d="M0 16L5 0L0 3L-5 0Z" fill="#3a3428"/><text x="-4" y="-20" font-family="Silkscreen, monospace" font-size="10" fill="#3a3428">N</text></g>
         </svg>
-        ${G.ZONES.map((z, i) => {
-          const [x, y] = MAP_POS[z.id];
-          const ok = open.includes(z.id), on = z.id === zsel.id;
-          const right = x < 260;
-          return `<button class="node${on ? ' pulse' : ''}" data-cmd="zsel" data-id="${z.id}" title="${esc(z.name)}" style="left:${x}px;top:${y}px;width:24px;height:24px;background:${ok ? DIFF[i][1] : '#8a8f86'};${ok ? '' : 'transform:rotate(45deg) scale(.8);'}"></button>
-            <span class="mlbl" style="left:${right ? x + 30 : x - 156}px;top:${y + 2}px;align-items:${right ? 'flex-start' : 'flex-end'}"><b>${esc(z.name.toUpperCase())}</b><span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : `🔒 NV ${z.unlock}`}</span></span>`;
+        ${zones.map((z) => {
+          const [x, y] = mapXY(z);
+          const ok = open.includes(z.id), on = z.id === zsel.id, city = z.kind === 'cidade';
+          const s = city ? 16 : 14;
+          return `<button class="node${on ? ' pulse' : ''}" data-cmd="zsel" data-id="${z.id}" title="${esc(z.name)}" style="left:${x - s / 2}px;top:${y - s / 2}px;width:${s}px;height:${s}px;background:${ok ? KIND_COLOR[z.kind] || KIND_COLOR.lugar : '#8a8f86'};${city ? '' : 'border-radius:50%;'}"></button>${labelOf(z, x, y)}`;
         }).join('')}
-        ${(() => { const [x, y] = MAP_POS[state.zone] || MAP_POS.campina; return `<svg width="22" height="26" viewBox="0 0 13 15" shape-rendering="crispEdges" aria-label="Você está aqui" style="position:absolute;left:${x + 6}px;top:${y - 24}px"><rect x="1" y="0" width="2" height="15" fill="#0a0c0e"/><rect x="3" y="1" width="9" height="6" fill="#0a0c0e"/><rect x="3" y="2" width="8" height="4" fill="#c0402e"/><rect x="3" y="2" width="8" height="1" fill="#e06a52"/></svg>`; })()}
-      </div></div>
+        ${here0 && here0.region === reg.id ? (() => { const [x, y] = mapXY(here0); return `<svg width="22" height="26" viewBox="0 0 13 15" shape-rendering="crispEdges" aria-label="Você está aqui" style="position:absolute;left:${x - 4}px;top:${y - 32}px;pointer-events:none"><rect x="1" y="0" width="2" height="15" fill="#0a0c0e"/><rect x="3" y="1" width="9" height="6" fill="#0a0c0e"/><rect x="3" y="2" width="8" height="4" fill="#c0402e"/><rect x="3" y="2" width="8" height="1" fill="#e06a52"/></svg>`; })() : ''}
+      </div>${reg.locked ? '<div style="position:absolute;left:0;right:0;top:150px;text-align:center;pointer-events:none"><span class="ss" style="background:#0a0c0e;color:#ead9b0;font-size:15px;letter-spacing:2px;padding:6px 12px">🔒 REGIÃO BLOQUEADA</span></div>' : ''}</div>
       <div class="inset zinfo">
         <div style="display:flex;align-items:center;gap:8px"><h3 class="ss sh" style="margin:0;font-size:15px;font-weight:400;letter-spacing:1px;color:#ead9b0">${esc(zsel.name.toUpperCase())}</h3>
-          <span class="diff" style="background:${DIFF[zi][1]}">${DIFF[zi][0]}</span><span class="ss gold" style="margin-left:auto;font-size:13px">NV ${zsel.levels[0]}–${zsel.levels[1]}</span></div>
-        <span style="font-size:13px;color:#a8b0a8;line-height:1">${here ? 'Você está aqui.' : locked ? `Abre quando o líder chegar no nível ${zsel.unlock}.` : `Zona ${zi + 1} de ${G.ZONES.length} · ${Object.keys(zsel.pool).length} espécies por aqui`}</span>
+          <span class="diff" style="background:${dColor}">${dName}</span>${wild ? `<span class="ss gold" style="margin-left:auto;font-size:13px">NV ${zsel.levels[0]}–${zsel.levels[1]}</span>` : ''}</div>
+        <span style="font-size:13px;color:#a8b0a8;line-height:1.2">${here ? 'Você está aqui.' : reg.locked ? 'Essa região ainda está bloqueada.' : locked ? `Abre quando o líder chegar no nível ${zsel.unlock}.` : wild ? `${KIND_LABEL[zsel.kind] || 'Lugar'} · ${Object.keys(zsel.pool).length} espécies por aqui` : 'Cidade: sem bichos selvagens, a equipe só passeia e descansa.'}</span>
         <div style="display:flex;align-items:flex-end;gap:8px;margin-top:auto">
-          <div style="display:flex;flex-direction:column;gap:5px"><span class="lbl">BICHOS DA ÁREA · DEX ${caught}/${ids.length}</span>
+          ${wild ? `<div style="display:flex;flex-direction:column;gap:5px"><span class="lbl">BICHOS DA ÁREA · DEX ${caught}/${ids.length}</span>
             <div style="display:flex;gap:6px">${ids.map((id) => {
-              const seen = state.dex.seen[id];
-              return `<span class="acell" style="background:${seen ? '#9fb8b8' : '#20262b'}" title="${seen ? esc(G.SPECIES[id].name) : '???'}">${spr(id, { size: 32, silhouette: !seen })}${state.dex.caught[id] ? '<span class="got"></span>' : ''}</span>`;
-            }).join('')}</div></div>
+              const sn = state.dex.seen[id];
+              return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'}" title="${sn ? esc(G.SPECIES[id].name) : '???'}">${spr(id, { size: 32, silhouette: !sn })}${state.dex.caught[id] ? '<span class="got"></span>' : ''}</span>`;
+            }).join('')}</div></div>` : `<span class="lbl">${esc(G.regionOf(zsel).name.toUpperCase())} · ${zones.length} LUGARES</span>`}
           <button class="tab tab-on" data-cmd="zone" data-id="${zsel.id}" ${here || locked ? 'disabled' : ''} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
             <span style="font-size:14px;line-height:1">VIAJAR</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${here ? 'você está aqui' : locked ? 'bloqueado' : 'vai agora mesmo'}</span></button>
         </div>
@@ -824,7 +864,8 @@
       case 'buyTm': send({ type: 'buyTm', tm: d.id }); break;
       case 'teachPick': modalState.teaching = modalState.teaching === d.uid ? null : d.uid; renderModal(); break;
       case 'teach': send({ type: 'teachTm', tm: d.id, uid: d.uid, replace: d.replace || null }); modalState.teaching = null; break;
-      case 'zsel': set({ zone: d.id }); break;
+      case 'zsel': set({ zone: d.id, region: (G.zoneById(d.id) || {}).region }); break;
+      case 'rsel': { const z = G.ZONES.find((zz) => zz.region === d.id && zz.id === state.zone) || G.ZONES.find((zz) => zz.region === d.id); set({ region: d.id, zone: z ? z.id : null }); break; }
       case 'zone': send({ type: 'zone', id: d.id }); break;
       case 'buy': send({ type: 'buy', item: d.item, qty: Number(d.qty) }); break;
       case 'shop': set({ shop: d.tab }); break;

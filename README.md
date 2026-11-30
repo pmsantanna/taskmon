@@ -214,7 +214,11 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
     de usar itens de esforço), os 4 golpes, a descrição do escolhido e o que aprende em breve.
   - **EQUIPE**: vitrine do bicho escolhido (natureza, genes, item segurado, líder/Baú), os 6 da equipe,
     a mochila (Itens, Segurar, MTs; em lista ou grade) e atalhos pra Baú, Creche, Golpes, Dex, Mapa e Loja.
-  - **MAPA**: as zonas num mapa, com dificuldade, nível, bichos da área e **VIAJAR**.
+  - **MAPA**: uma aba por região (as bloqueadas aparecem em cinza, sem viagem). Cada lugar é um ponto
+    ligado por caminhos (azul = caminho de água): cidade é quadrado, rota/caverna/água/lugar é círculo.
+    Embaixo: dificuldade, nível, bichos da área e **VIAJAR**. No modo debug aparece a grade numerada,
+    pra posicionar os lugares no `regions.js`.
+  - **Cidades** não têm bichos selvagens: a equipe só passeia e descansa (e acha itens no chão).
   - **Baú**, **Creche**, **Loja**, **Dex** e **Ajustes** abrem no mesmo estilo, por cima.
   - Barra de cima: moedas, cápsulas, fixar janelas no topo, som, Dex, Loja e fechar painéis.
   - O bicho escolhido na EQUIPE (ou no Baú) aparece no STATUS.
@@ -235,6 +239,7 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 | `creatures/<especie>_shiny.png` | Brilhante (opcional, senão a cor é girada) |
 | `items/<id>.png` (`poke-ball`, `great-ball`, `lure-ball`...) | Cápsulas. `items/capsula.png` vale pra qualquer cápsula sem PNG próprio |
 | `tiles/<zona>_ground.png` | Chão da faixa (64 px de altura), repete sem fim e rola enquanto a equipe anda |
+| `tiles/<bioma>_ground.png`, `tiles/<bioma>_bg.png` | Valem pra todo lugar daquele bioma (campina, lago, caverna, vulcao, cidade) |
 | `tiles/<zona>_bg.png` | Faixa de fundo atrás do chão (40 px), rola na metade da velocidade. `default_ground/bg.png` valem pra todas as zonas |
 | `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |
 | `ui/coin.png`, `ui/capsule.png` | Ícones |
@@ -250,6 +255,7 @@ Tudo está explicado em [`assets/sprites/LEIA-ME.txt`](assets/sprites/LEIA-ME.tx
 | `main.js` | Processo principal: janela transparente acima da taskbar, bandeja, save em disco |
 | `preload.js` | Ponte segura (`window.bridge`) entre as páginas e o main |
 | `shared/species.js` | **Espécies**: todos os bichos, evoluções, golpes por nível e fichas da Dex |
+| `shared/regions.js` | **Mapa**: regiões (com bloqueio) e lugares (posição na grade, ligações, bioma, níveis, selvagens) |
 | `shared/game.js` | **Regras**: tipos, zonas, batalha, XP, evolução, captura, offline. Sem DOM, roda no Node |
 | `shared/moves.js` | **Golpes** (físico, mágico, status) e MTs |
 | `shared/items.js` | **Naturezas** e **itens de segurar** |
@@ -280,11 +286,14 @@ As duas conversam via BroadcastChannel e salvam no localStorage.
 
 ## Mexendo no jogo
 
+- **Novo lugar**: adicione em `ZONES` no `shared/regions.js` (o formato está explicado no topo do
+  arquivo): `kind`, `at: [coluna, linha]` (grade 25×20), `links`, `biome`, `unlock`, `levels`, `pool`.
+  Nova região: um item em `REGIONS` (com `locked: true` pra deixar bloqueada).
 - **Nova criatura**: adicione em `SPECIES` (game.js), desenhe a grade em `SPRITES` (sprites.js),
   coloque em `SPECIES_ORDER`, no `pool` de alguma zona e dê uma lista em `LEARNSETS` (moves.js).
 - **Novo golpe**: adicione em `MOVES` (moves.js) e coloque no `LEARNSETS` de quem aprende.
 - **Balanceamento**: `xpToNext` controla a curva de níveis; `typeMult` suaviza as fraquezas;
-  `levels`/`pool` de cada zona definem os encontros.
+  `levels`/`pool` de cada lugar (em `shared/regions.js`) definem os encontros.
 - **Ritmo**: a cura entre lutas, o intervalo de encontros e a velocidade dos turnos ficam no `update()` do strip.js.
 
 ## Ideias pra continuar

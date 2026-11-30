@@ -169,9 +169,10 @@
   }
 
   // ---------- Tiles infinitos ----------
-  /** layer: 'ground' | 'bg'. Procura <zona>_<layer>.png e depois default_<layer>.png. */
-  function tile(zoneId, layer) {
-    for (const name of [`tiles/${zoneId}_${layer}.png`, `tiles/default_${layer}.png`]) {
+  /** layer: 'ground' | 'bg'. Procura <lugar>_<layer>.png, <bioma>_<layer>.png e depois default_<layer>.png. */
+  function tile(ids, layer) {
+    const list = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
+    for (const name of [...list.map((id) => `tiles/${id}_${layer}.png`), `tiles/default_${layer}.png`]) {
       if (files[name]) return { img: files[name], cfg: cfgOf(name), key: name };
     }
     return null;

@@ -236,50 +236,59 @@
   }
   SPECIES_ORDER.forEach((id) => buildLearnset(id));
 
-  // ---------- Zonas ----------
-  // unlock = nível do líder necessário. pool = peso de cada espécie (as que não existem mais são
-  // ignoradas). Uma espécie também pode dizer onde aparece no shared/species.js: zones: { campina: 30 }.
-  // Zona que ficar vazia usa todas as formas base (sem lendários), com o mesmo peso.
-  const ZONES = [
-    {
-      id: 'campina',
-      name: 'Campina',
-      unlock: 1,
-      levels: [2, 5],
-      pool: { capi: 50, pipa: 20, vagalume: 16, brotinho: 14 },
-      color: '#7cc46a',
-    },
-    {
-      id: 'lago',
-      name: 'Lago',
-      unlock: 8,
-      levels: [7, 14],
-      pool: { gotinha: 30, capi: 25, pipa: 25, vagalume: 20 },
-      color: '#5aa7d9',
-    },
-    {
-      id: 'caverna',
-      name: 'Caverna',
-      unlock: 15,
-      levels: [14, 24],
-      pool: { seixo: 45, vagalume: 25, capi: 18, pedregulho: 12 },
-      color: '#a8a29e',
-    },
-    {
-      id: 'vulcao',
-      name: 'Vulcão',
-      unlock: 25,
-      levels: [24, 36],
-      pool: { pavio: 35, seixo: 22, pedregulho: 20, capivarao: 21, boitata: 2 },
-      color: '#e0704a',
-    },
-  ];
+  // ---------- Regiões e zonas (dados em shared/regions.js) ----------
+  // Cidades não têm selvagens. Nas outras, o pool vem do regions.js + o campo zones das espécies
+  // (por id do lugar ou por bioma). Pool vazio = todas as formas base (sem lendários), com o mesmo peso.
+  const RD =
+    root.RegionData ||
+    (typeof require === 'function' ? require('./regions.js') : null) || {
+      REGIONS: [{ id: 'regiao1', name: 'Região 1', start: 'campina' }],
+      ZONES: [
+        { id: 'campina', name: 'Campina', region: 'regiao1', kind: 'rota', at: [4, 10], levels: [2, 5] },
+      ],
+    };
+  const BIOME_OF_KIND = { cidade: 'cidade', caverna: 'caverna', agua: 'lago' };
+  const BIOME_LABEL = { campina: 'campo', lago: 'água', caverna: 'caverna', vulcao: 'vulcão', cidade: 'cidade' };
+  const REGIONS = RD.REGIONS.map((r) => ({ ...r, locked: !!r.locked }));
+  const ZONES = RD.ZONES.filter((z) => z && z.id).map((z) => ({
+    ...z,
+    region: z.region || REGIONS[0].id,
+    kind: z.kind || 'rota',
+    biome: z.biome || BIOME_OF_KIND[z.kind] || 'campina',
+    unlock: z.unlock || 1,
+    levels: z.levels || [2, 5],
+    at: z.at || [0, 0],
+    links: (z.links || []).map((l) => (typeof l === 'string' ? { to: l } : l)),
+    pool: z.pool || {},
+  }));
+  if (!ZONES.length) throw new Error('shared/regions.js está sem lugares (ZONES).');
+  const zoneById = (id) => ZONES.find((z) => z.id === id) || null;
+  const regionOf = (z) => REGIONS.find((r) => r.id === z.region) || REGIONS[0];
+  /** Bioma de um lugar (id ou objeto): o visual da faixa e os eventos do caminho. */
+  const biomeOf = (z) => {
+    const zz = typeof z === 'string' ? zoneById(z) : z;
+    return zz ? zz.biome : typeof z === 'string' ? z : 'campina';
+  };
+  /** O lugar tem bichos selvagens? (cidades não) */
+  const hasWild = (z) => {
+    const zz = typeof z === 'string' ? zoneById(z) : z;
+    return !!zz && zz.kind !== 'cidade';
+  };
+  /** O id do lugar bate com `key` (id do lugar ou nome de bioma)? Usado em zones/fishing/evoluções/MTs. */
+  const zoneMatches = (zoneId, key) => !!key && (key === zoneId || key === biomeOf(zoneId));
 
   for (const z of ZONES) {
+    if (!hasWild(z)) {
+      z.pool = {};
+      continue;
+    }
     const pool = {};
     for (const [id, w] of Object.entries(z.pool)) if (SPECIES[id]) pool[id] = w;
-    for (const [id, d] of Object.entries(SD.SPECIES))
-      if (d.zones && d.zones[z.id] > 0) pool[id] = d.zones[z.id];
+    for (const [id, d] of Object.entries(SD.SPECIES)) {
+      if (!d.zones) continue;
+      const w = d.zones[z.id] ?? d.zones[z.biome];
+      if (w > 0) pool[id] = w;
+    }
     if (!Object.keys(pool).length) {
       for (const id of SPECIES_ORDER)
         if (!prevOf(id) && !SPECIES[id].legendary) pool[id] = 1;
@@ -290,6 +299,13 @@
     }
     z.pool = pool;
   }
+  const START_ZONE = (zoneById(REGIONS[0].start) || ZONES.find(hasWild) || ZONES[0]).id;
+  const FIRST_WILD = ZONES.find((z) => hasWild(z) && !regionOf(z).locked) ||
+    ZONES.find(hasWild) || {
+      ...ZONES[0],
+      kind: 'rota',
+      pool: Object.fromEntries(SPECIES_ORDER.map((id) => [id, 1])),
+    }; // só cidades no regions.js: ainda dá pra lutar
 
   const SHOP = {
     // Cápsulas (ball: true). mult = multiplicador fixo; os efeitos especiais estão em ballMult().
@@ -396,14 +412,16 @@
     const secs = ctx.fightSeconds || 0;
     if (b.quick && secs < 5) m = b.quick;
     if (b.timer) m = Math.min(b.timer, 1 + Math.floor(secs / 5) * 0.3);
-    if (b.night && (isNight(ctx.now) || ctx.zone === 'caverna')) m = b.night;
+    if (b.night && (isNight(ctx.now) || biomeOf(ctx.zone) === 'caverna'))
+      m = b.night;
     if (
       b.net &&
       wild &&
       typesOf(wild).some((t) => t === 'agua' || t === 'inseto')
     )
       m = b.net;
-    if (b.dive && (wild?.fished === 'agua' || ctx.zone === 'lago')) m = b.dive;
+    if (b.dive && (wild?.fished === 'agua' || biomeOf(ctx.zone) === 'lago'))
+      m = b.dive;
     if (b.repeat && ctx.caught) m = b.repeat;
     if (b.nest && wild && ctx.leadLevel && wild.level < ctx.leadLevel)
       m = b.nest;
@@ -417,10 +435,10 @@
     if (b.master) return 'nunca falha';
     if (b.quick) return `${b.quick}× nos primeiros 5 s da luta`;
     if (b.timer) return `melhora com a luta, até ${b.timer}×`;
-    if (b.night) return `${b.night}× de noite ou na caverna`;
+    if (b.night) return `${b.night}× de noite ou em caverna`;
     if (b.net) return `${b.net}× em água e inseto`;
     if (b.heal) return 'capturado sai com HP cheio';
-    if (b.dive) return `${b.dive}× pescando na água ou no Lago`;
+    if (b.dive) return `${b.dive}× pescando ou em lugares de água`;
     if (b.repeat) return `${b.repeat}× em espécies já capturadas`;
     if (b.nest) return `${b.nest}× se o selvagem tiver nível menor que o líder`;
     if (b.lure) return `${b.lure}× em bichos pescados`;
@@ -1140,7 +1158,7 @@
   function evoConditions(c, e, ctx = {}) {
     if (e.gender && c.gender !== e.gender) return false;
     if (e.held && c.held !== e.held) return false;
-    if (e.zone && ctx.zone !== e.zone) return false;
+    if (e.zone && !zoneMatches(ctx.zone, e.zone)) return false;
     if (e.time && (e.time === 'noite') !== isNight(ctx.now)) return false;
     return true;
   }
@@ -1303,8 +1321,8 @@
     if (e.held)
       parts.push(`segurando ${HELD[e.held] ? HELD[e.held].name : e.held}`);
     if (e.zone) {
-      const z = ZONES.find((zz) => zz.id === e.zone);
-      parts.push(z ? `em ${z.name}` : e.zone);
+      const z = zoneById(e.zone);
+      parts.push(z ? `em ${z.name}` : `em ${BIOME_LABEL[e.zone] || e.zone}`);
     }
     if (e.time) parts.push(e.time === 'noite' ? 'de noite' : 'de dia');
     return parts.join(' · ');
@@ -1380,7 +1398,8 @@
     if (!state.team.length) state.starterChosen = false;
     if (!state.team.some((c) => c.uid === state.lead))
       state.lead = state.team[0] ? state.team[0].uid : null;
-    if (!ZONES.some((z) => z.id === state.zone)) state.zone = ZONES[0].id;
+    if (!zoneById(state.zone) || regionOf(zoneById(state.zone)).locked)
+      state.zone = START_ZONE;
     migrateBalls(state); // ids antigos das cápsulas
     revertTemporary(state); // fechou o jogo no meio da luta com uma mega: volta ao normal
     return removed;
@@ -1398,7 +1417,7 @@
       tms: {}, // MTs que o jogador tem (reutilizáveis)
       daycare: { mons: [], egg: null, t: 0 },
       eggs: [],
-      zone: 'campina',
+      zone: START_ZONE,
       dex: { seen: {}, caught: {} },
       // catchMode: 'new' = espécies novas e brilhantes | 'all' = todos | 'ask' = pergunta | 'off' = só manual
       settings: {
@@ -1433,20 +1452,23 @@
   function unlockedZones(state) {
     const lead = getLead(state);
     const lvl = lead ? lead.level : 1;
-    return ZONES.filter((z) => lvl >= z.unlock || z.id === 'campina');
+    return ZONES.filter(
+      (z) => !regionOf(z).locked && (lvl >= z.unlock || z.id === START_ZONE),
+    );
   }
 
   function rollWild(state, rng = Math.random) {
     if (state.stats.battles === 0) {
       // primeira luta sempre tranquila: o bicho mais comum da 1ª zona, nível 2
-      const pool = ZONES[0].pool;
+      const pool = FIRST_WILD.pool;
       const sp = Object.keys(pool).sort((a, b) => pool[b] - pool[a])[0];
       state.dex.seen[sp] = true;
       const first = createCreature(sp, 2, rng);
       first.shiny = false;
       return first;
     }
-    const zone = ZONES.find((z) => z.id === state.zone) || ZONES[0];
+    let zone = zoneById(state.zone) || FIRST_WILD;
+    if (!hasWild(zone)) zone = FIRST_WILD; // cidade: quem chama já não deveria pedir selvagem aqui
     const species = weighted(rng, zone.pool);
     const wild = createCreature(
       species,
@@ -1474,10 +1496,12 @@
    * dessas, o pool normal da zona. Nível da zona.
    */
   function rollFish(state, liquid = 'agua', rng = Math.random) {
-    const zone = ZONES.find((z) => z.id === state.zone) || ZONES[0];
+    const zone = zoneById(state.zone) || FIRST_WILD;
     let pool = {};
-    for (const [id, d] of Object.entries(SD.SPECIES))
-      if (d.fishing && d.fishing[zone.id] > 0) pool[id] = d.fishing[zone.id];
+    for (const [id, d] of Object.entries(SD.SPECIES)) {
+      const w = d.fishing && (d.fishing[zone.id] ?? d.fishing[zone.biome]);
+      if (w > 0) pool[id] = w;
+    }
     if (!Object.keys(pool).length) {
       const t = liquid === 'lava' ? 'fogo' : 'agua';
       for (const id of SPECIES_ORDER)
@@ -1488,7 +1512,8 @@
         )
           pool[id] = 1;
     }
-    if (!Object.keys(pool).length) pool = zone.pool;
+    if (!Object.keys(pool).length)
+      pool = Object.keys(zone.pool).length ? zone.pool : FIRST_WILD.pool;
     const species = weighted(rng, pool);
     const wild = createCreature(
       species,
@@ -1616,7 +1641,9 @@
   function rollTmDrop(state, rng = Math.random) {
     const pool = Object.keys(TMS).filter(
       (id) =>
-        TMS[id].drop && TMS[id].drop.includes(state.zone) && !hasTm(state, id),
+        TMS[id].drop &&
+        TMS[id].drop.some((k) => zoneMatches(state.zone, k)) &&
+        !hasTm(state, id),
     );
     if (!pool.length || rng() >= TM_DROP_CHANCE) return null;
     const id = pool[randInt(rng, 0, pool.length - 1)];
@@ -1939,7 +1966,7 @@
     const lead = getLead(state);
     if (!lead || seconds < 60) return null;
     const s = Math.min(seconds, OFFLINE_CAP_S);
-    const battles = Math.floor(s / 20);
+    const battles = hasWild(state.zone) ? Math.floor(s / 20) : 0; // em cidade só descansa
     const startLevel = lead.level;
     let xp = 0,
       coins = 0;
@@ -1981,6 +2008,14 @@
     SPECIES_ORDER,
     STARTERS,
     ZONES,
+    REGIONS,
+    START_ZONE,
+    zoneById,
+    regionOf,
+    biomeOf,
+    hasWild,
+    zoneMatches,
+    BIOME_LABEL,
     SHOP,
     TEAM_MAX,
     stampMet,

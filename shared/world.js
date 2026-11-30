@@ -7,7 +7,7 @@
 //   back   atrás da grama (árvores, cercas...), rola mais devagar (parallax 0.4)
 //   front  no chão, rola junto com ele: props "behind" (atrás dos pés), "front" (na frente) e eventos
 //
-// Regras por zona (BIOMES): listas [id do prop, peso] e quantos por chunk. Pra criar um evento novo:
+// Regras por bioma (BIOMES; cada lugar do regions.js tem um biome): listas [id do prop, peso] e quantos por chunk. Pra criar um evento novo:
 // adicione em BIOMES[zona].events um { kind, chance, ... } e trate o kind no strip.js (startEvent).
 //
 // Eventos: o caminho é dividido em faixas de SLOT px (3 chunks). Cada faixa tem no máximo UM evento,
@@ -55,6 +55,15 @@
         { kind: 'item', hidden: true, chance: 0.25, loot: [['pedra_trovao', 0.4], ['ima', 0.5], ['pedra_dura', 0.6], ['esforco3', 1], ['ultra-ball', 1], ['coins', 2]] },
       ],
     },
+    cidade: {
+      back: { props: [['house', 3], ['tree', 1], ['fence', 1], ['lamp', 1]], count: [2, 3] },
+      behind: { props: [['sign', 1], ['flowers', 2], ['bush', 1]], count: [1, 2] },
+      front: { props: [['flowers', 2], ['pebbles', 1]], count: [1, 2] },
+      events: [
+        { kind: 'item', chance: 0.25, loot: [['poke-ball', 4], ['great-ball', 1], ['coins', 4], ['baga_vida', 1]] },
+        { kind: 'item', hidden: true, chance: 0.1, loot: [['great-ball', 2], ['ultra-ball', 0.5], ['moeda_sorte', 0.1], ['coins', 3]] },
+      ],
+    },
     vulcao: {
       back: { props: [['deadtree', 2], ['vent', 2]], count: [1, 3] },
       behind: { props: [['rock', 2], ['vent', 1]], count: [1, 2] },
@@ -98,10 +107,10 @@
    * Um chunk: { index, x0, props: [{ id, x, layer, flip, v }], events: [{ kind, liquid, x, w, key }] }.
    * x = posição no mundo (px do design) da esquerda do prop/evento. layer: back | behind | front.
    */
-  function chunk(seed, zone, layer, index) {
-    const key = `${seed}|${zone}|${layer}|${index}`;
+  function chunk(seed, zone, layer, index, biome = zone) {
+    const key = `${seed}|${zone}|${biome}|${layer}|${index}`;
     if (cache.has(key)) return cache.get(key);
-    const B = BIOMES[zone] || BIOMES.campina;
+    const B = BIOMES[biome] || BIOMES.campina;
     const r = rng(hash(seed, zone, layer, index));
     const x0 = index * CHUNK;
     const out = { index, x0, props: [], events: [] };
@@ -111,7 +120,7 @@
     } else {
       // eventos da faixa que caem neste chunk; enfeites não ficam em cima de nenhum evento da faixa
       const busy = [];
-      for (const ev of slotEvents(seed, zone, Math.floor(x0 / SLOT))) {
+      for (const ev of slotEvents(seed, zone, Math.floor(x0 / SLOT), biome)) {
         busy.push([ev.x - 16, ev.x + ev.w + 16]);
         if (ev.x >= x0 && ev.x < x0 + CHUNK) out.events.push(ev);
       }
@@ -133,11 +142,11 @@
 
   const slotCache = new Map();
   /** O evento (0 ou 1) de uma faixa de SLOT px: posição sorteada longe das bordas. */
-  function slotEvents(seed, zone, slot) {
-    const key = `${seed}|${zone}|${slot}`;
+  function slotEvents(seed, zone, slot, biome = zone) {
+    const key = `${seed}|${zone}|${biome}|${slot}`;
     if (slotCache.has(key)) return slotCache.get(key);
     const out = [];
-    const B = BIOMES[zone] || BIOMES.campina;
+    const B = BIOMES[biome] || BIOMES.campina;
     if (slot >= FIRST_SLOT) {
       const r = rng(hash(seed, zone, 'ev', slot));
       let x = r();
@@ -159,9 +168,9 @@
   const pickLoot = (r, loot) => pick(r, loot);
 
   /** Chunks que cobrem o intervalo [wx0, wx1] do mundo nessa camada. */
-  function chunksIn(seed, zone, layer, wx0, wx1) {
+  function chunksIn(seed, zone, layer, wx0, wx1, biome = zone) {
     const out = [];
-    for (let i = Math.floor(wx0 / CHUNK); i <= Math.floor(wx1 / CHUNK); i++) out.push(chunk(seed, zone, layer, i));
+    for (let i = Math.floor(wx0 / CHUNK); i <= Math.floor(wx1 / CHUNK); i++) out.push(chunk(seed, zone, layer, i, biome));
     return out;
   }
 

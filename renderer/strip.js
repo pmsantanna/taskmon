@@ -589,7 +589,7 @@
           state.team.forEach((c) => G.restorePp(c, 1));
         }
         checkEvents(); // chegou numa poça (ou outro evento do caminho)?
-        if (sim.phase === 'walk' && sim.t >= sim.encounterAt) startEncounter();
+        if (sim.phase === 'walk' && sim.t >= sim.encounterAt && G.hasWild(state.zone)) startEncounter(); // cidade: sem selvagens
         break;
 
       case 'event':
@@ -780,6 +780,12 @@
       pedra: ['#d0d4dc', '#9aa0b0', '#646a80'],
       fundo: ['#6a6478', '#544e64', '#403a52'],
     },
+    cidade: { // grama aparada e chão de terra batida/calçamento
+      grama: ['#c8f088', '#98d860', '#68b848', '#4a9440', '#2c5a3a'],
+      terra: ['#d8c8a8', '#b4a084', '#8a7866', '#64564e', '#403634'],
+      pedra: ['#d0d4d8', '#9aa0a8', '#60667a'],
+      fundo: ['#8ab894', '#6a9c80', '#4e7e72'],
+    },
     vulcao: {
       grama: ['#b48a74', '#8e6a5c', '#6a4c48', '#4a3438', '#2e2028'],
       terra: ['#7a5450', '#5a3c40', '#422c34', '#2e1e28', '#1c121a'],
@@ -830,17 +836,18 @@
   // Chão de vista lateral (combina com os sprites): arbustos no fundo e terra + grama colada na base.
   const GROUND_Y = 200 - 64;   // topo da textura do chão; os pés (148) ficam 2 pixels de arte dentro da grama
   function drawGround() {
-    const bg = A.tile(state.zone, 'bg'), gr = A.tile(state.zone, 'ground');
-    const Z = ZONE_PAL[state.zone] || ZONE_PAL.campina;
+    const bio = G.biomeOf(state.zone);
+    const bg = A.tile([state.zone, bio], 'bg'), gr = A.tile([state.zone, bio], 'ground');
+    const Z = ZONE_PAL[bio] || ZONE_PAL.campina;
     if (bg) { const sc = bg.cfg.scale || 40 / bg.img.height; tiled(bg.img, bg.img.width * sc, bg.img.height * sc, sim.scroll * (bg.cfg.speed ?? 0.4), GROUND_Y + 8 - bg.img.height * sc); }
-    else tiled(zoneTexture(TEX.arbustos, state.zone), 128, 40, sim.scroll * 0.4, GROUND_Y - 34);
+    else tiled(zoneTexture(TEX.arbustos, bio), 128, 40, sim.scroll * 0.4, GROUND_Y - 34);
     drawProps('back'); // árvores, cercas, estalagmites... (o chão cobre a base delas)
     if (gr) { // chão da pasta de sprites: colado na base, de ponta a ponta
       const sc = gr.cfg.scale || 64 / gr.img.height;
       tiled(gr.img, gr.img.width * sc, gr.img.height * sc, sim.scroll * (gr.cfg.speed ?? 1), 200 - gr.img.height * sc);
       return;
     }
-    tiled(zoneTexture(TEX.chao, state.zone), 128, 64, sim.scroll, GROUND_Y);
+    tiled(zoneTexture(TEX.chao, bio), 128, 64, sim.scroll, GROUND_Y);
     // contato entre os arbustos e a grama: uma linha chapada de sombra fria
     ctx.fillStyle = Z.fundo[2];
     ctx.fillRect(0, GROUND_Y + 6, groundW, 2);
@@ -851,8 +858,9 @@
   }
   /** Pontas da grama por cima dos pés (desenhado depois dos bichos): "planta" eles no chão. */
   function drawFrontTufts() {
-    if (A.tile(state.zone, 'ground')) return;
-    tiled(zoneTexture(TEX.chao, state.zone), 128, 8, sim.scroll, FEET - 6, 0, 4);
+    const bio = G.biomeOf(state.zone);
+    if (A.tile([state.zone, bio], 'ground')) return;
+    tiled(zoneTexture(TEX.chao, bio), 128, 8, sim.scroll, FEET - 6, 0, 4);
   }
 
   // ---------- Mundo procedural (shared/world.js) ----------
@@ -909,7 +917,7 @@
     const scroll = layer === 'back' ? sim.scroll * BACK_SPEED : sim.scroll;
     const lay = layer === 'back' ? 'back' : 'front';
     const out = [];
-    for (const ch of WLD.chunksIn(worldSeed(), state.zone, lay, scroll - 64, scroll + groundW + 64)) {
+    for (const ch of WLD.chunksIn(worldSeed(), state.zone, lay, scroll - 64, scroll + groundW + 64, G.biomeOf(state.zone))) {
       for (const p of ch.props) if (p.layer === layer) out.push({ p, sx: p.x - scroll });
     }
     return out;
@@ -917,7 +925,7 @@
   /** Eventos (poças...) visíveis no chão. */
   function visibleEvents() {
     const out = [];
-    for (const ch of WLD.chunksIn(worldSeed(), state.zone, 'front', sim.scroll - 128, sim.scroll + groundW + 128)) {
+    for (const ch of WLD.chunksIn(worldSeed(), state.zone, 'front', sim.scroll - 128, sim.scroll + groundW + 128, G.biomeOf(state.zone))) {
       for (const e of ch.events) out.push({ e, sx: e.x - sim.scroll });
     }
     return out;
@@ -1392,7 +1400,7 @@
 
   /** Bichos da zona pro card "Na área": até 4, lendários só depois de vistos. */
   function areaMons() {
-    const zone = G.ZONES.find((z) => z.id === state.zone) || G.ZONES[0];
+    const zone = G.zoneById(state.zone) || G.ZONES[0];
     const ids = Object.entries(zone.pool).sort((a, b) => b[1] - a[1]).map(([id]) => id)
       .filter((id) => !G.SPECIES[id].legendary || state.dex.seen[id]).slice(0, 4);
     const mons = ids.map((id) => ({
@@ -1400,7 +1408,7 @@
       state: state.dex.caught[id] ? 'caught' : state.dex.seen[id] ? 'seen' : 'unk',
     }));
     return {
-      range: `${zone.levels[0]}–${zone.levels[1]}`, zone: zone.name.toUpperCase(), mons,
+      city: !G.hasWild(zone), range: G.hasWild(zone) ? `${zone.levels[0]}–${zone.levels[1]}` : '—', zone: zone.name.toUpperCase(), mons,
       caught: mons.filter((m) => m.state === 'caught').length, total: mons.length,
     };
   }
@@ -1458,7 +1466,7 @@
     };
     const area = areaMons();
     if (st.collapsed) {
-      v.mini = { ...miniLine(`${area.zone} NV${area.range}`), dy: sim.phase === 'walk' && tick % 2 === 0 ? -2 : 0, gx: -(Math.floor(sim.scroll / 2) % 64) };
+      v.mini = { ...miniLine(area.city ? area.zone : `${area.zone} NV${area.range}`), dy: sim.phase === 'walk' && tick % 2 === 0 ? -2 : 0, gx: -(Math.floor(sim.scroll / 2) % 64) };
       return v;
     }
     v.area = area;
@@ -1681,7 +1689,7 @@
       case 'zone':
         if (G.unlockedZones(state).some((z) => z.id === cmd.id) && state.zone !== cmd.id) {
           state.zone = cmd.id;
-          toast(`Indo para ${G.ZONES.find((z) => z.id === cmd.id).name}…`);
+          toast(`Indo para ${G.zoneById(cmd.id).name}…`);
           endBattle();
         }
         break;

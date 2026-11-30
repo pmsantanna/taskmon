@@ -156,6 +156,12 @@
         <dl class="today ss"><dt>CAPTURAS</dt><dd>${fmt(T.caught)}</dd><dt>EXP</dt><dd>+${fmt(T.xp)}</dd><dt>ITENS</dt><dd>${fmt(T.items)}</dd></dl></div>`;
     }
     const Ar = v.area;
+    if (Ar.city) { // cidade: sem selvagens
+      return `<div style="display:flex;flex-direction:column;gap:7px">
+      <div class="row"><span class="k9 ss">CIDADE</span></div>
+      <span style="font-size:12px;color:#a8b0a8;line-height:1.2">A equipe passeia e descansa. Viaje pelo MAPA pra lutar.</span>
+      <div class="row"><span class="ss" style="font-size:9px;color:#ead9b0;line-height:1;white-space:nowrap;overflow:hidden">${esc(Ar.zone)}</span></div></div>`;
+    }
     return `<div style="display:flex;flex-direction:column;gap:7px">
       <div class="row"><span class="k9 ss">NA ÁREA</span><span class="v9 ss"><span class="dot"></span>NV ${Ar.range}</span></div>
       <div class="mons">${Ar.mons.map((m, i) => `<span class="mon${m.state === 'unk' ? ' unk' : ''}" title="${m.state === 'unk' ? '???' : esc(m.name)}"><canvas class="px" data-mon="${i}" width="24" height="24" style="margin:0 -2px"></canvas>${m.state === 'caught' ? '<span class="got"></span>' : ''}</span>`).join('')}</div>

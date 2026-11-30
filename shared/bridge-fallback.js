@@ -20,7 +20,7 @@
       ...['hud', 'toast', 'card', 'button', 'background', 'coin', 'capsule'].map((n) => `ui/${n}.png`)];
     if (G) {
       G.SPECIES_ORDER.forEach((id) => out.push(`creatures/${id}.png`, `creatures/${id}_shiny.png`));
-      G.ZONES.forEach((z) => out.push(`tiles/${z.id}_ground.png`, `tiles/${z.id}_bg.png`));
+      G.ZONES.forEach((z) => out.push(`tiles/${z.id}_ground.png`, `tiles/${z.id}_bg.png`, `tiles/${z.biome}_ground.png`, `tiles/${z.biome}_bg.png`));
     }
     return out;
   }
