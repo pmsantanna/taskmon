@@ -466,7 +466,7 @@
     if (bought) toast(`Comprou ${bought} cápsulas sozinho`);
     const main = state.settings.ball;
     if ((state.items[main] || 0) > 0) return main;
-    const other = G.BALLS.filter((id) => id !== 'mestra' && (state.items[id] || 0) > 0)
+    const other = G.BALLS.filter((id) => !G.SHOP[id].master && (state.items[id] || 0) > 0)
       .sort((a, b) => G.SHOP[a].price - G.SHOP[b].price)[0] || null;
     if (other && sim.ballWarned !== main) { sim.ballWarned = main; toast(`Acabou a ${G.SHOP[main].name}; usando ${G.SHOP[other].name}`); }
     return other;
@@ -474,7 +474,7 @@
 
   function throwCapsule(item) {
     state.items[item]--;
-    sim.capsule = { item, success: Math.random() < G.catchChance(sim.wild, item, { fightSeconds: sim.fightT, zone: state.zone }) };
+    sim.capsule = { item, success: Math.random() < G.catchChance(sim.wild, item, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[sim.wild.species], leadLevel: (G.getLead(state) || {}).level }) };
     setPhase('throw');
     sync();
   }
@@ -984,7 +984,7 @@
         let msg;
         if (ev.liquid === 'lava' && Math.random() < 0.08) { state.items.pedra_fogo = (state.items.pedra_fogo || 0) + 1; msg = 'Pedra de Fogo'; }
         else if (Math.random() < 0.4) {
-          const ball = ['capsula', 'capsula', 'super', 'rede', 'ultra'][Math.floor(Math.random() * 5)];
+          const ball = ['poke-ball', 'poke-ball', 'great-ball', 'lure-ball', 'dive-ball', 'ultra-ball'][Math.floor(Math.random() * 6)];
           state.items[ball] = (state.items[ball] || 0) + 1; msg = G.SHOP[ball].name;
         } else {
           const coins = Math.round((zone.levels[0] + zone.levels[1]) * 2 + Math.random() * 20);

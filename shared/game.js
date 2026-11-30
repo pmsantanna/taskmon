@@ -6,9 +6,13 @@
   const MV = root.Moves || require('./moves.js');
   const { MOVES, TMS, tmCompatible } = MV;
   // shared/species.js: todos os bichos. Se ele tiver um erro, nada funciona: avisa com clareza.
-  const SD = root.SpeciesData || (typeof require === 'function' ? require('./species.js') : null);
+  const SD =
+    root.SpeciesData ||
+    (typeof require === 'function' ? require('./species.js') : null);
   if (!SD || !SD.SPECIES || !Object.keys(SD.SPECIES).length) {
-    throw new Error('O arquivo shared/species.js não carregou (ou está sem espécies). Veja o erro logo acima: normalmente é texto sem aspas, vírgula ou chave faltando.');
+    throw new Error(
+      'O arquivo shared/species.js não carregou (ou está sem espécies). Veja o erro logo acima: normalmente é texto sem aspas, vírgula ou chave faltando.',
+    );
   }
   const IT = root.Items || require('./items.js');
   const { NATURES, HELD, WILD_HELD } = IT;
@@ -17,35 +21,179 @@
   // ---------- Tipos ----------
   // Os 18 tipos do original + "???" (misterio: sem fraqueza nem resistência). Ids sem acento.
   const TYPE_LABEL = {
-    normal: 'Normal', fogo: 'Fogo', agua: 'Água', planta: 'Planta', eletrico: 'Elétrico', gelo: 'Gelo',
-    lutador: 'Lutador', veneno: 'Veneno', terra: 'Terra', voador: 'Voador', psiquico: 'Psíquico', inseto: 'Inseto',
-    pedra: 'Pedra', fantasma: 'Fantasma', dragao: 'Dragão', sombrio: 'Sombrio', aco: 'Aço', fada: 'Fada', misterio: '???',
+    normal: 'Normal',
+    fogo: 'Fogo',
+    agua: 'Água',
+    planta: 'Planta',
+    eletrico: 'Elétrico',
+    gelo: 'Gelo',
+    lutador: 'Lutador',
+    veneno: 'Veneno',
+    terra: 'Terra',
+    voador: 'Voador',
+    psiquico: 'Psíquico',
+    inseto: 'Inseto',
+    pedra: 'Pedra',
+    fantasma: 'Fantasma',
+    dragao: 'Dragão',
+    sombrio: 'Sombrio',
+    aco: 'Aço',
+    fada: 'Fada',
+    misterio: '???',
   };
   const TYPE_COLOR = {
-    normal: '#a8a29e', fogo: '#f97316', agua: '#3b82f6', planta: '#22c55e', eletrico: '#eab308', gelo: '#67e8f9',
-    lutador: '#b91c1c', veneno: '#a855f7', terra: '#ca8a04', voador: '#8b5cf6', psiquico: '#ec4899', inseto: '#84cc16',
-    pedra: '#a16207', fantasma: '#6d28d9', dragao: '#4f46e5', sombrio: '#57534e', aco: '#94a3b8', fada: '#f9a8d4', misterio: '#5eead4',
+    normal: '#a8a29e',
+    fogo: '#f97316',
+    agua: '#3b82f6',
+    planta: '#22c55e',
+    eletrico: '#eab308',
+    gelo: '#67e8f9',
+    lutador: '#b91c1c',
+    veneno: '#a855f7',
+    terra: '#ca8a04',
+    voador: '#8b5cf6',
+    psiquico: '#ec4899',
+    inseto: '#84cc16',
+    pedra: '#a16207',
+    fantasma: '#6d28d9',
+    dragao: '#4f46e5',
+    sombrio: '#57534e',
+    aco: '#94a3b8',
+    fada: '#f9a8d4',
+    misterio: '#5eead4',
   };
   // atacante -> defensor -> multiplicador (o que não estiver aqui é 1). 0 = não afeta. Igual ao original.
   const EFFECT = {
     normal: { pedra: 0.5, aco: 0.5, fantasma: 0 },
-    fogo: { planta: 2, gelo: 2, inseto: 2, aco: 2, fogo: 0.5, agua: 0.5, pedra: 0.5, dragao: 0.5 },
+    fogo: {
+      planta: 2,
+      gelo: 2,
+      inseto: 2,
+      aco: 2,
+      fogo: 0.5,
+      agua: 0.5,
+      pedra: 0.5,
+      dragao: 0.5,
+    },
     agua: { fogo: 2, terra: 2, pedra: 2, agua: 0.5, planta: 0.5, dragao: 0.5 },
-    planta: { agua: 2, terra: 2, pedra: 2, fogo: 0.5, planta: 0.5, veneno: 0.5, voador: 0.5, inseto: 0.5, dragao: 0.5, aco: 0.5 },
-    eletrico: { agua: 2, voador: 2, eletrico: 0.5, planta: 0.5, dragao: 0.5, terra: 0 },
-    gelo: { planta: 2, terra: 2, voador: 2, dragao: 2, fogo: 0.5, agua: 0.5, gelo: 0.5, aco: 0.5 },
-    lutador: { normal: 2, gelo: 2, pedra: 2, sombrio: 2, aco: 2, veneno: 0.5, voador: 0.5, psiquico: 0.5, inseto: 0.5, fada: 0.5, fantasma: 0 },
-    veneno: { planta: 2, fada: 2, veneno: 0.5, terra: 0.5, pedra: 0.5, fantasma: 0.5, aco: 0 },
-    terra: { fogo: 2, eletrico: 2, veneno: 2, pedra: 2, aco: 2, planta: 0.5, inseto: 0.5, voador: 0 },
-    voador: { planta: 2, lutador: 2, inseto: 2, eletrico: 0.5, pedra: 0.5, aco: 0.5 },
+    planta: {
+      agua: 2,
+      terra: 2,
+      pedra: 2,
+      fogo: 0.5,
+      planta: 0.5,
+      veneno: 0.5,
+      voador: 0.5,
+      inseto: 0.5,
+      dragao: 0.5,
+      aco: 0.5,
+    },
+    eletrico: {
+      agua: 2,
+      voador: 2,
+      eletrico: 0.5,
+      planta: 0.5,
+      dragao: 0.5,
+      terra: 0,
+    },
+    gelo: {
+      planta: 2,
+      terra: 2,
+      voador: 2,
+      dragao: 2,
+      fogo: 0.5,
+      agua: 0.5,
+      gelo: 0.5,
+      aco: 0.5,
+    },
+    lutador: {
+      normal: 2,
+      gelo: 2,
+      pedra: 2,
+      sombrio: 2,
+      aco: 2,
+      veneno: 0.5,
+      voador: 0.5,
+      psiquico: 0.5,
+      inseto: 0.5,
+      fada: 0.5,
+      fantasma: 0,
+    },
+    veneno: {
+      planta: 2,
+      fada: 2,
+      veneno: 0.5,
+      terra: 0.5,
+      pedra: 0.5,
+      fantasma: 0.5,
+      aco: 0,
+    },
+    terra: {
+      fogo: 2,
+      eletrico: 2,
+      veneno: 2,
+      pedra: 2,
+      aco: 2,
+      planta: 0.5,
+      inseto: 0.5,
+      voador: 0,
+    },
+    voador: {
+      planta: 2,
+      lutador: 2,
+      inseto: 2,
+      eletrico: 0.5,
+      pedra: 0.5,
+      aco: 0.5,
+    },
     psiquico: { lutador: 2, veneno: 2, psiquico: 0.5, aco: 0.5, sombrio: 0 },
-    inseto: { planta: 2, psiquico: 2, sombrio: 2, fogo: 0.5, lutador: 0.5, veneno: 0.5, voador: 0.5, fantasma: 0.5, aco: 0.5, fada: 0.5 },
-    pedra: { fogo: 2, gelo: 2, voador: 2, inseto: 2, lutador: 0.5, terra: 0.5, aco: 0.5 },
+    inseto: {
+      planta: 2,
+      psiquico: 2,
+      sombrio: 2,
+      fogo: 0.5,
+      lutador: 0.5,
+      veneno: 0.5,
+      voador: 0.5,
+      fantasma: 0.5,
+      aco: 0.5,
+      fada: 0.5,
+    },
+    pedra: {
+      fogo: 2,
+      gelo: 2,
+      voador: 2,
+      inseto: 2,
+      lutador: 0.5,
+      terra: 0.5,
+      aco: 0.5,
+    },
     fantasma: { psiquico: 2, fantasma: 2, sombrio: 0.5, normal: 0 },
     dragao: { dragao: 2, aco: 0.5, fada: 0 },
-    sombrio: { psiquico: 2, fantasma: 2, lutador: 0.5, sombrio: 0.5, fada: 0.5 },
-    aco: { gelo: 2, pedra: 2, fada: 2, fogo: 0.5, agua: 0.5, eletrico: 0.5, aco: 0.5 },
-    fada: { lutador: 2, dragao: 2, sombrio: 2, fogo: 0.5, veneno: 0.5, aco: 0.5 },
+    sombrio: {
+      psiquico: 2,
+      fantasma: 2,
+      lutador: 0.5,
+      sombrio: 0.5,
+      fada: 0.5,
+    },
+    aco: {
+      gelo: 2,
+      pedra: 2,
+      fada: 2,
+      fogo: 0.5,
+      agua: 0.5,
+      eletrico: 0.5,
+      aco: 0.5,
+    },
+    fada: {
+      lutador: 2,
+      dragao: 2,
+      sombrio: 2,
+      fogo: 0.5,
+      veneno: 0.5,
+      aco: 0.5,
+    },
     misterio: {},
   };
 
@@ -54,8 +202,15 @@
   const SPECIES = {};
   for (const [id, d] of Object.entries(SD.SPECIES)) {
     SPECIES[id] = {
-      name: d.name, types: d.types, type: d.types[0], base: d.base, xp: d.xp, catch: d.catch,
-      female: d.female === undefined ? 0.5 : d.female, egg: d.egg || ['indefinido'], legendary: !!d.legendary,
+      name: d.name,
+      types: d.types,
+      type: d.types[0],
+      base: d.base,
+      xp: d.xp,
+      catch: d.catch,
+      female: d.female === undefined ? 0.5 : d.female,
+      egg: d.egg || ['indefinido'],
+      legendary: !!d.legendary,
       evolutions: d.evolutions || [],
     };
   }
@@ -64,7 +219,9 @@
   const SPECIES_ORDER = Object.keys(SPECIES); // a ordem do arquivo é a ordem da Dex
   const STARTERS = SPECIES_ORDER.filter((id) => SD.SPECIES[id].starter);
   /** De quem essa espécie evolui (ou null). */
-  const prevOf = (sp) => SPECIES_ORDER.find((k) => SPECIES[k].evolutions.some((e) => e.to === sp)) || null;
+  const prevOf = (sp) =>
+    SPECIES_ORDER.find((k) => SPECIES[k].evolutions.some((e) => e.to === sp)) ||
+    null;
 
   // Golpes por nível: as evoluções herdam a lista da forma anterior (e o que vem no arquivo soma por cima).
   const LEARNSETS = {};
@@ -73,7 +230,8 @@
     const prev = guard < 8 ? prevOf(id) : null;
     const own = SD.SPECIES[id].learnset || {};
     const merged = { ...(prev ? buildLearnset(prev, guard + 1) : {}) };
-    for (const [lv, list] of Object.entries(own)) merged[lv] = list.filter((m) => MOVES[m]);
+    for (const [lv, list] of Object.entries(own))
+      merged[lv] = list.filter((m) => MOVES[m]);
     return (LEARNSETS[id] = merged);
   }
   SPECIES_ORDER.forEach((id) => buildLearnset(id));
@@ -83,59 +241,173 @@
   // ignoradas). Uma espécie também pode dizer onde aparece no shared/species.js: zones: { campina: 30 }.
   // Zona que ficar vazia usa todas as formas base (sem lendários), com o mesmo peso.
   const ZONES = [
-    { id: 'campina', name: 'Campina', unlock: 1,  levels: [2, 5],   pool: { capi: 50, pipa: 20, vagalume: 16, brotinho: 14 }, color: '#7cc46a' },
-    { id: 'lago',    name: 'Lago',    unlock: 8,  levels: [7, 14],  pool: { gotinha: 30, capi: 25, pipa: 25, vagalume: 20 }, color: '#5aa7d9' },
-    { id: 'caverna', name: 'Caverna', unlock: 15, levels: [14, 24], pool: { seixo: 45, vagalume: 25, capi: 18, pedregulho: 12 }, color: '#a8a29e' },
-    { id: 'vulcao',  name: 'Vulcão',  unlock: 25, levels: [24, 36], pool: { pavio: 35, seixo: 22, pedregulho: 20, capivarao: 21, boitata: 2 }, color: '#e0704a' },
+    {
+      id: 'campina',
+      name: 'Campina',
+      unlock: 1,
+      levels: [2, 5],
+      pool: { capi: 50, pipa: 20, vagalume: 16, brotinho: 14 },
+      color: '#7cc46a',
+    },
+    {
+      id: 'lago',
+      name: 'Lago',
+      unlock: 8,
+      levels: [7, 14],
+      pool: { gotinha: 30, capi: 25, pipa: 25, vagalume: 20 },
+      color: '#5aa7d9',
+    },
+    {
+      id: 'caverna',
+      name: 'Caverna',
+      unlock: 15,
+      levels: [14, 24],
+      pool: { seixo: 45, vagalume: 25, capi: 18, pedregulho: 12 },
+      color: '#a8a29e',
+    },
+    {
+      id: 'vulcao',
+      name: 'Vulcão',
+      unlock: 25,
+      levels: [24, 36],
+      pool: { pavio: 35, seixo: 22, pedregulho: 20, capivarao: 21, boitata: 2 },
+      color: '#e0704a',
+    },
   ];
 
   for (const z of ZONES) {
     const pool = {};
     for (const [id, w] of Object.entries(z.pool)) if (SPECIES[id]) pool[id] = w;
-    for (const [id, d] of Object.entries(SD.SPECIES)) if (d.zones && d.zones[z.id] > 0) pool[id] = d.zones[z.id];
+    for (const [id, d] of Object.entries(SD.SPECIES))
+      if (d.zones && d.zones[z.id] > 0) pool[id] = d.zones[z.id];
     if (!Object.keys(pool).length) {
-      for (const id of SPECIES_ORDER) if (!prevOf(id) && !SPECIES[id].legendary) pool[id] = 1;
-      if (!Object.keys(pool).length) SPECIES_ORDER.forEach((id) => { pool[id] = 1; });
+      for (const id of SPECIES_ORDER)
+        if (!prevOf(id) && !SPECIES[id].legendary) pool[id] = 1;
+      if (!Object.keys(pool).length)
+        SPECIES_ORDER.forEach((id) => {
+          pool[id] = 1;
+        });
     }
     z.pool = pool;
   }
 
   const SHOP = {
     // Cápsulas (ball: true). mult = multiplicador fixo; os efeitos especiais estão em ballMult().
-    capsula: { name: 'Cápsula', price: 20, mult: 1, ball: true },
-    super:   { name: 'Super Cápsula', price: 60, mult: 1.8, ball: true },
-    ultra:   { name: 'Ultra Cápsula', price: 150, mult: 2.5, ball: true },
-    rapida:  { name: 'Cápsula Rápida', price: 100, mult: 1, ball: true, quick: 4 },     // 4× nos primeiros 5 s da luta
-    relogio: { name: 'Cápsula Relógio', price: 100, mult: 1, ball: true, timer: 4 },    // cresce com a luta, até 4×
-    noturna: { name: 'Cápsula Noturna', price: 100, mult: 1, ball: true, night: 3 },    // 3× de noite ou na caverna
-    rede:    { name: 'Cápsula Rede', price: 100, mult: 1, ball: true, net: 3 },         // 3× em água e inseto
-    cura:    { name: 'Cápsula Cura', price: 60, mult: 1, ball: true, heal: true },      // capturado sai com HP cheio
-    mestra:  { name: 'Cápsula Mestra', price: 30000, mult: 1, ball: true, master: true }, // nunca falha
+    'poke-ball': { name: 'Pokeball', price: 20, mult: 1, ball: true },
+    'premier-ball': { name: 'Premier Ball', price: 20, mult: 1, ball: true },
+    'great-ball': { name: 'Great Ball', price: 60, mult: 1.8, ball: true },
+    'ultra-ball': { name: 'Ultra Ball', price: 150, mult: 2.5, ball: true },
+    'quick-ball': {
+      name: 'Quick Ball',
+      price: 100,
+      mult: 1,
+      ball: true,
+      quick: 4,
+    }, // 4× nos primeiros 5 s da luta
+    'timer-ball': {
+      name: 'Timer Ball',
+      price: 100,
+      mult: 1,
+      ball: true,
+      timer: 4,
+    }, // cresce com a luta, até 4×
+    'dusk-ball': {
+      name: 'Dusk Ball',
+      price: 100,
+      mult: 1,
+      ball: true,
+      night: 3,
+    }, // 3× de noite ou na caverna
+    'net-ball': { name: 'Net Ball', price: 100, mult: 1, ball: true, net: 3 }, // 3× em água e inseto
+    'heal-ball': {
+      name: 'Heal Ball',
+      price: 60,
+      mult: 1,
+      ball: true,
+      heal: true,
+    }, // capturado sai com HP cheio
+    'luxury-ball': { name: 'Luxury Ball', price: 100, mult: 1, ball: true }, // não muda a chance, mas aumenta o carinho
+    'dive-ball': { name: 'Dive Ball', price: 100, mult: 1, ball: true, dive: 3 }, // 3× em água (pescado na água ou no Lago)
+    'repeat-ball': {
+      name: 'Repeat Ball',
+      price: 100,
+      mult: 1,
+      ball: true,
+      repeat: 3,
+    }, // 3× se já capturou essa espécie
+    'nest-ball': { name: 'Nest Ball', price: 100, mult: 1, ball: true, nest: 3 }, // 3× se o nível do selvagem for menor que o do líder
+    'lure-ball': { name: 'Lure Ball', price: 100, mult: 1, ball: true, lure: 3 }, // 3× se o selvagem for pescado
+    'master-ball': {
+      name: 'Master Ball',
+      price: 30000,
+      mult: 1,
+      ball: true,
+      master: true,
+    }, // nunca falha
     // Itens de esforço: +1 nível de esforço, cada um numa faixa (como no Legends: Arceus).
     esforco1: { name: 'Pó de Esforço', price: 40, grit: [0, 2] },
     esforco2: { name: 'Cascalho de Esforço', price: 120, grit: [3, 5] },
     esforco3: { name: 'Pedrisco de Esforço', price: 300, grit: [6, 8] },
     esforco4: { name: 'Rocha de Esforço', price: 800, grit: [9, 9] },
     // Itens de evolução (evo: true): usados na EQUIPE em quem evolui com eles (shared/species.js).
-    pedra_fogo:   { name: 'Pedra de Fogo', price: 1500, evo: true },
-    pedra_agua:   { name: 'Pedra da Água', price: 1500, evo: true },
-    pedra_folha:  { name: 'Pedra da Folha', price: 1500, evo: true },
+    pedra_fogo: { name: 'Pedra de Fogo', price: 1500, evo: true },
+    pedra_agua: { name: 'Pedra da Água', price: 1500, evo: true },
+    pedra_folha: { name: 'Pedra da Folha', price: 1500, evo: true },
     pedra_trovao: { name: 'Pedra do Trovão', price: 1500, evo: true },
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
   const BALLS = Object.keys(SHOP).filter((id) => SHOP[id].ball); // na ordem da loja
+  const DEFAULT_BALL = 'poke-ball'; // cápsula básica (save novo, compra automática, padrão)
+  // ids antigos das cápsulas (saves de antes da troca de nomes) -> ids novos
+  const OLD_BALLS = {
+    capsula: 'poke-ball',
+    super: 'great-ball',
+    ultra: 'ultra-ball',
+    rapida: 'quick-ball',
+    relogio: 'timer-ball',
+    noturna: 'dusk-ball',
+    rede: 'net-ball',
+    cura: 'heal-ball',
+    mestra: 'master-ball',
+  };
+  /** Troca os ids antigos de cápsula na mochila e no ajuste da principal. */
+  function migrateBalls(state) {
+    const items = state.items || (state.items = {});
+    for (const [old, id] of Object.entries(OLD_BALLS)) {
+      if (items[old] != null) {
+        items[id] = (items[id] || 0) + items[old];
+        delete items[old];
+      }
+    }
+    if (state.settings && OLD_BALLS[state.settings.ball])
+      state.settings.ball = OLD_BALLS[state.settings.ball];
+  }
   /** Quantas cápsulas (de todos os tipos) tem na mochila. */
-  const ballCount = (state) => BALLS.reduce((n, id) => n + (state.items[id] || 0), 0);
+  const ballCount = (state) =>
+    BALLS.reduce((n, id) => n + (state.items[id] || 0), 0);
 
-  /** Multiplicador de captura da cápsula nesse momento. ctx = { fightSeconds, zone, now }. */
+  /**
+   * Multiplicador de captura da cápsula nesse momento.
+   * ctx = { fightSeconds, zone, now, caught (já capturou a espécie), leadLevel }. wild.fished = 'agua'|'lava'.
+   */
   function ballMult(item, wild, ctx = {}) {
-    const b = SHOP[item] || SHOP.capsula;
+    const b = SHOP[item] || SHOP[DEFAULT_BALL];
     let m = b.mult || 1;
     const secs = ctx.fightSeconds || 0;
     if (b.quick && secs < 5) m = b.quick;
     if (b.timer) m = Math.min(b.timer, 1 + Math.floor(secs / 5) * 0.3);
     if (b.night && (isNight(ctx.now) || ctx.zone === 'caverna')) m = b.night;
-    if (b.net && wild && typesOf(wild).some((t) => t === 'agua' || t === 'inseto')) m = b.net;
+    if (
+      b.net &&
+      wild &&
+      typesOf(wild).some((t) => t === 'agua' || t === 'inseto')
+    )
+      m = b.net;
+    if (b.dive && (wild?.fished === 'agua' || ctx.zone === 'lago')) m = b.dive;
+    if (b.repeat && ctx.caught) m = b.repeat;
+    if (b.nest && wild && ctx.leadLevel && wild.level < ctx.leadLevel)
+      m = b.nest;
+    if (b.lure && wild?.fished) m = b.lure;
     return m;
   }
   /** Explicação curta do efeito da cápsula (loja/mochila). */
@@ -148,11 +420,21 @@
     if (b.night) return `${b.night}× de noite ou na caverna`;
     if (b.net) return `${b.net}× em água e inseto`;
     if (b.heal) return 'capturado sai com HP cheio';
+    if (b.dive) return `${b.dive}× pescando na água ou no Lago`;
+    if (b.repeat) return `${b.repeat}× em espécies já capturadas`;
+    if (b.nest) return `${b.nest}× se o selvagem tiver nível menor que o líder`;
+    if (b.lure) return `${b.lure}× em bichos pescados`;
+    if (item === 'luxury-ball') return 'mais carinho (chance normal)';
     return `${b.mult}× chance`;
   }
 
   /** Qual item de esforço serve pro nível atual (null se já está no máximo). */
-  const gritFor = (effort) => (effort >= EFFORT_MAX ? null : GRIT_ITEMS.find((id) => effort >= SHOP[id].grit[0] && effort <= SHOP[id].grit[1]));
+  const gritFor = (effort) =>
+    effort >= EFFORT_MAX
+      ? null
+      : GRIT_ITEMS.find(
+          (id) => effort >= SHOP[id].grit[0] && effort <= SHOP[id].grit[1],
+        );
 
   /** Usa um item de esforço num atributo. Devolve o id do item gasto ou null. */
   function useGrit(state, c, stat) {
@@ -176,7 +458,8 @@
   const rand = (rng, a, b) => a + rng() * (b - a);
   const randInt = (rng, a, b) => Math.floor(rand(rng, a, b + 1));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const uid = (rng) => Date.now().toString(36) + Math.floor(rng() * 1e9).toString(36);
+  const uid = (rng) =>
+    Date.now().toString(36) + Math.floor(rng() * 1e9).toString(36);
 
   function weighted(rng, pool) {
     const entries = Object.entries(pool);
@@ -210,17 +493,27 @@
 
   /** Bônus do nível de esforço: ⌊(round(√Base × multiplicador) + Nível) / 2,5⌋. */
   function effortBonus(base, effort, level) {
-    return Math.floor((Math.round(Math.sqrt(base) * EFFORT_MULT[effort || 0]) + level) / 2.5);
+    return Math.floor(
+      (Math.round(Math.sqrt(base) * EFFORT_MULT[effort || 0]) + level) / 2.5,
+    );
   }
 
   /** Garante IVs e níveis de esforço (criaturas novas e saves antigos). */
   function ensureGenes(c, rng = Math.random) {
-    if (!c.ivs) c.ivs = Object.fromEntries(STAT_KEYS.map((k) => [k, randInt(rng, 0, 31)]));
-    if (!c.effort) c.effort = Object.fromEntries(STAT_KEYS.map((k) => [k, effortFromIv(c.ivs[k])]));
-    if (!NATURES[c.nature]) c.nature = NATURE_IDS[randInt(rng, 0, NATURE_IDS.length - 1)];
+    if (!c.ivs)
+      c.ivs = Object.fromEntries(
+        STAT_KEYS.map((k) => [k, randInt(rng, 0, 31)]),
+      );
+    if (!c.effort)
+      c.effort = Object.fromEntries(
+        STAT_KEYS.map((k) => [k, effortFromIv(c.ivs[k])]),
+      );
+    if (!NATURES[c.nature])
+      c.nature = NATURE_IDS[randInt(rng, 0, NATURE_IDS.length - 1)];
     if (c.held === undefined) c.held = null;
     if (c.gender === undefined) c.gender = rollGender(c.species, rng);
-    if (!c.met) c.met = { how: 'antigo', zone: null, level: c.level, at: Date.now() }; // saves antigos
+    if (!c.met)
+      c.met = { how: 'antigo', zone: null, level: c.level, at: Date.now() }; // saves antigos
     if (c.steps === undefined) c.steps = 0;
     return c;
   }
@@ -248,12 +541,25 @@
   function stats(c) {
     const b = SPECIES[c.species].base;
     const L = c.level;
-    const iv = c.ivs || {}, ef = c.effort || {};
+    const iv = c.ivs || {},
+      ef = c.effort || {};
     // ⌊(⌊(2·Base + IV)·Nv/100⌋ + 5) × natureza⌋ + bônus de esforço
-    const s = (k) => Math.floor((Math.floor(((2 * b[k] + (iv[k] || 0)) * L) / 100) + 5) * natureMult(c, k)) + effortBonus(b[k], ef[k], L);
+    const s = (k) =>
+      Math.floor(
+        (Math.floor(((2 * b[k] + (iv[k] || 0)) * L) / 100) + 5) *
+          natureMult(c, k),
+      ) + effortBonus(b[k], ef[k], L);
     return {
-      hp: Math.floor(((2 * b.hp + (iv.hp || 0)) * L) / 100) + L + 10 + effortBonus(b.hp, ef.hp, L),
-      atk: s('atk'), def: s('def'), mag: s('mag'), res: s('res'), spd: s('spd'),
+      hp:
+        Math.floor(((2 * b.hp + (iv.hp || 0)) * L) / 100) +
+        L +
+        10 +
+        effortBonus(b.hp, ef.hp, L),
+      atk: s('atk'),
+      def: s('def'),
+      mag: s('mag'),
+      res: s('res'),
+      spd: s('spd'),
     };
   }
 
@@ -261,7 +567,13 @@
   const xpToNext = (level) => Math.floor(12 * Math.pow(level, 2.4)) + 20;
 
   function createCreature(species, level, rng = Math.random) {
-    const c = { uid: uid(rng), species, level, xp: 0, shiny: rng() < SHINY_CHANCE };
+    const c = {
+      uid: uid(rng),
+      species,
+      level,
+      xp: 0,
+      shiny: rng() < SHINY_CHANCE,
+    };
     ensureGenes(c, rng);
     c.hp = maxHp(c);
     ensureMoves(c);
@@ -272,20 +584,25 @@
   /** Golpes que a espécie aprende até `level`, na ordem em que aprende. */
   function movesUpTo(species, level) {
     const ls = LEARNSETS[species] || {};
-    return Object.keys(ls).map(Number).sort((a, b) => a - b)
-      .filter((l) => l <= level).flatMap((l) => ls[l]);
+    return Object.keys(ls)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .filter((l) => l <= level)
+      .flatMap((l) => ls[l]);
   }
 
   /** Garante known/moves/pp (criaturas novas e saves antigos). Como no original: os 4 últimos aprendidos. */
   function ensureMoves(c) {
-    if (!c.ivs || !c.nature) { // save antigo: sorteia o que falta mantendo a proporção do HP
+    if (!c.ivs || !c.nature) {
+      // save antigo: sorteia o que falta mantendo a proporção do HP
       const ratio = c.hp / maxHp(c);
       ensureGenes(c);
       c.hp = Math.round(maxHp(c) * ratio);
     }
     ensureGenes(c); // campos mais novos (sexo) em saves antigos
     if (!Array.isArray(c.known)) c.known = [];
-    for (const id of movesUpTo(c.species, c.level)) if (!c.known.includes(id)) c.known.push(id);
+    for (const id of movesUpTo(c.species, c.level))
+      if (!c.known.includes(id)) c.known.push(id);
     if (!Array.isArray(c.moves) || !c.moves.length) c.moves = c.known.slice(-4);
     c.moves = c.moves.filter((id) => MOVES[id]).slice(0, 4);
     c.pp = c.pp || {};
@@ -316,7 +633,9 @@
       return { type: 'learn', move: id };
     }
     if (autoReplace) {
-      const worst = c.moves.reduce((a, b) => (moveValue(c, a) <= moveValue(c, b) ? a : b));
+      const worst = c.moves.reduce((a, b) =>
+        moveValue(c, a) <= moveValue(c, b) ? a : b,
+      );
       if (moveValue(c, id) > moveValue(c, worst)) {
         c.moves[c.moves.indexOf(worst)] = id;
         delete c.pp[worst];
@@ -329,7 +648,9 @@
 
   /** Define os golpes ativos (1 a 4, só entre os conhecidos). */
   function setMoves(c, ids) {
-    const list = [...new Set(ids)].filter((id) => c.known.includes(id) && MOVES[id]).slice(0, 4);
+    const list = [...new Set(ids)]
+      .filter((id) => c.known.includes(id) && MOVES[id])
+      .slice(0, 4);
     if (!list.length) return false;
     for (const id of list) if (c.pp[id] == null) c.pp[id] = MOVES[id].pp;
     for (const id of Object.keys(c.pp)) if (!list.includes(id)) delete c.pp[id];
@@ -339,14 +660,18 @@
 
   /** Recupera PP (amount = por golpe; Infinity = tudo). */
   function restorePp(c, amount = Infinity) {
-    for (const id of c.moves) c.pp[id] = Math.min(MOVES[id].pp, (c.pp[id] ?? 0) + amount);
+    for (const id of c.moves)
+      c.pp[id] = Math.min(MOVES[id].pp, (c.pp[id] ?? 0) + amount);
   }
 
   // Igual ao original: 2× super efetivo, 0.5× pouco efetivo. Contra dois tipos os multiplicadores se
   // multiplicam (4× quando os dois são fracos, 0.25× quando os dois resistem, 1× quando se anulam).
   function typeMult(attType, defTypes) {
     const list = Array.isArray(defTypes) ? defTypes : [defTypes];
-    return list.reduce((m, d) => m * ((EFFECT[attType] && EFFECT[attType][d]) ?? 1), 1);
+    return list.reduce(
+      (m, d) => m * ((EFFECT[attType] && EFFECT[attType][d]) ?? 1),
+      1,
+    );
   }
 
   // ---------- Batalha (estilo original: categoria, estágios, status, prioridade, crítico, itens) ----------
@@ -363,8 +688,12 @@
   /** Chance de acertar: precisão do golpe × estágios (precisão − evasão, de −6 a +6) × itens. */
   function hitChance(att, def, m) {
     if (m.acc == null) return 1;
-    return (m.acc / 100) * accStageMult(clamp(att.stages.acc - def.stages.eva, -6, 6))
-      * (heldOf(att).accMult || 1) * (heldOf(def).evaMult || 1);
+    return (
+      (m.acc / 100) *
+      accStageMult(clamp(att.stages.acc - def.stages.eva, -6, 6)) *
+      (heldOf(att).accMult || 1) *
+      (heldOf(def).evaMult || 1)
+    );
   }
 
   /** Baga da Vida: abaixo da metade do HP, recupera uma parte (1× por luta). */
@@ -372,23 +701,45 @@
     const c = b.c;
     if (c.hp > 0 && c.hp <= maxHp(c) / 2 && canUseOnce(b, 'berryHeal')) {
       b.used[c.held] = true;
-      const h = Math.min(maxHp(c) - c.hp, Math.floor(maxHp(c) * heldOf(b).berryHeal));
+      const h = Math.min(
+        maxHp(c) - c.hp,
+        Math.floor(maxHp(c) * heldOf(b).berryHeal),
+      );
       c.hp += h;
-      ev.push({ kind: 'item', who: b.side, item: c.held, what: 'heal', amount: h });
+      ev.push({
+        kind: 'item',
+        who: b.side,
+        item: c.held,
+        what: 'heal',
+        amount: h,
+      });
     }
   }
 
   const STAGES = ['atk', 'def', 'mag', 'res', 'spd', 'acc', 'eva'];
-  const stageMult = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s));     // atributos: ×0.25 .. ×4
-  const accStageMult = (s) => (s >= 0 ? (3 + s) / 3 : 3 / (3 - s));  // precisão/evasão: ×0.33 .. ×3
+  const stageMult = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s)); // atributos: ×0.25 .. ×4
+  const accStageMult = (s) => (s >= 0 ? (3 + s) / 3 : 3 / (3 - s)); // precisão/evasão: ×0.33 .. ×3
 
   /** Estado de uma criatura dentro da batalha (os estágios zeram quando a luta acaba). */
   function battler(c, side) {
     ensureMoves(c);
-    return { c, side, stages: Object.fromEntries(STAGES.map((k) => [k, 0])), critStage: 0, used: {}, protecting: false, protectChain: 0, mustRecharge: false };
+    return {
+      c,
+      side,
+      stages: Object.fromEntries(STAGES.map((k) => [k, 0])),
+      critStage: 0,
+      used: {},
+      protecting: false,
+      protectChain: 0,
+      mustRecharge: false,
+    };
   }
 
-  function effStat(b, stat, { ignoreDrops = false, ignoreBoosts = false } = {}) {
+  function effStat(
+    b,
+    stat,
+    { ignoreDrops = false, ignoreBoosts = false } = {},
+  ) {
     let st = b.stages[stat];
     if (ignoreDrops) st = Math.max(0, st);
     if (ignoreBoosts) st = Math.min(0, st);
@@ -403,7 +754,8 @@
     const t = typesOf(target.c);
     if (status === 'queimadura' && t.includes('fogo')) return true;
     if (status === 'paralisia' && t.includes('eletrico')) return true;
-    if (status === 'veneno' && (t.includes('veneno') || t.includes('aco'))) return true;
+    if (status === 'veneno' && (t.includes('veneno') || t.includes('aco')))
+      return true;
     if (move && move.powder && t.includes('planta')) return true;
     return false;
   }
@@ -422,11 +774,23 @@
     const h = heldOf(att);
     let item = 1;
     if (h.catBoost && h.catBoost.cat === m.cat) item *= h.catBoost.mult;
-    if (h.typeBoost && h.typeBoost.type === m.type && !m.typeless) item *= h.typeBoost.mult;
+    if (h.typeBoost && h.typeBoost.type === m.type && !m.typeless)
+      item *= h.typeBoost.mult;
     if (h.superMult && mult > 1) item *= h.superMult;
     if (h.orb) item *= 1.3;
-    const base = ((2 * att.c.level / 5 + 2) * m.power * A / D) / 50 + 2;
-    const amount = Math.max(1, Math.floor(base * stab * mult * (crit ? 1.5 : 1) * burn * item * rand(rng, 0.85, 1)));
+    const base = (((2 * att.c.level) / 5 + 2) * m.power * A) / D / 50 + 2;
+    const amount = Math.max(
+      1,
+      Math.floor(
+        base *
+          stab *
+          mult *
+          (crit ? 1.5 : 1) *
+          burn *
+          item *
+          rand(rng, 0.85, 1),
+      ),
+    );
     return { amount, crit, mult };
   }
 
@@ -434,23 +798,41 @@
     for (const [stat, delta] of Object.entries(changes)) {
       const before = target.stages[stat];
       target.stages[stat] = clamp(before + delta, -6, 6);
-      ev.push({ kind: 'stat', who: target.side, stat, stages: delta, failed: before === target.stages[stat] });
+      ev.push({
+        kind: 'stat',
+        who: target.side,
+        stat,
+        stages: delta,
+        failed: before === target.stages[stat],
+      });
     }
   }
 
   function applyStatus(target, status, move, ev, quiet = false) {
-    if (target.c.status || target.c.hp <= 0 || statusImmune(target, status, move)) {
+    if (
+      target.c.status ||
+      target.c.hp <= 0 ||
+      statusImmune(target, status, move)
+    ) {
       if (!quiet) ev.push({ kind: 'fail', who: target.side });
       return false;
     }
     target.c.status = status;
-    if (status === 'sono') target.c.sleep = 1 + Math.floor(rand(Math.random, 0, 3)); // 1 a 3 turnos
+    if (status === 'sono')
+      target.c.sleep = 1 + Math.floor(rand(Math.random, 0, 3)); // 1 a 3 turnos
     ev.push({ kind: 'status', who: target.side, status });
-    if (canUseOnce(target, 'berryCure')) { // Baga Curativa age na hora
+    if (canUseOnce(target, 'berryCure')) {
+      // Baga Curativa age na hora
       target.used[target.c.held] = true;
       target.c.status = null;
       target.c.sleep = 0;
-      ev.push({ kind: 'item', who: target.side, item: target.c.held, what: 'cure', status });
+      ev.push({
+        kind: 'item',
+        who: target.side,
+        item: target.c.held,
+        what: 'cure',
+        status,
+      });
     }
     return true;
   }
@@ -463,7 +845,8 @@
     const ev = [];
     const c = att.c;
 
-    if (att.mustRecharge) { // turno perdido depois de um golpe com recarga
+    if (att.mustRecharge) {
+      // turno perdido depois de um golpe com recarga
       att.mustRecharge = false;
       ev.push({ kind: 'cant', who: att.side, why: 'recarga' });
       return ev;
@@ -472,7 +855,10 @@
     // Status que impedem de agir
     if (c.status === 'sono') {
       c.sleep = (c.sleep || 1) - 1;
-      if (c.sleep > 0) { ev.push({ kind: 'cant', who: att.side, why: 'sono' }); return ev; }
+      if (c.sleep > 0) {
+        ev.push({ kind: 'cant', who: att.side, why: 'sono' });
+        return ev;
+      }
       c.status = null;
       ev.push({ kind: 'wake', who: att.side });
     }
@@ -502,7 +888,10 @@
 
     // Descanso: HP cheio e dorme 2 turnos (acorda e age no 3º)
     if (m.rest) {
-      if (c.hp >= maxHp(c)) { ev.push({ kind: 'fail', who: att.side }); return ev; }
+      if (c.hp >= maxHp(c)) {
+        ev.push({ kind: 'fail', who: att.side });
+        return ev;
+      }
       ev.push({ kind: 'heal', who: att.side, amount: maxHp(c) - c.hp });
       c.hp = maxHp(c);
       c.status = 'sono';
@@ -511,7 +900,9 @@
       return ev;
     }
 
-    const selfTarget = m.cat === 'status' && (m.heal || (m.effect && (m.effect.target === 'self' || m.effect.crit)));
+    const selfTarget =
+      m.cat === 'status' &&
+      (m.heal || (m.effect && (m.effect.target === 'self' || m.effect.crit)));
     if (!selfTarget && def.protecting) {
       ev.push({ kind: 'protected', who: def.side });
       return ev;
@@ -523,37 +914,72 @@
 
     if (m.cat !== 'status') {
       const r = moveDamage(att, def, id, rng);
-      if (r.mult === 0) { // tipo imune (ex.: Normal em Fantasma, Elétrico em Terra): não faz nada
+      if (r.mult === 0) {
+        // tipo imune (ex.: Normal em Fantasma, Elétrico em Terra): não faz nada
         ev.push({ kind: 'immune', who: def.side });
         return ev;
       }
       let dealt = Math.min(def.c.hp, r.amount);
       // Fita de Foco: com HP cheio, segura com 1
-      if (dealt >= def.c.hp && def.c.hp === maxHp(def.c) && canUseOnce(def, 'sash')) {
+      if (
+        dealt >= def.c.hp &&
+        def.c.hp === maxHp(def.c) &&
+        canUseOnce(def, 'sash')
+      ) {
         def.used[def.c.held] = true;
         dealt = def.c.hp - 1;
         def.c.hp -= dealt;
-        ev.push({ kind: 'damage', who: def.side, amount: dealt, crit: r.crit, mult: r.mult });
-        ev.push({ kind: 'item', who: def.side, item: def.c.held, what: 'sash' });
+        ev.push({
+          kind: 'damage',
+          who: def.side,
+          amount: dealt,
+          crit: r.crit,
+          mult: r.mult,
+        });
+        ev.push({
+          kind: 'item',
+          who: def.side,
+          item: def.c.held,
+          what: 'sash',
+        });
       } else {
         def.c.hp -= dealt;
-        ev.push({ kind: 'damage', who: def.side, amount: r.amount, crit: r.crit, mult: r.mult });
+        ev.push({
+          kind: 'damage',
+          who: def.side,
+          amount: r.amount,
+          crit: r.crit,
+          mult: r.mult,
+        });
       }
       checkBerry(def, ev);
       if (m.recharge) att.mustRecharge = true;
       if (m.drain && dealt > 0) {
-        const h = Math.min(maxHp(c) - c.hp, Math.max(1, Math.floor(dealt * m.drain)));
-        if (h > 0) { c.hp += h; ev.push({ kind: 'heal', who: att.side, amount: h, drain: true }); }
+        const h = Math.min(
+          maxHp(c) - c.hp,
+          Math.max(1, Math.floor(dealt * m.drain)),
+        );
+        if (h > 0) {
+          c.hp += h;
+          ev.push({ kind: 'heal', who: att.side, amount: h, drain: true });
+        }
       }
       if (m.recoil && dealt > 0) {
         const rc = Math.min(c.hp, Math.max(1, Math.floor(dealt * m.recoil)));
         c.hp -= rc;
         ev.push({ kind: 'recoil', who: att.side, amount: rc });
       }
-      if (heldOf(att).orb && dealt > 0 && c.hp > 0) { // Orbe Vital cobra 10% do HP
+      if (heldOf(att).orb && dealt > 0 && c.hp > 0) {
+        // Orbe Vital cobra 10% do HP
         const oc = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) / 10)));
         c.hp -= oc;
-        ev.push({ kind: 'item', who: att.side, item: c.held, what: 'orb', amount: oc });
+        ev.push({
+          kind: 'item',
+          who: att.side,
+          item: c.held,
+          what: 'orb',
+          amount: oc,
+        });
       }
       checkBerry(att, ev);
       // efeito secundário (com chance), só se o alvo ainda está de pé
@@ -565,8 +991,10 @@
     } else {
       if (m.heal) {
         const h = Math.min(maxHp(c) - c.hp, Math.floor(maxHp(c) * m.heal));
-        if (h > 0) { c.hp += h; ev.push({ kind: 'heal', who: att.side, amount: h }); }
-        else ev.push({ kind: 'fail', who: att.side });
+        if (h > 0) {
+          c.hp += h;
+          ev.push({ kind: 'heal', who: att.side, amount: h });
+        } else ev.push({ kind: 'fail', who: att.side });
       }
       const e = m.effect;
       if (e && e.status) applyStatus(def, e.status, m, ev);
@@ -574,7 +1002,11 @@
       if (e && e.crit) {
         const before = att.critStage;
         att.critStage = Math.min(3, before + e.crit);
-        ev.push({ kind: 'critUp', who: att.side, failed: before === att.critStage });
+        ev.push({
+          kind: 'critUp',
+          who: att.side,
+          failed: before === att.critStage,
+        });
       }
     }
 
@@ -589,7 +1021,8 @@
     const c = b.c;
     b.protecting = false;
     if (c.hp <= 0) return ev;
-    const frac = c.status === 'queimadura' ? 1 / 16 : c.status === 'veneno' ? 1 / 8 : 0;
+    const frac =
+      c.status === 'queimadura' ? 1 / 16 : c.status === 'veneno' ? 1 / 8 : 0;
     if (frac) {
       const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) * frac)));
       c.hp -= amount;
@@ -597,9 +1030,18 @@
       if (c.hp <= 0) ev.push({ kind: 'faint', who: b.side });
     }
     if (c.hp > 0 && heldOf(b).leftovers && c.hp < maxHp(c)) {
-      const h = Math.min(maxHp(c) - c.hp, Math.max(1, Math.floor(maxHp(c) / 16)));
+      const h = Math.min(
+        maxHp(c) - c.hp,
+        Math.max(1, Math.floor(maxHp(c) / 16)),
+      );
       c.hp += h;
-      ev.push({ kind: 'item', who: b.side, item: c.held, what: 'leftovers', amount: h });
+      ev.push({
+        kind: 'item',
+        who: b.side,
+        item: c.held,
+        what: 'leftovers',
+        amount: h,
+      });
     }
     checkBerry(b, ev);
     return ev;
@@ -607,9 +1049,11 @@
 
   /** Quem age primeiro: prioridade do golpe, depois velocidade (empate = sorteio). */
   function firstToAct(a, aMove, b, bMove, rng = Math.random) {
-    const pa = MOVES[aMove]?.priority || 0, pb = MOVES[bMove]?.priority || 0;
+    const pa = MOVES[aMove]?.priority || 0,
+      pb = MOVES[bMove]?.priority || 0;
     if (pa !== pb) return pa > pb;
-    const sa = effStat(a, 'spd'), sb = effStat(b, 'spd');
+    const sa = effStat(a, 'spd'),
+      sb = effStat(b, 'spd');
     if (sa !== sb) return sa > sb;
     return rng() < 0.5;
   }
@@ -619,16 +1063,24 @@
     const c = self.c;
     if (!hasPp(c)) return 'debater';
     const hpR = c.hp / maxHp(c);
-    let best = null, bestScore = -1;
+    let best = null,
+      bestScore = -1;
     for (const id of c.moves) {
       if (!(c.pp[id] > 0)) continue;
       const m = MOVES[id];
       let score = 0;
       if (m.cat !== 'status') {
         const physical = m.cat === 'fisico';
-        const ratio = effStat(self, physical ? 'atk' : 'mag') / effStat(foe, physical ? 'def' : 'res');
+        const ratio =
+          effStat(self, physical ? 'atk' : 'mag') /
+          effStat(foe, physical ? 'def' : 'res');
         const stab = typesOf(c).includes(m.type) ? 1.5 : 1;
-        score = m.power * stab * typeMult(m.type, typesOf(foe.c)) * ratio * ((m.acc ?? 100) / 100);
+        score =
+          m.power *
+          stab *
+          typeMult(m.type, typesOf(foe.c)) *
+          ratio *
+          ((m.acc ?? 100) / 100);
         if (physical && c.status === 'queimadura') score *= 0.5;
         if (m.drain && hpR < 0.6) score *= 1.25;
         if (m.recoil && hpR < 0.35) score *= 0.6;
@@ -639,9 +1091,18 @@
       } else if (m.rest) {
         score = hpR < 0.3 ? 130 : hpR < 0.5 && c.status ? 90 : 0;
       } else if (m.protect) {
-        score = self.protectChain ? 3 : (foe.c.status === 'veneno' || foe.c.status === 'queimadura' ? 55 : 18);
+        score = self.protectChain
+          ? 3
+          : foe.c.status === 'veneno' || foe.c.status === 'queimadura'
+            ? 55
+            : 18;
       } else if (m.effect?.status) {
-        score = foe.c.status || statusImmune(foe, m.effect.status, m) ? 0 : m.effect.status === 'sono' ? 75 : 60;
+        score =
+          foe.c.status || statusImmune(foe, m.effect.status, m)
+            ? 0
+            : m.effect.status === 'sono'
+              ? 75
+              : 60;
         score *= (m.acc ?? 100) / 100;
       } else if (m.effect?.crit) {
         score = self.critStage < 2 && hpR > 0.5 ? 40 : 2;
@@ -654,7 +1115,10 @@
         if (m.effect.target === 'self' && hpR < 0.5) score *= 0.4;
       }
       score *= rand(rng, 0.75, 1.25);
-      if (score > bestScore) { bestScore = score; best = id; }
+      if (score > bestScore) {
+        bestScore = score;
+        best = id;
+      }
     }
     return best || 'debater';
   }
@@ -667,7 +1131,10 @@
 
   // ---------- Evoluções ----------
   // Cada espécie tem uma lista de evoluções (shared/species.js). Vale a primeira cujas condições batem.
-  const isNight = (now = new Date()) => { const h = now.getHours(); return h < 6 || h >= 18; };
+  const isNight = (now = new Date()) => {
+    const h = now.getHours();
+    return h < 6 || h >= 18;
+  };
 
   /** As condições "de contexto" (sexo, item segurado, zona, horário) batem? */
   function evoConditions(c, e, ctx = {}) {
@@ -680,12 +1147,30 @@
 
   /** Evolução por nível que vale agora (ou null). */
   function levelEvolution(c, ctx) {
-    return SPECIES[c.species].evolutions.find((e) => !e.item && !e.temporary && e.level != null && c.level >= e.level && SPECIES[e.to] && evoConditions(c, e, ctx)) || null;
+    return (
+      SPECIES[c.species].evolutions.find(
+        (e) =>
+          !e.item &&
+          !e.temporary &&
+          e.level != null &&
+          c.level >= e.level &&
+          SPECIES[e.to] &&
+          evoConditions(c, e, ctx),
+      ) || null
+    );
   }
 
   /** Evolução com esse item que vale agora (ou null). */
   function itemEvolution(c, item, ctx) {
-    return SPECIES[c.species].evolutions.find((e) => e.item === item && (e.level == null || c.level >= e.level) && SPECIES[e.to] && evoConditions(c, e, ctx)) || null;
+    return (
+      SPECIES[c.species].evolutions.find(
+        (e) =>
+          e.item === item &&
+          (e.level == null || c.level >= e.level) &&
+          SPECIES[e.to] &&
+          evoConditions(c, e, ctx),
+      ) || null
+    );
   }
 
   /**
@@ -699,7 +1184,15 @@
     c.species = e.to;
     if (e.held) c.held = null;
     c.hp = Math.round(maxHp(c) * ratio);
-    const events = [{ type: 'evolve', from, to: c.species, how: e.item ? 'item' : 'level', temporary: !!e.temporary }];
+    const events = [
+      {
+        type: 'evolve',
+        from,
+        to: c.species,
+        how: e.item ? 'item' : 'level',
+        temporary: !!e.temporary,
+      },
+    ];
     if (e.temporary) return events;
     for (const id of movesUpTo(c.species, c.level)) {
       if (c.known.includes(id)) continue;
@@ -711,16 +1204,27 @@
 
   /** Evoluções por nível disponíveis agora (pra evolução manual: ▲ e o botão EVOLUIR). As temporárias só na luta. */
   function availableEvolutions(c, ctx = {}) {
-    return SPECIES[c.species].evolutions.filter((e) => !e.item && e.level != null && c.level >= e.level && SPECIES[e.to]
-      && (!e.temporary || ctx.inBattle) && evoConditions(c, e, ctx));
+    return SPECIES[c.species].evolutions.filter(
+      (e) =>
+        !e.item &&
+        e.level != null &&
+        c.level >= e.level &&
+        SPECIES[e.to] &&
+        (!e.temporary || ctx.inBattle) &&
+        evoConditions(c, e, ctx),
+    );
   }
 
   /** Volta das evoluções temporárias (megas) no fim da luta. Devolve [{ c, from, to }]. */
   function revertTemporary(state) {
     const out = [];
     for (const c of [...state.team, ...state.box]) {
-      if (!c.tempFrom || !SPECIES[c.tempFrom]) { delete c.tempFrom; continue; }
-      const ratio = c.hp / maxHp(c), from = c.species;
+      if (!c.tempFrom || !SPECIES[c.tempFrom]) {
+        delete c.tempFrom;
+        continue;
+      }
+      const ratio = c.hp / maxHp(c),
+        from = c.species;
       c.species = c.tempFrom;
       delete c.tempFrom;
       c.hp = Math.round(maxHp(c) * ratio);
@@ -737,9 +1241,16 @@
     if (!c || !SPECIES[to]) return null;
     const ctx = { zone: state.zone };
     let e = availableEvolutions(c, ctx).find((x) => x.to === to);
-    if (!e && force) e = SPECIES[c.species].evolutions.find((x) => x.to === to) || (force === 'any' ? { to } : null);
+    if (!e && force)
+      e =
+        SPECIES[c.species].evolutions.find((x) => x.to === to) ||
+        (force === 'any' ? { to } : null);
     if (!e) return null;
-    const events = evolve(c, { ...e, held: force ? null : e.held }, state.settings.autoMoves !== false);
+    const events = evolve(
+      c,
+      { ...e, held: force ? null : e.held },
+      state.settings.autoMoves !== false,
+    );
     state.dex.seen[c.species] = true;
     if (!e.temporary) state.dex.caught[c.species] = true;
     return events;
@@ -748,8 +1259,18 @@
   /** Doce Raro (modo debug): sobe exatamente um nível. */
   function rareCandy(state, c) {
     if (!c || c.level >= 100) return [];
-    const events = gainXp(c, xpToNext(c.level) - c.xp, state.settings.autoMoves !== false, { zone: state.zone, autoEvolve: state.settings.autoEvolve !== false });
-    events.forEach((e) => { if (e.type === 'evolve') { state.dex.seen[e.to] = true; state.dex.caught[e.to] = true; } });
+    const events = gainXp(
+      c,
+      xpToNext(c.level) - c.xp,
+      state.settings.autoMoves !== false,
+      { zone: state.zone, autoEvolve: state.settings.autoEvolve !== false },
+    );
+    events.forEach((e) => {
+      if (e.type === 'evolve') {
+        state.dex.seen[e.to] = true;
+        state.dex.caught[e.to] = true;
+      }
+    });
     return events;
   }
 
@@ -766,7 +1287,12 @@
   }
 
   /** Quem evolui com esse item: [{ from, to, level? }] (pra mostrar na mochila/loja). */
-  const evoItemTargets = (item) => SPECIES_ORDER.flatMap((from) => SPECIES[from].evolutions.filter((e) => e.item === item).map((e) => ({ from, to: e.to, level: e.level })));
+  const evoItemTargets = (item) =>
+    SPECIES_ORDER.flatMap((from) =>
+      SPECIES[from].evolutions
+        .filter((e) => e.item === item)
+        .map((e) => ({ from, to: e.to, level: e.level })),
+    );
 
   /** Texto curto das condições de uma evolução: "NV16", "Pedra do Trovão", "NV16 · noite"... */
   function evoText(e) {
@@ -774,8 +1300,12 @@
     if (e.item) parts.push(SHOP[e.item] ? SHOP[e.item].name : e.item);
     if (e.level != null) parts.push(`NV${e.level}`);
     if (e.gender) parts.push(e.gender === 'F' ? 'fêmea' : 'macho');
-    if (e.held) parts.push(`segurando ${HELD[e.held] ? HELD[e.held].name : e.held}`);
-    if (e.zone) { const z = ZONES.find((zz) => zz.id === e.zone); parts.push(z ? `em ${z.name}` : e.zone); }
+    if (e.held)
+      parts.push(`segurando ${HELD[e.held] ? HELD[e.held].name : e.held}`);
+    if (e.zone) {
+      const z = ZONES.find((zz) => zz.id === e.zone);
+      parts.push(z ? `em ${z.name}` : e.zone);
+    }
     if (e.time) parts.push(e.time === 'noite' ? 'de noite' : 'de dia');
     return parts.join(' · ');
   }
@@ -792,7 +1322,8 @@
       c.hp += maxHp(c) - before;
       events.push({ type: 'levelup', level: c.level });
       const evo = levelEvolution(c, ctx);
-      if (evo && ctx.autoEvolve !== false) events.push(...evolve(c, evo, autoReplace)); // já aprende os golpes da forma nova até aqui
+      if (evo && ctx.autoEvolve !== false)
+        events.push(...evolve(c, evo, autoReplace)); // já aprende os golpes da forma nova até aqui
       else if (evo) events.push({ type: 'canEvolve', to: evo.to }); // evolução manual: só avisa
       // golpes novos deste nível (da forma atual, já evoluída se for o caso)
       for (const id of (LEARNSETS[c.species] || {})[c.level] || []) {
@@ -809,13 +1340,20 @@
   }
 
   function coinReward(wild, rng = Math.random) {
-    return wild.level * 2 + randInt(rng, 0, 4) + (SPECIES[wild.species].legendary ? 200 : 0);
+    return (
+      wild.level * 2 +
+      randInt(rng, 0, 4) +
+      (SPECIES[wild.species].legendary ? 200 : 0)
+    );
   }
 
-  function catchChance(wild, item = 'capsula', ctx = {}) {
+  function catchChance(wild, item = DEFAULT_BALL, ctx = {}) {
     if (SHOP[item] && SHOP[item].master) return 1;
     const hpRatio = wild.hp / maxHp(wild);
-    const base = SPECIES[wild.species].catch * (1 - hpRatio * 0.66) * ballMult(item, wild, ctx);
+    const base =
+      SPECIES[wild.species].catch *
+      (1 - hpRatio * 0.66) *
+      ballMult(item, wild, ctx);
     return clamp(base, 0.02, 0.95);
   }
 
@@ -827,15 +1365,23 @@
   function sanitizeState(state) {
     const ok = (c) => c && SPECIES[c.species];
     let removed = 0;
-    const keep = (list) => (list || []).filter((c) => (ok(c) ? true : (removed++, false)));
+    const keep = (list) =>
+      (list || []).filter((c) => (ok(c) ? true : (removed++, false)));
     state.team = keep(state.team);
     state.box = keep(state.box);
-    if (state.daycare) { state.daycare.mons = keep(state.daycare.mons); if (state.daycare.egg && !SPECIES[state.daycare.egg.species]) state.daycare.egg = null; }
+    if (state.daycare) {
+      state.daycare.mons = keep(state.daycare.mons);
+      if (state.daycare.egg && !SPECIES[state.daycare.egg.species])
+        state.daycare.egg = null;
+    }
     state.eggs = (state.eggs || []).filter((e) => SPECIES[e.species]);
-    if (!state.team.length && state.box.length) state.team.push(state.box.shift());
+    if (!state.team.length && state.box.length)
+      state.team.push(state.box.shift());
     if (!state.team.length) state.starterChosen = false;
-    if (!state.team.some((c) => c.uid === state.lead)) state.lead = state.team[0] ? state.team[0].uid : null;
+    if (!state.team.some((c) => c.uid === state.lead))
+      state.lead = state.team[0] ? state.team[0].uid : null;
     if (!ZONES.some((z) => z.id === state.zone)) state.zone = ZONES[0].id;
+    migrateBalls(state); // ids antigos das cápsulas
     revertTemporary(state); // fechou o jogo no meio da luta com uma mega: volta ao normal
     return removed;
   }
@@ -846,23 +1392,30 @@
       starterChosen: false,
       team: [],
       box: [],
-      lead: null,         // uid do líder
+      lead: null, // uid do líder
       coins: 50,
-      items: { capsula: 5, super: 0 },
-      tms: {},                // MTs que o jogador tem (reutilizáveis)
+      items: { 'poke-ball': 5 },
+      tms: {}, // MTs que o jogador tem (reutilizáveis)
       daycare: { mons: [], egg: null, t: 0 },
       eggs: [],
       zone: 'campina',
       dex: { seen: {}, caught: {} },
       // catchMode: 'new' = espécies novas e brilhantes | 'all' = todos | 'ask' = pergunta | 'off' = só manual
-      settings: { catchMode: 'new', autoBuy: false, autoMoves: true, palette: 'azul' },
+      settings: {
+        catchMode: 'new',
+        autoBuy: false,
+        autoMoves: true,
+        palette: 'azul',
+      },
       stats: { battles: 0, wins: 0, caught: 0 },
       lastSaved: Date.now(),
     };
   }
 
   function getLead(state) {
-    return state.team.find((c) => c.uid === state.lead) || state.team[0] || null;
+    return (
+      state.team.find((c) => c.uid === state.lead) || state.team[0] || null
+    );
   }
 
   function chooseStarter(state, species, rng = Math.random) {
@@ -884,7 +1437,8 @@
   }
 
   function rollWild(state, rng = Math.random) {
-    if (state.stats.battles === 0) { // primeira luta sempre tranquila: o bicho mais comum da 1ª zona, nível 2
+    if (state.stats.battles === 0) {
+      // primeira luta sempre tranquila: o bicho mais comum da 1ª zona, nível 2
       const pool = ZONES[0].pool;
       const sp = Object.keys(pool).sort((a, b) => pool[b] - pool[a])[0];
       state.dex.seen[sp] = true;
@@ -894,17 +1448,23 @@
     }
     const zone = ZONES.find((z) => z.id === state.zone) || ZONES[0];
     const species = weighted(rng, zone.pool);
-    const wild = createCreature(species, randInt(rng, zone.levels[0], zone.levels[1]), rng);
+    const wild = createCreature(
+      species,
+      randInt(rng, zone.levels[0], zone.levels[1]),
+      rng,
+    );
     state.dex.seenAt = state.dex.seenAt || {};
     if (!state.dex.seenAt[species]) state.dex.seenAt[species] = zone.id; // onde viu pela 1ª vez
-    if (rng() < 0.08) wild.held = WILD_HELD[randInt(rng, 0, WILD_HELD.length - 1)]; // vem junto na captura
+    if (rng() < 0.08)
+      wild.held = WILD_HELD[randInt(rng, 0, WILD_HELD.length - 1)]; // vem junto na captura
     state.dex.seen[species] = true;
     return wild;
   }
 
   /** Semente do mundo (geração procedural do caminho, shared/world.js). */
   function ensureWorld(state) {
-    if (!state.world || !state.world.seed) state.world = { seed: Math.floor(Math.random() * 1e9) + 1 };
+    if (!state.world || !state.world.seed)
+      state.world = { seed: Math.floor(Math.random() * 1e9) + 1 };
     return state.world;
   }
 
@@ -916,14 +1476,26 @@
   function rollFish(state, liquid = 'agua', rng = Math.random) {
     const zone = ZONES.find((z) => z.id === state.zone) || ZONES[0];
     let pool = {};
-    for (const [id, d] of Object.entries(SD.SPECIES)) if (d.fishing && d.fishing[zone.id] > 0) pool[id] = d.fishing[zone.id];
+    for (const [id, d] of Object.entries(SD.SPECIES))
+      if (d.fishing && d.fishing[zone.id] > 0) pool[id] = d.fishing[zone.id];
     if (!Object.keys(pool).length) {
       const t = liquid === 'lava' ? 'fogo' : 'agua';
-      for (const id of SPECIES_ORDER) if (!prevOf(id) && !SPECIES[id].legendary && SPECIES[id].types.includes(t)) pool[id] = 1;
+      for (const id of SPECIES_ORDER)
+        if (
+          !prevOf(id) &&
+          !SPECIES[id].legendary &&
+          SPECIES[id].types.includes(t)
+        )
+          pool[id] = 1;
     }
     if (!Object.keys(pool).length) pool = zone.pool;
     const species = weighted(rng, pool);
-    const wild = createCreature(species, randInt(rng, zone.levels[0], zone.levels[1]), rng);
+    const wild = createCreature(
+      species,
+      randInt(rng, zone.levels[0], zone.levels[1]),
+      rng,
+    );
+    wild.fished = liquid; // Lure/Dive Ball
     state.dex.seen[species] = true;
     state.dex.seenAt = state.dex.seenAt || {};
     if (!state.dex.seenAt[species]) state.dex.seenAt[species] = zone.id;
@@ -933,6 +1505,7 @@
   /** Coloca na equipe (se couber) ou na caixa. */
   function addCaught(state, c) {
     if (!c.met || c.met.how === 'antigo') stampMet(c, 'capturado', state.zone);
+    delete c.fished;
     c.hp = maxHp(c);
     afterBattle(c);
     restorePp(c);
@@ -951,11 +1524,20 @@
     const auto = state.settings.autoMoves !== false;
     const xpOf = (c) => (c.held && HELD[c.held].xpMult) || 1; // Ovo da Sorte
     const ctx = { zone: state.zone, autoEvolve: st.autoEvolve !== false };
-    const markEvolved = (evs) => evs.forEach((e) => { if (e.type === 'evolve') { state.dex.seen[e.to] = true; state.dex.caught[e.to] = true; } });
-    const events = lead ? gainXp(lead, Math.ceil(xp * xpOf(lead)), auto, ctx) : [];
+    const markEvolved = (evs) =>
+      evs.forEach((e) => {
+        if (e.type === 'evolve') {
+          state.dex.seen[e.to] = true;
+          state.dex.caught[e.to] = true;
+        }
+      });
+    const events = lead
+      ? gainXp(lead, Math.ceil(xp * xpOf(lead)), auto, ctx)
+      : [];
     markEvolved(events);
     for (const c of state.team) {
-      if (c !== lead) markEvolved(gainXp(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx));
+      if (c !== lead)
+        markEvolved(gainXp(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx));
     }
     const coinMult = (lead && lead.held && HELD[lead.held].coinMult) || 1; // Moeda da Sorte
     coins *= coinMult;
@@ -966,7 +1548,14 @@
     let drop = null;
     if (rng() < 0.12) {
       const r = rng() * (wild.level / 12);
-      drop = r > 2.6 ? 'esforco4' : r > 1.6 ? 'esforco3' : r > 0.7 ? 'esforco2' : 'esforco1';
+      drop =
+        r > 2.6
+          ? 'esforco4'
+          : r > 1.6
+            ? 'esforco3'
+            : r > 0.7
+              ? 'esforco2'
+              : 'esforco1';
       state.items[drop] = (state.items[drop] || 0) + 1;
     }
     const tm = rollTmDrop(state, rng);
@@ -992,7 +1581,8 @@
 
   function buyTm(state, tmId) {
     const tm = TMS[tmId];
-    if (!tm || tm.price == null || hasTm(state, tmId) || state.coins < tm.price) return false;
+    if (!tm || tm.price == null || hasTm(state, tmId) || state.coins < tm.price)
+      return false;
     state.coins -= tm.price;
     state.tms = { ...(state.tms || {}), [tmId]: true };
     return true;
@@ -1024,7 +1614,10 @@
 
   /** MT exclusiva que pode cair agora (da zona atual e que o jogador ainda não tem). */
   function rollTmDrop(state, rng = Math.random) {
-    const pool = Object.keys(TMS).filter((id) => TMS[id].drop && TMS[id].drop.includes(state.zone) && !hasTm(state, id));
+    const pool = Object.keys(TMS).filter(
+      (id) =>
+        TMS[id].drop && TMS[id].drop.includes(state.zone) && !hasTm(state, id),
+    );
     if (!pool.length || rng() >= TM_DROP_CHANCE) return null;
     const id = pool[randInt(rng, 0, pool.length - 1)];
     state.tms = { ...(state.tms || {}), [id]: true };
@@ -1051,7 +1644,8 @@
   /** Chance de ovo por tentativa (0 = incompatível). Mesma espécie se dá melhor. */
   function breedChance(a, b) {
     if (!a || !b || !a.gender || !b.gender || a.gender === b.gender) return 0;
-    const ga = SPECIES[a.species].egg, gb = SPECIES[b.species].egg;
+    const ga = SPECIES[a.species].egg,
+      gb = SPECIES[b.species].egg;
     if (ga.includes('indefinido') || gb.includes('indefinido')) return 0;
     if (!ga.some((g) => gb.includes(g))) return 0;
     return baseSpecies(a.species) === baseSpecies(b.species) ? 0.5 : 0.25;
@@ -1071,15 +1665,36 @@
     const species = baseSpecies(mother.species);
     const knot = [a, b].some((p) => p.held === 'laco_destino');
     const stats = [...STAT_KEYS].sort(() => rng() - 0.5).slice(0, knot ? 5 : 3);
-    const ivs = Object.fromEntries(STAT_KEYS.map((k) => [k, randInt(rng, 0, 31)]));
+    const ivs = Object.fromEntries(
+      STAT_KEYS.map((k) => [k, randInt(rng, 0, 31)]),
+    );
     for (const k of stats) ivs[k] = (rng() < 0.5 ? a : b).ivs[k];
     const stone = [a, b].filter((p) => p.held === 'pedra_eterna');
-    const nature = stone.length ? stone[randInt(rng, 0, stone.length - 1)].nature : NATURE_IDS[randInt(rng, 0, NATURE_IDS.length - 1)];
-    return { id: uid(rng), species, ivs, nature, shiny: rng() < SHINY_CHANCE, progress: 0, need: hatchTime(species), inherited: stats };
+    const nature = stone.length
+      ? stone[randInt(rng, 0, stone.length - 1)].nature
+      : NATURE_IDS[randInt(rng, 0, NATURE_IDS.length - 1)];
+    return {
+      id: uid(rng),
+      species,
+      ivs,
+      nature,
+      shiny: rng() < SHINY_CHANCE,
+      progress: 0,
+      need: hatchTime(species),
+      inherited: stats,
+    };
   }
 
   function hatchEgg(state, egg, rng = Math.random) {
-    const c = { uid: uid(rng), species: egg.species, level: 1, xp: 0, shiny: egg.shiny, ivs: egg.ivs, nature: egg.nature };
+    const c = {
+      uid: uid(rng),
+      species: egg.species,
+      level: 1,
+      xp: 0,
+      shiny: egg.shiny,
+      ivs: egg.ivs,
+      nature: egg.nature,
+    };
     ensureGenes(c, rng);
     stampMet(c, 'ovo', 'creche');
     c.hp = maxHp(c);
@@ -1108,10 +1723,14 @@
       dc.t += dt;
       while (dc.t >= EGG_CHECK_S && !dc.egg) {
         dc.t -= EGG_CHECK_S;
-        if (rng() < chance) { dc.egg = makeEgg(a, b, rng); ev.push({ type: 'egg', species: dc.egg.species }); }
+        if (rng() < chance) {
+          dc.egg = makeEgg(a, b, rng);
+          ev.push({ type: 'egg', species: dc.egg.species });
+        }
       }
     } else if (!chance) dc.t = 0;
-    if (dc.egg && state.eggs.length < EGGS_MAX) { // pega o ovo sozinho quando há espaço
+    if (dc.egg && state.eggs.length < EGGS_MAX) {
+      // pega o ovo sozinho quando há espaço
       state.eggs.push(dc.egg);
       dc.egg = null;
     }
@@ -1133,7 +1752,10 @@
     const fromBox = state.box.findIndex((c) => c.uid === cUid);
     if (fromTeam < 0 && fromBox < 0) return false;
     if (fromTeam >= 0 && state.team.length <= 1) return false;
-    const [c] = fromTeam >= 0 ? state.team.splice(fromTeam, 1) : state.box.splice(fromBox, 1);
+    const [c] =
+      fromTeam >= 0
+        ? state.team.splice(fromTeam, 1)
+        : state.box.splice(fromBox, 1);
     afterBattle(c);
     c.hp = maxHp(c);
     state.daycare.mons.push(c);
@@ -1164,11 +1786,13 @@
   /** Settings de saves antigos (autoCatch booleano) viram catchMode. */
   function ensureSettings(state) {
     const st = state.settings || (state.settings = {});
-    if (!CATCH_MODES[st.catchMode]) st.catchMode = st.autoCatch === false ? 'off' : 'new';
+    if (!CATCH_MODES[st.catchMode])
+      st.catchMode = st.autoCatch === false ? 'off' : 'new';
     delete st.autoCatch;
     if (st.autoBuy === undefined) st.autoBuy = false;
     if (st.autoMoves === undefined) st.autoMoves = true;
-    if (!['azul', 'vermelho', 'verde', 'noite'].includes(st.palette)) st.palette = 'azul'; // tema da moldura (Assets.PALETTES)
+    if (!['azul', 'vermelho', 'verde', 'noite'].includes(st.palette))
+      st.palette = 'azul'; // tema da moldura (Assets.PALETTES)
     // faixa (Layout B): recolhida, card da direita fechado e qual card mostra
     if (st.collapsed === undefined) st.collapsed = false;
     if (st.cardClosed === undefined) st.cardClosed = false;
@@ -1179,47 +1803,59 @@
     // modo debug: Doce Raro e Pedra Coringa infinitos na mochila e multiplicador de XP
     if (st.debug === undefined) st.debug = false;
     if (![1, 2, 5, 10, 100].includes(st.xpMult)) st.xpMult = 1;
-    if (!SHOP[st.ball] || !SHOP[st.ball].ball) st.ball = 'capsula'; // cápsula principal (captura e clique no selvagem)
+    migrateBalls(state);
+    if (!SHOP[st.ball] || !SHOP[st.ball].ball) st.ball = DEFAULT_BALL; // cápsula principal (captura e clique no selvagem)
     return st;
   }
 
   /** Liga/desliga a captura automática (AUTO da faixa): ligado = modo automático, desligado = pergunta. */
   function toggleAuto(state) {
     const st = ensureSettings(state);
-    if (st.catchMode === 'all' || st.catchMode === 'new') { st.autoPrev = st.catchMode; st.catchMode = 'ask'; }
-    else st.catchMode = st.autoPrev || 'new';
+    if (st.catchMode === 'all' || st.catchMode === 'new') {
+      st.autoPrev = st.catchMode;
+      st.catchMode = 'ask';
+    } else st.catchMode = st.autoPrev || 'new';
     return st.catchMode;
   }
-  const isAuto = (state) => ['all', 'new'].includes(ensureSettings(state).catchMode);
+  const isAuto = (state) =>
+    ['all', 'new'].includes(ensureSettings(state).catchMode);
 
   /** Resumo do dia (card "Hoje" da faixa). Zera quando vira o dia. */
   function today(state, now = new Date()) {
     const date = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-    if (!state.today || state.today.date !== date) state.today = { date, caught: 0, xp: 0, items: 0, active: 0 };
+    if (!state.today || state.today.date !== date)
+      state.today = { date, caught: 0, xp: 0, items: 0, active: 0 };
     return state.today;
   }
 
   /** Os modos automáticos querem capturar esse selvagem depois de derrotado? */
   function wantsCatch(state, wild) {
     switch (ensureSettings(state).catchMode) {
-      case 'all': return true;
-      case 'new': return !state.dex.caught[wild.species] || wild.shiny;
-      default: return false; // 'ask' e 'off' decidem na hora (pergunta / clique)
+      case 'all':
+        return true;
+      case 'new':
+        return !state.dex.caught[wild.species] || wild.shiny;
+      default:
+        return false; // 'ask' e 'off' decidem na hora (pergunta / clique)
     }
   }
 
   /** Sem cápsula e com compra automática ligada: compra 5 (ou o que der). Devolve quantas comprou. */
   function autoBuyCapsules(state) {
     if (!state.settings.autoBuy || ballCount(state) > 0) return 0;
-    const qty = Math.min(5, Math.floor(state.coins / SHOP.capsula.price));
-    if (qty > 0) buy(state, 'capsula', qty);
+    const qty = Math.min(5, Math.floor(state.coins / SHOP[DEFAULT_BALL].price));
+    if (qty > 0) buy(state, DEFAULT_BALL, qty);
     return qty;
   }
 
   // ---------- Soltar (liberar) ----------
   /** IV total em % (0–100). */
-  const ivPercent = (c) => Math.round((STAT_KEYS.reduce((t, k) => t + (c.ivs?.[k] || 0), 0) / (31 * 6)) * 100);
-  const perfectIvs = (c) => STAT_KEYS.filter((k) => (c.ivs?.[k] || 0) >= 31).length;
+  const ivPercent = (c) =>
+    Math.round(
+      (STAT_KEYS.reduce((t, k) => t + (c.ivs?.[k] || 0), 0) / (31 * 6)) * 100,
+    );
+  const perfectIvs = (c) =>
+    STAT_KEYS.filter((k) => (c.ivs?.[k] || 0) >= 31).length;
 
   /**
    * Filtro da caixa. f = { species, nature, natureNot, maxIv, minIv, shiny: 'any'|'only'|'no', gender }
@@ -1254,7 +1890,8 @@
       out.coins += c.level * 2;
       if (c.held) state.items[c.held] = (state.items[c.held] || 0) + 1;
       if (rng() < 0.3) {
-        const id = c.level >= 30 ? 'esforco3' : c.level >= 15 ? 'esforco2' : 'esforco1';
+        const id =
+          c.level >= 30 ? 'esforco3' : c.level >= 15 ? 'esforco2' : 'esforco1';
         out.items[id] = (out.items[id] || 0) + 1;
         state.items[id] = (state.items[id] || 0) + 1;
       }
@@ -1304,39 +1941,161 @@
     const s = Math.min(seconds, OFFLINE_CAP_S);
     const battles = Math.floor(s / 20);
     const startLevel = lead.level;
-    let xp = 0, coins = 0;
+    let xp = 0,
+      coins = 0;
     const evolutions = [];
     for (let i = 0; i < battles; i++) {
       const wild = rollWild(state, rng);
       const r = rewardWin(state, wild, rng);
       xp += r.xp;
       coins += r.coins;
-      r.events.filter((e) => e.type === 'evolve').forEach((e) => evolutions.push(e));
+      r.events
+        .filter((e) => e.type === 'evolve')
+        .forEach((e) => evolutions.push(e));
     }
     lead.hp = maxHp(lead);
     afterBattle(lead);
     for (const c of state.team) restorePp(c);
     const hatched = [];
     for (let t = 0; t < s; t += EGG_CHECK_S) {
-      tickBreeding(state, Math.min(EGG_CHECK_S, s - t), rng).forEach((e) => { if (e.type === 'hatch') hatched.push(e.creature); });
+      tickBreeding(state, Math.min(EGG_CHECK_S, s - t), rng).forEach((e) => {
+        if (e.type === 'hatch') hatched.push(e.creature);
+      });
     }
-    return { seconds: s, battles, xp, coins, levels: lead.level - startLevel, evolutions, hatched };
+    return {
+      seconds: s,
+      battles,
+      xp,
+      coins,
+      levels: lead.level - startLevel,
+      evolutions,
+      hatched,
+    };
   }
 
   const api = {
-    TYPE_LABEL, TYPE_COLOR, EFFECT, SPECIES, SPECIES_ORDER, STARTERS, ZONES, SHOP, TEAM_MAX,
-    stampMet, CATCH_MODES, ensureSettings, toggleAuto, isAuto, today, wantsCatch, autoBuyCapsules, ivPercent, perfectIvs, matchesFilter, releaseCreatures, toggleLock,
-    DAYCARE_MAX, EGGS_MAX, EGG_CHECK_S, rollGender, baseSpecies, breedChance, breedMood, hatchTime, makeEgg,
-    hatchEgg, ensureBreeding, tickBreeding, daycarePut, daycareTake,
-    TMS, TM_DROP_CHANCE, hasTm, canLearnTm, buyTm, teachTm, rollTmDrop, describeMove: MV.describeMove,
-    NATURES, HELD, natureMult, hold, critStage, hitChance, CRIT_RATE,
-    STAT_KEYS, EFFORT_MULT, EFFORT_MAX, GRIT_ITEMS, ivRating, effortBonus, effortFromIv, ensureGenes, gritFor, useGrit,
-    MOVES, LEARNSETS, prevOf, sanitizeState, ensureWorld, rollFish, availableEvolutions, evolveTo, rareCandy, revertTemporary, BALLS, ballCount, ballMult, ballText, evolveWithItem, itemEvolution, levelEvolution, evoItemTargets, evoText, isNight, CATEGORY: MV.CATEGORY, STATUS: MV.STATUS, STAT_LABEL: MV.STAT_LABEL,
-    stats, maxHp, xpToNext, createCreature, typeMult, typesOf, gainXp, xpReward, coinReward,
-    movesUpTo, ensureMoves, learnMove, setMoves, restorePp, hasPp,
-    battler, effStat, moveDamage, useMove, endOfTurn, firstToAct, chooseMove, afterBattle,
-    catchChance, newGame, getLead, chooseStarter, unlockedZones, rollWild, addCaught, rewardWin,
-    buy, moveCreature, simulateOffline, clamp, rand,
+    TYPE_LABEL,
+    TYPE_COLOR,
+    EFFECT,
+    SPECIES,
+    SPECIES_ORDER,
+    STARTERS,
+    ZONES,
+    SHOP,
+    TEAM_MAX,
+    stampMet,
+    CATCH_MODES,
+    ensureSettings,
+    toggleAuto,
+    isAuto,
+    today,
+    wantsCatch,
+    autoBuyCapsules,
+    ivPercent,
+    perfectIvs,
+    matchesFilter,
+    releaseCreatures,
+    toggleLock,
+    DAYCARE_MAX,
+    EGGS_MAX,
+    EGG_CHECK_S,
+    rollGender,
+    baseSpecies,
+    breedChance,
+    breedMood,
+    hatchTime,
+    makeEgg,
+    hatchEgg,
+    ensureBreeding,
+    tickBreeding,
+    daycarePut,
+    daycareTake,
+    TMS,
+    TM_DROP_CHANCE,
+    hasTm,
+    canLearnTm,
+    buyTm,
+    teachTm,
+    rollTmDrop,
+    describeMove: MV.describeMove,
+    NATURES,
+    HELD,
+    natureMult,
+    hold,
+    critStage,
+    hitChance,
+    CRIT_RATE,
+    STAT_KEYS,
+    EFFORT_MULT,
+    EFFORT_MAX,
+    GRIT_ITEMS,
+    ivRating,
+    effortBonus,
+    effortFromIv,
+    ensureGenes,
+    gritFor,
+    useGrit,
+    MOVES,
+    LEARNSETS,
+    prevOf,
+    sanitizeState,
+    ensureWorld,
+    rollFish,
+    availableEvolutions,
+    evolveTo,
+    rareCandy,
+    revertTemporary,
+    BALLS,
+    DEFAULT_BALL,
+    migrateBalls,
+    ballCount,
+    ballMult,
+    ballText,
+    evolveWithItem,
+    itemEvolution,
+    levelEvolution,
+    evoItemTargets,
+    evoText,
+    isNight,
+    CATEGORY: MV.CATEGORY,
+    STATUS: MV.STATUS,
+    STAT_LABEL: MV.STAT_LABEL,
+    stats,
+    maxHp,
+    xpToNext,
+    createCreature,
+    typeMult,
+    typesOf,
+    gainXp,
+    xpReward,
+    coinReward,
+    movesUpTo,
+    ensureMoves,
+    learnMove,
+    setMoves,
+    restorePp,
+    hasPp,
+    battler,
+    effStat,
+    moveDamage,
+    useMove,
+    endOfTurn,
+    firstToAct,
+    chooseMove,
+    afterBattle,
+    catchChance,
+    newGame,
+    getLead,
+    chooseStarter,
+    unlockedZones,
+    rollWild,
+    addCaught,
+    rewardWin,
+    buy,
+    moveCreature,
+    simulateOffline,
+    clamp,
+    rand,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -123,7 +123,7 @@
     return `<span class="spr-box ${cls}" style="width:${size}px;height:${size}px"><i class="spr${n > 1 ? ' anim' : ''}${flip ? ' flip' : ''}" style="${style}"></i></span>`;
   }
   // ícone da cápsula principal (sprite da pasta de sprites ou pixel art)
-  const capIcon = (w = 16, h = 20) => spr((state && state.settings.ball) || 'capsula', { item: true, size: Math.max(w, h) });
+  const capIcon = (w = 16, h = 20) => spr((state && state.settings.ball) || G.DEFAULT_BALL, { item: true, size: Math.max(w, h) });
 
   /** Retrato do design: céu, faixa, chão, sombra e o bicho; `foot` é a barrinha de baixo. */
   function portrait(species, { shiny = false, dark = false, foot = '', width = 168 } = {}) {

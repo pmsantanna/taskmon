@@ -48,8 +48,10 @@ npm run dist   # sai em dist/Taskmon x.y.z.exe, não precisa instalar
   Se ele **escapar da cápsula**, pode fugir de vez (10%, lendário 25%) ou aparece "Tentar outra?".
   Clicar no selvagem no meio da luta ainda arrisca uma cápsula antes (chance menor com HP alto).
   Dá pra ligar a compra automática de cápsulas.
-- **Cápsulas**: Cápsula, Super, Ultra, Rápida (4× nos primeiros 5 s), Relógio (melhora com a luta),
-  Noturna (de noite ou na caverna), Rede (água e inseto), Cura (sai com HP cheio) e Mestra (nunca falha).
+- **Cápsulas**: Pokeball, Premier, Great, Ultra, Quick (4× nos primeiros 5 s), Timer (melhora com a luta),
+  Dusk (de noite ou na caverna), Net (água e inseto), Heal (sai com HP cheio), Luxury, Dive (pescando na
+  água ou no Lago), Repeat (espécie já capturada), Nest (nível menor que o do líder), Lure (bicho pescado)
+  e Master (nunca falha). Saves antigos têm as cápsulas convertidas sozinhas pros nomes novos.
   Clique no ícone da cápsula no card da faixa pra escolher a **principal** (usada nas capturas e no clique
   no selvagem, que mostra ela como cursor); também dá pra escolher na mochila da EQUIPE. Acabou a principal?
   Usa a mais barata que tiver (nunca a Mestra sozinho). Sprites: `items/<id>.png` (ultra, rapida, mestra...).
@@ -196,7 +198,7 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
   no chão atrás e na frente dos pés (flores, capim, pedras, brasas) e **eventos** no meio do caminho.
   - **Poças pra pescar**: água no Campina/Lago/Caverna e lava no Vulcão. Quando o líder chega numa
     poça, ele joga a linha, espera a boia afundar ("!") e fisga um bicho (que sai da poça pra lutar),
-    um item (cápsulas, moedas, às vezes Pedra de Fogo na lava) ou nada.
+    um item (Pokeball, Great, Lure, Dive, Ultra, moedas, às vezes Pedra de Fogo na lava) ou nada.
   - Bichos da pescaria: espécies com `fishing: { zona: peso }` no `species.js`; sem nenhuma, vale a
     forma base de tipo água (ou fogo, na lava), senão os bichos da zona.
   - Evento novo: adicione `{ kind, chance }` em `BIOMES[zona].events` e trate o `kind` no `startEvent`
@@ -225,7 +227,7 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 |---|---|
 | `creatures/<especie>.png` | Criatura olhando pra direita. Animação = quadros lado a lado (ex.: 4×32px = 128×32) |
 | `creatures/<especie>_shiny.png` | Brilhante (opcional, senão a cor é girada) |
-| `items/capsula.png`, `items/super.png` | Cápsulas |
+| `items/<id>.png` (`poke-ball`, `great-ball`, `lure-ball`...) | Cápsulas. `items/capsula.png` vale pra qualquer cápsula sem PNG próprio |
 | `tiles/<zona>_ground.png` | Chão da faixa (64 px de altura), repete sem fim e rola enquanto a equipe anda |
 | `tiles/<zona>_bg.png` | Faixa de fundo atrás do chão (40 px), rola na metade da velocidade. `default_ground/bg.png` valem pra todas as zonas |
 | `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |

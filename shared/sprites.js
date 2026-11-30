@@ -368,8 +368,11 @@
 
   // Cápsulas: o mesmo desenho da _capsula com as cores de cada uma (id = o do item no SHOP).
   const BALL = {
-    super: ['#3b6fe0', '#f5f5f4'], ultra: ['#e0b020', '#2a2a2e'], rapida: ['#f0c020', '#3b6fe0'], relogio: ['#e05030', '#f5ece0'],
-    noturna: ['#2a3a5a', '#3aa070'], rede: ['#38b0a0', '#dff3f0'], cura: ['#f080b0', '#fff0f6'], mestra: ['#8b3fd0', '#f0e6ff'],
+    'premier-ball': ['#f5f5f4', '#f5f5f4'], 'great-ball': ['#3b6fe0', '#f5f5f4'], 'ultra-ball': ['#e0b020', '#2a2a2e'],
+    'quick-ball': ['#f0c020', '#3b6fe0'], 'timer-ball': ['#e05030', '#f5ece0'], 'dusk-ball': ['#2a3a5a', '#3aa070'],
+    'net-ball': ['#38b0a0', '#dff3f0'], 'heal-ball': ['#f080b0', '#fff0f6'], 'luxury-ball': ['#2a2a2e', '#e0b020'],
+    'dive-ball': ['#3a8ad0', '#bfe4ff'], 'repeat-ball': ['#e0a020', '#e05030'], 'nest-ball': ['#7ab040', '#f5ece0'],
+    'lure-ball': ['#3aa0d0', '#e05030'], 'master-ball': ['#8b3fd0', '#f0e6ff'],
   };
   for (const [id, [a, w]] of Object.entries(BALL)) SPRITES[id] = { from: '_capsula', pal: { k: K, a, w } };
 
