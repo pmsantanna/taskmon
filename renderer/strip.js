@@ -98,6 +98,7 @@
   G.ensureBreeding(state);
   G.ensureSettings(state);
   const gone = G.sanitizeState(state); // espécies apagadas/renomeadas no shared/species.js
+  G.ensureWorld(state); // semente do caminho procedural
   [...state.team, ...state.box, ...state.daycare.mons].forEach((c) => G.ensureMoves(c));
   await A.load();
   A.setPalette(state.settings.palette);
@@ -117,6 +118,7 @@
     turnT: 0, queue: [], bl: null, bw: null, log: [], ppT: 0, defeated: false, catchTries: 0, prompt: null,
     walkT: 0, walkFlip: false, lastReward: null, xpGain: 0, xpGainT: 0, alertT: 0, sparkT: 0,
     lunge: null, floaters: [], bubbles: {}, statFx: {}, capsule: null, fled: false,
+    event: null, doneEvents: new Set(), // eventos do caminho (shared/world.js)
     evoQueue: [], evoAnim: null, evoReady: {}, // animação de evolução e avisos de "pode evoluir"
     toasts: [], toast: null, flash: 0, scroll: 0, anim: 0,
   };
@@ -188,9 +190,11 @@
   save();
 
   // ---------- Batalha ----------
-  function startEncounter() {
-    sim.wild = G.rollWild(state);
-    sim.wildX = enterX;
+  /** Começa uma luta. wild/fromX opcionais (pescaria: o bicho sai da poça). */
+  function startEncounter(wild = null, fromX = null) {
+    sim.wild = wild || G.rollWild(state);
+    sim.wildX = fromX != null ? fromX : enterX;
+    sim.appearFrom = sim.wildX;
     sim.wildAlpha = 1;
     sim.fled = false;
     sim.fightT = 0; // tempo de luta (Cápsula Rápida/Relógio)
@@ -584,12 +588,18 @@
           sim.ppT = 0;
           state.team.forEach((c) => G.restorePp(c, 1));
         }
-        if (sim.t >= sim.encounterAt) startEncounter();
+        checkEvents(); // chegou numa poça (ou outro evento do caminho)?
+        if (sim.phase === 'walk' && sim.t >= sim.encounterAt) startEncounter();
+        break;
+
+      case 'event':
+        updateEvent(dt);
         break;
 
       case 'appear': {
         const kk = Math.min(1, sim.t / 0.8);
-        sim.wildX = enterX + (wildTargetX - enterX) * (1 - Math.pow(1 - kk, 3));
+        const from = sim.appearFrom ?? enterX;
+        sim.wildX = from + (wildTargetX - from) * (1 - Math.pow(1 - kk, 3));
         if (kk >= 1) {
           sim.bl = G.battler(lead, 'lead');
           sim.bw = G.battler(sim.wild, 'wild');
@@ -824,6 +834,7 @@
     const Z = ZONE_PAL[state.zone] || ZONE_PAL.campina;
     if (bg) { const sc = bg.cfg.scale || 40 / bg.img.height; tiled(bg.img, bg.img.width * sc, bg.img.height * sc, sim.scroll * (bg.cfg.speed ?? 0.4), GROUND_Y + 8 - bg.img.height * sc); }
     else tiled(zoneTexture(TEX.arbustos, state.zone), 128, 40, sim.scroll * 0.4, GROUND_Y - 34);
+    drawProps('back'); // árvores, cercas, estalagmites... (o chão cobre a base delas)
     if (gr) { // chão da pasta de sprites: colado na base, de ponta a ponta
       const sc = gr.cfg.scale || 64 / gr.img.height;
       tiled(gr.img, gr.img.width * sc, gr.img.height * sc, sim.scroll * (gr.cfg.speed ?? 1), 200 - gr.img.height * sc);
@@ -842,6 +853,173 @@
   function drawFrontTufts() {
     if (A.tile(state.zone, 'ground')) return;
     tiled(zoneTexture(TEX.chao, state.zone), 128, 8, sim.scroll, FEET - 6, 0, 4);
+  }
+
+  // ---------- Mundo procedural (shared/world.js) ----------
+  // O caminho é dividido em chunks gerados pela semente do save + zona. A camada de fundo rola a 40%
+  // (junto com os arbustos), a do chão rola junto com a terra. Coordenada de mundo -> tela: x - scroll.
+  const WLD = window.World, PR = window.Props;
+  const BACK_SPEED = 0.4;
+  const BASE = { back: GROUND_Y + 12, behind: FEET - 1, front: FEET + 8 }; // linha da base de cada camada
+  const propCache = {};
+  /** Canvas do prop (PNG de props/<id>.png ou a pixel art), cacheado por versão dos sprites. */
+  function propImg(id) {
+    const key = `${id}:${A.version}`;
+    if (propCache[key]) return propCache[key];
+    const custom = A.prop && A.prop(id);
+    let c;
+    if (custom) c = custom.img;
+    else {
+      const def = PR.PROPS[id];
+      if (!def) return null;
+      c = document.createElement('canvas');
+      c.width = def.rows[0].length; c.height = def.rows.length;
+      const g = c.getContext('2d');
+      def.rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && def.pal[ch]) { g.fillStyle = def.pal[ch]; g.fillRect(x, y, 1, 1); } }));
+    }
+    return (propCache[key] = c);
+  }
+  function drawProp(p, sx, baseY) {
+    const im = propImg(p.id);
+    if (!im) return;
+    const w = (im.naturalWidth || im.width) * 2, h = (im.naturalHeight || im.height) * 2;
+    const x = snap(sx), y = snap(baseY - h);
+    ctx.save();
+    if (p.flip) { ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(im, 0, 0, w, h); } else ctx.drawImage(im, x, y, w, h);
+    ctx.restore();
+    const def = PR.PROPS[p.id] || {};
+    if (def.smoke) { // fumacinha subindo do respiradouro
+      for (let i = 0; i < 3; i++) {
+        const k = ((sim.anim * 0.6 + i / 3 + p.v) % 1);
+        ctx.globalAlpha = 0.5 * (1 - k);
+        ctx.fillStyle = '#c8b8b0';
+        ctx.fillRect(snap(x + w / 2 - 2 + Math.sin((k + i) * 6) * 4), snap(y - 4 - k * 30), 4, 4);
+      }
+      ctx.globalAlpha = 1;
+    }
+    if (def.glow && Math.floor(sim.anim * 3 + p.v * 6) % 2) { // brasa piscando
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#f8a040';
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+      ctx.globalAlpha = 1;
+    }
+  }
+  const worldSeed = () => (state.world && state.world.seed) || 1;
+  /** Props visíveis de uma camada, com a posição na tela. */
+  function visible(layer) {
+    const scroll = layer === 'back' ? sim.scroll * BACK_SPEED : sim.scroll;
+    const lay = layer === 'back' ? 'back' : 'front';
+    const out = [];
+    for (const ch of WLD.chunksIn(worldSeed(), state.zone, lay, scroll - 64, scroll + groundW + 64)) {
+      for (const p of ch.props) if (p.layer === layer) out.push({ p, sx: p.x - scroll });
+    }
+    return out;
+  }
+  /** Eventos (poças...) visíveis no chão. */
+  function visibleEvents() {
+    const out = [];
+    for (const ch of WLD.chunksIn(worldSeed(), state.zone, 'front', sim.scroll - 128, sim.scroll + groundW + 128)) {
+      for (const e of ch.events) out.push({ e, sx: e.x - sim.scroll });
+    }
+    return out;
+  }
+  const drawProps = (layer) => { for (const { p, sx } of visible(layer)) drawProp(p, sx, BASE[layer]); };
+
+  /** Poça de pixel (água ou lava): elipse achatada com borda, brilho que corre e bolhas na lava. */
+  const POND_Y = FEET + 6;
+  function drawPond(e, sx) {
+    const lava = e.liquid === 'lava';
+    const C = lava ? { rim: '#4a2420', base: '#e05830', mid: '#f8a040', hi: '#f8e070' } : { rim: '#2a4a6a', base: '#4a7ac0', mid: '#6a9ae0', hi: '#c8e4ff' };
+    const rx = e.w / 2, ry = 6, cx = sx + rx;
+    for (let y = -ry; y <= ry; y += 2) { // linhas de 2 px (1 pixel de arte)
+      const half = snap(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry))));
+      if (half <= 0) continue;
+      ctx.fillStyle = C.rim; ctx.fillRect(snap(cx - half - 2), POND_Y + y, half * 2 + 4, 2);
+      ctx.fillStyle = y < -2 ? C.mid : C.base; ctx.fillRect(snap(cx - half), POND_Y + y, half * 2, 2);
+    }
+    // brilho correndo
+    const k = (sim.anim * 0.5 + e.x * 0.01) % 1;
+    ctx.fillStyle = C.hi;
+    ctx.fillRect(snap(cx - rx * 0.6 + k * rx * 1.2), POND_Y - 2, 6, 2);
+    if (lava && Math.floor(sim.anim * 2 + e.x) % 3 === 0) { ctx.fillRect(snap(cx - rx * 0.3), POND_Y, 4, 2); ctx.fillRect(snap(cx + rx * 0.4), POND_Y - 2, 2, 2); }
+  }
+  const drawPonds = () => { for (const { e, sx } of visibleEvents()) if (e.kind === 'pond') drawPond(e, sx); };
+
+  // ---------- Eventos do caminho ----------
+  // Quando a frente do líder chega num evento, a caminhada para e o evento roda (fase 'event').
+  // Pescaria: lança a linha na poça, espera, fisga e sai um bicho (luta), um item ou nada.
+  function checkEvents() {
+    if (!state.starterChosen) return;
+    for (const { e, sx } of visibleEvents()) {
+      if (sim.doneEvents.has(e.key)) continue;
+      const front = leadX + BOX - 6;
+      if (sx <= front && sx > front - 24) { sim.doneEvents.add(e.key); startEvent(e); return; }
+    }
+  }
+  function startEvent(e) {
+    if (e.kind === 'pond') {
+      sim.event = { ...e, t: 0, biteAt: 2 + Math.random() * 3, done: false };
+      setPhase('event');
+      bubble('lead', '· · ·', { accent: '#3a6a9a', color: '#c8e4ff', life: 99 });
+      log(`${name(G.getLead(state))} achou uma poça de ${e.liquid === 'lava' ? 'lava' : 'água'} e jogou a linha.`);
+    }
+  }
+  function updateEvent(dt) {
+    const ev = sim.event;
+    if (!ev) { setPhase('walk'); return; }
+    ev.t += dt;
+    if (!ev.bit && ev.t >= ev.biteAt) { ev.bit = true; bubble('lead', '!', { accent: '#c0402e', color: '#e06a52', life: 0.7 }); }
+    if (ev.bit && !ev.done && ev.t >= ev.biteAt + 0.6) {
+      ev.done = true;
+      const r = Math.random();
+      if (r < 0.55) { // fisgou um bicho: ele sai da poça pra lutar
+        const wild = G.rollFish(state, ev.liquid);
+        const pondX = ev.x - sim.scroll + ev.w / 2 - BOX / 2;
+        sim.event = null;
+        delete sim.bubbles.lead;
+        startEncounter(wild, pondX);
+        return;
+      }
+      if (r < 0.85) { // um item
+        const zone = G.ZONES.find((z) => z.id === state.zone) || G.ZONES[0];
+        let msg;
+        if (ev.liquid === 'lava' && Math.random() < 0.08) { state.items.pedra_fogo = (state.items.pedra_fogo || 0) + 1; msg = 'Pedra de Fogo'; }
+        else if (Math.random() < 0.4) {
+          const ball = ['capsula', 'capsula', 'super', 'rede', 'ultra'][Math.floor(Math.random() * 5)];
+          state.items[ball] = (state.items[ball] || 0) + 1; msg = G.SHOP[ball].name;
+        } else {
+          const coins = Math.round((zone.levels[0] + zone.levels[1]) * 2 + Math.random() * 20);
+          state.coins += coins; msg = `${coins} moedas`;
+        }
+        bubble('lead', 'PESCOU!', { accent: '#e0a040', color: '#e0a040', life: 1.4 });
+        toast(`Pescou: ${msg}!`, 3, { kind: 'success' });
+        G.today(state).items++;
+      } else {
+        bubble('lead', 'NADA…', { accent: '#6a6f66', color: '#a8b0a8', life: 1.4 });
+      }
+      ev.endAt = ev.t + 1.4;
+      save(); sync();
+    }
+    if (ev.done && ev.t >= ev.endAt) { sim.event = null; setPhase('walk'); }
+  }
+  /** Vara e linha da pescaria (desenho por cima dos bichos). */
+  function drawFishing() {
+    const ev = sim.event;
+    if (!ev || ev.kind !== 'pond') return;
+    const tipX = leadX + BOX + 4, tipY = FEET - 40;
+    ctx.fillStyle = '#7c5236'; // vara
+    for (let i = 0; i < 6; i++) ctx.fillRect(snap(leadX + BOX - 12 + i * 3), snap(FEET - 22 - i * 3), 2, 2);
+    const pondCx = ev.x - sim.scroll + ev.w / 2;
+    const cast = Math.min(1, ev.t / 0.5);
+    let bx = tipX + (pondCx - 10 - tipX) * cast, by = tipY + (POND_Y - 4 - tipY) * cast - Math.sin(Math.PI * cast) * 24;
+    if (cast >= 1) by += ev.bit && !ev.done ? 4 : (Math.floor(sim.anim * 3) % 2) * 2; // boia mexendo; afunda quando morde
+    ctx.fillStyle = 'rgba(240,240,240,.8)'; // linha (pontinhos de 2 px)
+    const n = 10;
+    for (let i = 1; i < n; i++) {
+      const k = i / n;
+      ctx.fillRect(snap(tipX + (bx - tipX) * k), snap(tipY + (by - tipY) * k + Math.sin(Math.PI * k) * 6), 2, 2);
+    }
+    ctx.fillStyle = '#e83a3a'; ctx.fillRect(snap(bx), snap(by - 2), 4, 2); // boia
+    ctx.fillStyle = '#f5f5f4'; ctx.fillRect(snap(bx), snap(by), 4, 2);
   }
 
   // ---------- Sprites: recortados, nunca reduzidos, em escala inteira ----------
@@ -1070,6 +1248,8 @@
     if (sceneFlip) { ctx.translate(axis, 0); ctx.scale(-1, 1); } // card à direita: andam pra esquerda
     mirrorText = sceneFlip;
     drawGround();
+    drawPonds();          // poças (eventos)
+    drawProps('behind');  // enfeites atrás dos pés
     if (sim.hit && sim.hit.crit) ctx.translate(snap(Math.sin(sim.hit.t * 90) * 2), 0); // tremidinha no crítico
 
     // a equipe anda em fila atrás do líder (8 quadros por segundo, como no design)
@@ -1113,7 +1293,9 @@
       });
     }
 
+    drawProps('front');   // enfeites na frente dos pés
     drawFrontTufts();
+    drawFishing();
     if (anim && animX != null) drawEvolution(animX, anim);
 
     // cápsula voando / balançando no chão / faíscas da captura
@@ -1409,7 +1591,7 @@
     bridge.stripScale(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   // só leitura, pra diagnóstico/testes: o que está embaixo de um ponto da faixa
-  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), evo: () => (sim.evoAnim ? sim.evoAnim.t : null) };
+  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase };
   bridge.onPress((p) => {
     if (DRAG_HITS.has(hitTest(p.x, p.y))) startDrag(p.x, p.y);
     else act(p.x, p.y, 'windows');

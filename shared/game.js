@@ -902,6 +902,34 @@
     return wild;
   }
 
+  /** Semente do mundo (geração procedural do caminho, shared/world.js). */
+  function ensureWorld(state) {
+    if (!state.world || !state.world.seed) state.world = { seed: Math.floor(Math.random() * 1e9) + 1 };
+    return state.world;
+  }
+
+  /**
+   * Pescaria numa poça (evento do caminho). Quem pode morder: espécies com fishing: { zona: peso } no
+   * species.js; sem nenhuma, as formas base do tipo do líquido (água -> agua, lava -> fogo); sem nenhuma
+   * dessas, o pool normal da zona. Nível da zona.
+   */
+  function rollFish(state, liquid = 'agua', rng = Math.random) {
+    const zone = ZONES.find((z) => z.id === state.zone) || ZONES[0];
+    let pool = {};
+    for (const [id, d] of Object.entries(SD.SPECIES)) if (d.fishing && d.fishing[zone.id] > 0) pool[id] = d.fishing[zone.id];
+    if (!Object.keys(pool).length) {
+      const t = liquid === 'lava' ? 'fogo' : 'agua';
+      for (const id of SPECIES_ORDER) if (!prevOf(id) && !SPECIES[id].legendary && SPECIES[id].types.includes(t)) pool[id] = 1;
+    }
+    if (!Object.keys(pool).length) pool = zone.pool;
+    const species = weighted(rng, pool);
+    const wild = createCreature(species, randInt(rng, zone.levels[0], zone.levels[1]), rng);
+    state.dex.seen[species] = true;
+    state.dex.seenAt = state.dex.seenAt || {};
+    if (!state.dex.seenAt[species]) state.dex.seenAt[species] = zone.id;
+    return wild;
+  }
+
   /** Coloca na equipe (se couber) ou na caixa. */
   function addCaught(state, c) {
     if (!c.met || c.met.how === 'antigo') stampMet(c, 'capturado', state.zone);
@@ -1303,7 +1331,7 @@
     TMS, TM_DROP_CHANCE, hasTm, canLearnTm, buyTm, teachTm, rollTmDrop, describeMove: MV.describeMove,
     NATURES, HELD, natureMult, hold, critStage, hitChance, CRIT_RATE,
     STAT_KEYS, EFFORT_MULT, EFFORT_MAX, GRIT_ITEMS, ivRating, effortBonus, effortFromIv, ensureGenes, gritFor, useGrit,
-    MOVES, LEARNSETS, prevOf, sanitizeState, availableEvolutions, evolveTo, rareCandy, revertTemporary, BALLS, ballCount, ballMult, ballText, evolveWithItem, itemEvolution, levelEvolution, evoItemTargets, evoText, isNight, CATEGORY: MV.CATEGORY, STATUS: MV.STATUS, STAT_LABEL: MV.STAT_LABEL,
+    MOVES, LEARNSETS, prevOf, sanitizeState, ensureWorld, rollFish, availableEvolutions, evolveTo, rareCandy, revertTemporary, BALLS, ballCount, ballMult, ballText, evolveWithItem, itemEvolution, levelEvolution, evoItemTargets, evoText, isNight, CATEGORY: MV.CATEGORY, STATUS: MV.STATUS, STAT_LABEL: MV.STAT_LABEL,
     stats, maxHp, xpToNext, createCreature, typeMult, typesOf, gainXp, xpReward, coinReward,
     movesUpTo, ensureMoves, learnMove, setMoves, restorePp, hasPp,
     battler, effStat, moveDamage, useMove, endOfTurn, firstToAct, chooseMove, afterBattle,

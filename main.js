@@ -478,7 +478,7 @@ const panelWindows = () => [...panels.values(), topbar].filter(alive);
 // ---------- Sprites customizados ----------
 function ensureUserSprites() {
   const root = USER_SPRITES();
-  for (const sub of ['creatures', 'items', 'tiles', 'ui']) fs.mkdirSync(path.join(root, sub), { recursive: true });
+  for (const sub of ['creatures', 'items', 'tiles', 'ui', 'props']) fs.mkdirSync(path.join(root, sub), { recursive: true });
   const readme = path.join(root, 'LEIA-ME.txt');
   const src = path.join(APP_SPRITES, 'LEIA-ME.txt');
   if (!fs.existsSync(readme) && fs.existsSync(src)) fs.copyFileSync(src, readme);

@@ -190,6 +190,17 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
     Embaixo, as cápsulas e o **AUTO**. A setinha recolhe o card numa coluna.
   - **Recolher** deixa só uma barrinha com o líder e o que está acontecendo; ela reabre sozinha quando
     precisa da sua resposta.
+- **Mundo procedural**: o caminho é dividido em pedaços de 320 px gerados pela semente do save + zona
+  (`shared/world.js`), sempre iguais pra mesma semente. Cada zona tem suas regras (`BIOMES`): enfeites
+  de fundo (árvores, cercas, estalagmites, respiradouros com fumaça...) que rolam devagar, enfeites
+  no chão atrás e na frente dos pés (flores, capim, pedras, brasas) e **eventos** no meio do caminho.
+  - **Poças pra pescar**: água no Campina/Lago/Caverna e lava no Vulcão. Quando o líder chega numa
+    poça, ele joga a linha, espera a boia afundar ("!") e fisga um bicho (que sai da poça pra lutar),
+    um item (cápsulas, moedas, às vezes Pedra de Fogo na lava) ou nada.
+  - Bichos da pescaria: espécies com `fishing: { zona: peso }` no `species.js`; sem nenhuma, vale a
+    forma base de tipo água (ou fogo, na lava), senão os bichos da zona.
+  - Evento novo: adicione `{ kind, chance }` em `BIOMES[zona].events` e trate o `kind` no `startEvent`
+    do strip.js. A arte dos enfeites fica em `shared/props.js` (grade de pixels, igual às criaturas).
 - **Painéis** = janelas soltas de 470×660 (arraste pelo título; encolhem se não couberem acima da faixa):
   - **STATUS**: folha com NV, EXP e atributos (a lupa mostra genes: IV, esforço e natureza, com o botão
     de usar itens de esforço), os 4 golpes, a descrição do escolhido e o que aprende em breve.
@@ -217,6 +228,7 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 | `items/capsula.png`, `items/super.png` | Cápsulas |
 | `tiles/<zona>_ground.png` | Chão da faixa (64 px de altura), repete sem fim e rola enquanto a equipe anda |
 | `tiles/<zona>_bg.png` | Faixa de fundo atrás do chão (40 px), rola na metade da velocidade. `default_ground/bg.png` valem pra todas as zonas |
+| `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |
 | `ui/coin.png`, `ui/capsule.png` | Ícones |
 
 Ajustes por arquivo (quadros, fps, escala, corte do 9-slice, velocidade) vão num `sprites.json`.
@@ -235,6 +247,8 @@ Tudo está explicado em [`assets/sprites/LEIA-ME.txt`](assets/sprites/LEIA-ME.tx
 | `shared/items.js` | **Naturezas** e **itens de segurar** |
 | `shared/sprites.js` | **Pixel art** 12×12 de cada criatura, com paleta normal e brilhante |
 | `shared/assets.js` | Sprites/tiles em PNG: folhas animadas, tiles infinitos, molduras 9-slice |
+| `shared/world.js` | **Mundo**: chunks determinísticos do caminho, regras por zona (enfeites e eventos) |
+| `shared/props.js` | Pixel art dos enfeites do caminho |
 | `renderer/strip.js` | A faixa: loop do jogo, animações, cliques. É a dona do estado |
 | `renderer/panel.js` | Os painéis (uma janela por tipo): só mostram o estado e mandam comandos |
 | `shared/bridge-fallback.js` | Permite abrir os HTML direto no navegador pra mexer no visual |

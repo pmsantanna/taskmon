@@ -191,6 +191,12 @@
   }
 
   // ---------- Molduras 9-slice ----------
+  /** Enfeite do caminho customizado (props/<id>.png), ou null. */
+  function prop(id) {
+    const key = `props/${id}.png`;
+    return files[key] ? { img: files[key], cfg: cfgOf(key), key } : null;
+  }
+
   function ui(name) {
     const key = `ui/${name}.png`;
     const img = files[key];
@@ -270,7 +276,7 @@
 
   root.Assets = {
     load, onChange, get version() { return version; },
-    creature, item, tile, ui, has, list, cfgOf,
+    creature, item, tile, ui, prop, has, list, cfgOf,
     PALETTES, setPalette, get palette() { return palette; }, get paletteId() { return paletteId; },
     frameAt, drawSheet, drawTiled, drawNine, sheetUrl, silhouetteUrl,
   };
