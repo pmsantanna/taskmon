@@ -291,7 +291,14 @@ As duas conversam via BroadcastChannel e salvam no localStorage.
 
 - **Novo lugar**: adicione em `ZONES` no `shared/regions.js` (o formato está explicado no topo do
   arquivo): `kind`, `at: [coluna, linha]` (grade global do mundo), `links`, `biome`, `unlock`, `levels`,
-  `pool`. Nova região: um item em `REGIONS` (com `locked: true` pra deixar bloqueada); a área dela no
+  `pool`.
+  - **Rota como caminho**: em vez de `at`, use `path: [[col, lin], [col, lin], ...]` (2 ou mais pontos,
+    cada trecho reto, então dá pra fazer curvas). A rota vira o próprio caminho no mapa, clicável em todo
+    o comprimento, com o nome no meio. Ex.: `{ id: 'rota1', kind: 'rota', path: [[3, 16], [3, 13]], ... }`.
+  - **Ligação com curva**: `links: [{ to: 'id', via: [[col, lin], ...] }]` passa pelos pontos do `via`;
+    sem `via` o caminho faz um L (horizontal e depois vertical) e `bend: 'v'` inverte (vertical primeiro).
+  - Passar o mouse num lugar mostra o nome, o nível e os bichos da área.
+  Nova região: um item em `REGIONS` (com `locked: true` pra deixar bloqueada); a área dela no
   mapa é a volta dos seus lugares, ou `area: [col1, lin1, col2, lin2]`.
 - **Nova criatura**: adicione em `SPECIES` (game.js), desenhe a grade em `SPRITES` (sprites.js),
   coloque em `SPECIES_ORDER`, no `pool` de alguma zona e dê uma lista em `LEARNSETS` (moves.js).

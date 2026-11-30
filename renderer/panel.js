@@ -423,12 +423,26 @@
         const key = [z.id, t.id].sort().join('|');
         if (seen.has(key)) continue;
         seen.add(key);
-        const [ax, ay] = P(...z.at), [bx, by] = P(...t.at);
-        const d = `M${ax} ${ay}H${bx}V${by}`;
+        // via: pontos no meio (cada trecho reto); sem via: reto, ou em L (bend 'v' = vertical primeiro)
+        const pts = [z.at, ...(Array.isArray(l.via) ? l.via : []), t.at].map((q) => P(...q));
+        let d;
+        if (l.via || pts[0][0] === pts[1][0] || pts[0][1] === pts[1][1]) d = 'M' + pts.map((q) => q.join(' ')).join('L');
+        else if (l.bend === 'v') d = `M${pts[0][0]} ${pts[0][1]}V${pts[1][1]}H${pts[1][0]}`;
+        else d = `M${pts[0][0]} ${pts[0][1]}H${pts[1][0]}V${pts[1][1]}`;
         if (l.water) water += d; else roads += d;
       }
     }
     const rw = Math.max(3, Math.min(9, Math.round(F.s * 0.5))); // largura do caminho
+    // rotas desenhadas como caminho (path): clicáveis em todo o comprimento, com destaque quando escolhidas
+    const routeSvg = G.ZONES.filter((z) => z.path).map((z) => {
+      const d = 'M' + z.path.map((q) => P(...q).join(' ')).join('L');
+      const ok = open.includes(z.id), on = z.id === zsel.id, wat = z.kind === 'agua';
+      return `<g data-cmd="zsel" data-id="${z.id}" data-tip="${z.id}" style="cursor:pointer">
+        ${on ? `<path d="${d}" stroke="#e0a040" stroke-width="${rw + 6}"/>` : ''}
+        <path d="${d}" stroke="${wat ? '#2e5a7a' : '#5a4e38'}" stroke-width="${rw}"/>
+        <path d="${d}" stroke="${ok ? (wat ? '#86c0dd' : '#f4ecd4') : '#a8a49a'}" stroke-width="${Math.max(1, rw - 4)}"/>
+        <path d="${d}" stroke="rgba(0,0,0,0)" stroke-width="16" pointer-events="stroke"/></g>`;
+    }).join('');
     // números da grade no modo debug (a cada N células, pra não embolar)
     let axis = '';
     if (state.settings.debug) {
@@ -439,7 +453,9 @@
       for (let rr = Math.ceil(cy0 / step) * step; rr <= cy1; rr += step) axis += `<text x="2" y="${P(0, rr)[1] + 3}" font-family="Silkscreen, monospace" font-size="7" fill="#3a3428">${rr}</text>`;
     }
     const labelOf = (z, x, y) => {
-      const pos = z.label || (z.kind === 'rota' ? 'none' : 'right');
+      // rota com path: nome em cima (caminho deitado) ou do lado (caminho em pé); rota-ponto: sem nome
+      const lying = z.path && Math.abs(z.path[z.path.length - 1][0] - z.path[0][0]) >= Math.abs(z.path[z.path.length - 1][1] - z.path[0][1]);
+      const pos = z.label || (z.path ? (lying ? 'up' : 'right') : z.kind === 'rota' ? 'none' : 'right');
       if (!showLabels || pos === 'none') return '';
       const ok = open.includes(z.id);
       const sub = G.hasWild(z) ? `<span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : `🔒 NV ${z.unlock}`}</span>` : !ok && !regLocked(z) ? `<span>🔒 NV ${z.unlock}</span>` : '';
@@ -451,10 +467,11 @@
     };
     const nodes = G.ZONES.map((z) => {
       const [x, y] = P(...z.at);
+      if (z.path) return labelOf(z, x, y); // a rota é o próprio caminho
       if (x < -20 || y < -20 || x > MAP_W + 20 || y > MAP_H + 20) return '';
       const ok = open.includes(z.id), on = z.id === zsel.id, city = z.kind === 'cidade';
       const sz = Math.round(Math.max(8, Math.min(city ? 16 : 14, F.s * (city ? 0.95 : 0.8))) / 2) * 2;
-      return `<button class="node${on ? ' pulse' : ''}" data-cmd="zsel" data-id="${z.id}" title="${esc(z.name)}" style="left:${x - sz / 2}px;top:${y - sz / 2}px;width:${sz}px;height:${sz}px;background:${ok ? KIND_COLOR[z.kind] || KIND_COLOR.lugar : '#8a8f86'};${city ? '' : 'border-radius:50%;'}${sz < 12 ? 'border-width:1px;' : ''}"></button>${labelOf(z, x, y)}`;
+      return `<button class="node${on ? ' pulse' : ''}" data-cmd="zsel" data-id="${z.id}" data-tip="${z.id}" aria-label="${esc(z.name)}" style="left:${x - sz / 2}px;top:${y - sz / 2}px;width:${sz}px;height:${sz}px;background:${ok ? KIND_COLOR[z.kind] || KIND_COLOR.lugar : '#8a8f86'};${city ? '' : 'border-radius:50%;'}${sz < 12 ? 'border-width:1px;' : ''}"></button>${labelOf(z, x, y)}`;
     }).join('');
     const flag = here0 ? (() => { const [x, y] = P(...here0.at); return `<svg width="22" height="26" viewBox="0 0 13 15" shape-rendering="crispEdges" aria-label="Você está aqui" style="position:absolute;left:${x - 4}px;top:${y - 30}px;pointer-events:none"><rect x="1" y="0" width="2" height="15" fill="#0a0c0e"/><rect x="3" y="1" width="9" height="6" fill="#0a0c0e"/><rect x="3" y="2" width="8" height="4" fill="#c0402e"/><rect x="3" y="2" width="8" height="1" fill="#e06a52"/></svg>`; })() : '';
     // seletor (dropdown): Mundo + regiões
@@ -482,6 +499,7 @@
             <path d="${water}" stroke="#2e5a7a" stroke-width="${rw}"/><path d="${water}" stroke="#86c0dd" stroke-width="${Math.max(1, rw - 4)}"/>
             <path d="${roads}" stroke="#5a4e38" stroke-width="${rw}"/><path d="${roads}" stroke="#e8e0c8" stroke-width="${Math.max(1, rw - 4)}"/>
           </g>
+          <g fill="none" stroke-linecap="square" stroke-linejoin="miter">${routeSvg}</g>
           ${axis}
           <g transform="translate(414 318)" pointer-events="none"><path d="M0 -16L5 0L0 -3L-5 0Z" fill="#8a2e24"/><path d="M0 16L5 0L0 3L-5 0Z" fill="#3a3428"/><text x="-4" y="-20" font-family="Silkscreen, monospace" font-size="10" fill="#3a3428">N</text></g>
         </svg>
@@ -1004,6 +1022,39 @@
     }
   }
   document.addEventListener('click', onClick);
+
+  // Mapa: dica ao passar o mouse num lugar (nome, nível e os bichos da área).
+  function mapTip(z) {
+    const ok = G.unlockedZones(state).some((u) => u.id === z.id);
+    const ids = areaOf(z);
+    const line = !G.hasWild(z) ? 'Cidade · sem selvagens' : `${KIND_LABEL[z.kind] || 'Lugar'} · NV ${z.levels[0]}–${z.levels[1]}`;
+    const lock = G.regionOf(z).locked ? '🔒 Região bloqueada' : !ok ? `🔒 Abre no NV ${z.unlock}` : '';
+    return `<b class="ss">${esc(z.name.toUpperCase())}</b><span>${line}</span>${lock ? `<span>${lock}</span>` : ''}
+      ${ids.length ? `<span class="tipmons">${ids.map((id) => {
+        const sn = state.dex.seen[id];
+        return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'};width:32px;height:32px">${spr(id, { size: 24, silhouette: !sn })}${state.dex.caught[id] ? '<span class="got"></span>' : ''}</span>`;
+      }).join('')}</span>` : ''}`;
+  }
+  document.addEventListener('mousemove', (e) => {
+    const m = e.target.closest('.map');
+    let tip = document.getElementById('maptip');
+    const el = !mapDrag && m && e.target.closest('[data-tip]');
+    const z = el && G.zoneById(el.dataset.tip);
+    if (!z) { if (tip) tip.remove(); return; }
+    if (!tip || tip.parentElement !== m) {
+      if (tip) tip.remove();
+      tip = document.createElement('div');
+      tip.id = 'maptip';
+      tip.className = 'maptip';
+      m.appendChild(tip);
+    }
+    if (tip.dataset.z !== z.id) { tip.dataset.z = z.id; tip.innerHTML = mapTip(z); }
+    const r = m.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = `${Math.max(4, Math.min(r.width - w - 4, x + 14))}px`;
+    tip.style.top = `${y + 18 + h > r.height ? Math.max(4, y - h - 12) : y + 18}px`;
+  });
 
   // Mapa: arrastar move (prévia com transform, grava ao soltar); roda do mouse dá zoom no ponto do cursor.
   let mapDrag = null, mapDragged = false;

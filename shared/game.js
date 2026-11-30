@@ -250,14 +250,31 @@
   const BIOME_OF_KIND = { cidade: 'cidade', caverna: 'caverna', agua: 'lago' };
   const BIOME_LABEL = { campina: 'campo', lago: 'água', caverna: 'caverna', vulcao: 'vulcão', cidade: 'cidade' };
   const REGIONS = RD.REGIONS.map((r) => ({ ...r, locked: !!r.locked }));
+  // Rota desenhada como caminho: path: [[col, lin], [col, lin], ...] (2+ pontos, cada trecho reto).
+  // O "ponto" dela (bandeira, área da região) é o meio do caminho.
+  const okPath = (p) => Array.isArray(p) && p.length >= 2 && p.every((q) => Array.isArray(q) && q.length === 2);
+  function pathMid(path) {
+    const seg = path.slice(1).map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1]));
+    let half = seg.reduce((a, b) => a + b, 0) / 2;
+    for (let i = 0; i < seg.length; i++) {
+      if (half <= seg[i] || i === seg.length - 1) {
+        const k = seg[i] ? Math.min(1, half / seg[i]) : 0;
+        const a = path[i], b = path[i + 1];
+        return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+      }
+      half -= seg[i];
+    }
+    return path[0];
+  }
   const ZONES = RD.ZONES.filter((z) => z && z.id).map((z) => ({
     ...z,
+    path: okPath(z.path) ? z.path : null,
     region: z.region || REGIONS[0].id,
     kind: z.kind || 'rota',
     biome: z.biome || BIOME_OF_KIND[z.kind] || 'campina',
     unlock: z.unlock || 1,
     levels: z.levels || [2, 5],
-    at: z.at || [0, 0],
+    at: okPath(z.path) ? pathMid(z.path) : z.at || [0, 0],
     links: (z.links || []).map((l) => (typeof l === 'string' ? { to: l } : l)),
     pool: z.pool || {},
   }));
@@ -304,7 +321,8 @@
     if (Array.isArray(r.area) && r.area.length === 4) return r.area;
     const zs = ZONES.filter((z) => z.region === r.id);
     if (!zs.length) return [0, 0, 1, 1];
-    const xs = zs.map((z) => z.at[0]), ys = zs.map((z) => z.at[1]);
+    const pts = zs.flatMap((z) => (z.path ? z.path : [z.at]));
+    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
     return [Math.min(...xs) - 2, Math.min(...ys) - 2, Math.max(...xs) + 2, Math.max(...ys) + 2];
   }
   const START_ZONE = (zoneById(REGIONS[0].start) || ZONES.find(hasWild) || ZONES[0]).id;
