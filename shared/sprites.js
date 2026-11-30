@@ -366,6 +366,13 @@
   const STONE = { pedra_fogo: ['#f97316', '#fed7aa', '#9a3412'], pedra_agua: ['#3b82f6', '#bfdbfe', '#1e3a8a'], pedra_folha: ['#22c55e', '#bbf7d0', '#14532d'], pedra_trovao: ['#facc15', '#fef9c3', '#854d0e'] };
   for (const [id, [a, b, d]] of Object.entries(STONE)) SPRITES[id] = { from: '_pedra', pal: { k: K, a, b, d } };
 
+  // Cápsulas: o mesmo desenho da _capsula com as cores de cada uma (id = o do item no SHOP).
+  const BALL = {
+    super: ['#3b6fe0', '#f5f5f4'], ultra: ['#e0b020', '#2a2a2e'], rapida: ['#f0c020', '#3b6fe0'], relogio: ['#e05030', '#f5ece0'],
+    noturna: ['#2a3a5a', '#3aa070'], rede: ['#38b0a0', '#dff3f0'], cura: ['#f080b0', '#fff0f6'], mestra: ['#8b3fd0', '#f0e6ff'],
+  };
+  for (const [id, [a, w]] of Object.entries(BALL)) SPRITES[id] = { from: '_capsula', pal: { k: K, a, w } };
+
   // Espécie nova sem pixel art: um "?" até ganhar um desenho aqui ou um PNG na pasta de sprites.
   SPRITES._desconhecido = {
     rows: [

@@ -48,6 +48,11 @@ npm run dist   # sai em dist/Taskmon x.y.z.exe, não precisa instalar
   Se ele **escapar da cápsula**, pode fugir de vez (10%, lendário 25%) ou aparece "Tentar outra?".
   Clicar no selvagem no meio da luta ainda arrisca uma cápsula antes (chance menor com HP alto).
   Dá pra ligar a compra automática de cápsulas.
+- **Cápsulas**: Cápsula, Super, Ultra, Rápida (4× nos primeiros 5 s), Relógio (melhora com a luta),
+  Noturna (de noite ou na caverna), Rede (água e inseto), Cura (sai com HP cheio) e Mestra (nunca falha).
+  Clique no ícone da cápsula no card da faixa pra escolher a **principal** (usada nas capturas e no clique
+  no selvagem, que mostra ela como cursor); também dá pra escolher na mochila da EQUIPE. Acabou a principal?
+  Usa a mais barata que tiver (nunca a Mestra sozinho). Sprites: `items/<id>.png` (ultra, rapida, mestra...).
 - **Soltar** (Baú): filtre por espécie, natureza (é / não é / neutra), faixa de IV %, brilhante e sexo;
   ligue **MARCAR** e clique nos bichos (ou "Marcar filtro") e solte. Trancados 🔒 nunca saem. Como no
   Legends: Arceus, soltar dá itens de esforço (30% por bicho) e algumas moedas.
@@ -82,7 +87,8 @@ npm run dist   # sai em dist/Taskmon x.y.z.exe, não precisa instalar
   (Ajustes) desligado: o bicho fica na forma atual com ▲ (na faixa e na EQUIPE) e você evolui pelo botão
   EVOLUIR no STATUS ou na EQUIPE, escolhendo o caminho quando tem mais de um. Durante a luta (com
   selvagem em campo) não dá pra evoluir nem usar pedra/Doce Raro; a evolução por XP da batalha acontece
-  no fim dela. Uma evolução com `inBattle: true` no `species.js` (pras megas) pode ser usada na luta.
+  no fim dela. Uma evolução com `inBattle: true` no `species.js` (pras megas) pode ser usada na luta;
+  com `temporary: true` ela só funciona na luta, não ensina golpes e volta à forma anterior quando a luta acaba.
 - **Modo debug** (Ajustes): Doce Raro (+1 nível) e Pedra Coringa (força qualquer evolução) infinitos na
   mochila da EQUIPE, e multiplicador do XP das batalhas (até 100×).
 - **Tipos**: os 18 do original mais "???" (ids no `species.js`: normal, fogo, agua, planta, eletrico, gelo,

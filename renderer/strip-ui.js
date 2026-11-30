@@ -53,14 +53,15 @@
           <div id="card-close" data-hit="card:close" title="Recolher card">${ICON.right}</div>
           <div id="card-body" data-hit="card:next" title="Trocar card (bichos · ovo · hoje)"></div>
           <div style="display:flex;align-items:center;gap:6px">
-            <span class="capico"></span><span class="big13 ss sh" id="c-caps"></span>
+            <span class="capico pick" data-hit="balls" title="Escolher a cápsula principal"></span><span class="big13 ss sh" id="c-caps"></span>
             <div class="auto ss" data-hit="auto" id="c-auto" title="Captura automática"></div>
           </div>
         </section>
+        <div id="balls" class="hide"></div>
         <section id="card-mini">
           <div class="cbtn" data-hit="card:open" title="Expandir card">${ICON.left}</div>
           <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span id="cm-ico"></span><span class="ss" id="cm-txt" style="font-size:9px;color:#ead9b0;line-height:1"></span></div>
-          <div style="display:flex;flex-direction:column;align-items:center;gap:3px"><span class="capico sm"></span><span class="ss" id="cm-caps" style="font-size:8px;line-height:1"></span></div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:3px"><span class="capico sm pick" data-hit="balls" title="Escolher a cápsula principal"></span><span class="ss" id="cm-caps" style="font-size:8px;line-height:1"></span></div>
           <div data-hit="auto" id="cm-auto" style="width:24px;height:14px;box-sizing:border-box;border:2px solid #0a0c0e"></div>
         </section>
       </div>
@@ -80,15 +81,18 @@
     return ui;
   }
 
-  /** Ícone da cápsula (PNG da pasta de sprites ou pixel art embutida). */
-  function icons() {
-    const cap = A.ui('capsule');
-    capIcon = cap ? cap.img.src : A.sheetUrl(A.item('capsula'));
+  /** Ícone da cápsula principal (sprite da pasta de sprites ou pixel art), nos três lugares. */
+  function setCapIcon(url) {
+    if (!url || url === capIcon) return;
+    capIcon = url;
     ui.querySelectorAll('.capico').forEach((el) => {
       const sm = el.classList.contains('sm');
-      el.innerHTML = `<img class="px" src="${capIcon}" width="${sm ? 8 : 12}" height="${sm ? 10 : 15}" alt="Cápsulas">`;
+      el.innerHTML = `<img class="px" src="${url}" width="${sm ? 10 : 15}" height="${sm ? 10 : 15}" style="object-fit:contain" alt="Cápsula principal">`;
     });
-    last.portrait = last.mportrait = last.area = null; // redesenha (pode ter sprite novo)
+  }
+  function icons() {
+    capIcon = '';
+    last.portrait = last.mportrait = last.area = last.balls = null; // redesenha (pode ter sprite novo)
   }
 
   const set = (id, key, value, fn) => {
@@ -121,6 +125,7 @@
     set('mini', 'mb', v.mini.alert ? '#c0402e' : '#1c2030', (el, x) => el.style.setProperty('--mb', x));
     set('m-gnd', 'mg', v.mini.gx, (el, x) => { el.style.backgroundPositionX = `${x}px`; });
     text('m-caps', 'mcaps', fmt(v.caps));
+    setCapIcon(v.ballIcon);
   }
 
   function cardBody(v) {
@@ -171,6 +176,15 @@
     const egg = els['card-body'].querySelector('#egg-img');
     if (egg) egg.style.transform = `translateX(${v.eggDx}px)`;
     text('c-caps', 'ccaps', fmt(v.caps));
+    setCapIcon(v.ballIcon);
+    // seletor de cápsula (abre em cima do card)
+    show('balls', 'ballss', v.balls);
+    if (v.balls) {
+      set('balls', 'balls', JSON.stringify(v.balls.map((b) => [b.id, b.qty, b.on, b.icon.length])), (el) => {
+        el.innerHTML = `<div class="k9 ss" style="padding:0 2px 4px">CÁPSULA PRINCIPAL</div>` + v.balls.map((b) => `<div class="ballrow${b.on ? ' on' : ''}" data-hit="ball:${b.id}" title="${esc(b.hint)}">
+          <img class="px" src="${b.icon}" width="16" height="16" style="object-fit:contain" alt=""><span class="nm">${esc(b.name)}</span><span class="qt ss">${fmt(b.qty)}</span></div>`).join('');
+      });
+    }
     set('c-auto', 'cauto', v.auto, (el, on) => { el.textContent = on ? 'AUTO ON' : 'AUTO OFF'; el.className = `auto ss ${on ? 'on' : 'off'}`; });
     set('cm-auto', 'cmauto', v.auto, (el, on) => { el.style.background = on ? '#6f9a4a' : '#262c32'; el.title = on ? 'AUTO ON' : 'AUTO OFF'; });
     text('cm-caps', 'cmcaps', fmt(v.caps));

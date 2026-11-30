@@ -166,7 +166,7 @@
     bridge.pushState({
       ...state,
       battle: w && ['appear', 'fight', 'throw', 'shake', 'prompt', 'down', 'retry'].includes(sim.phase)
-        ? { species: w.species, level: w.level, hp: w.hp, max: G.maxHp(w), shiny: w.shiny, gender: w.gender, status: w.status || null, moves: w.moves, log: sim.log, ask: sim.phase === 'prompt' ? sim.prompt : null, defeated: !!sim.defeated, tries: sim.catchTries || 0, caps: (state.items.capsula || 0) + (state.items.super || 0), caught: !!state.dex.caught[w.species] }
+        ? { species: w.species, level: w.level, hp: w.hp, max: G.maxHp(w), shiny: w.shiny, gender: w.gender, status: w.status || null, moves: w.moves, log: sim.log, ask: sim.phase === 'prompt' ? sim.prompt : null, defeated: !!sim.defeated, tries: sim.catchTries || 0, caps: G.ballCount(state), ball: state.settings.ball, caught: !!state.dex.caught[w.species] }
         : null,
       resting: sim.phase === 'rest',
     });
@@ -193,6 +193,7 @@
     sim.wildX = enterX;
     sim.wildAlpha = 1;
     sim.fled = false;
+    sim.fightT = 0; // tempo de luta (Cápsula Rápida/Relógio)
     sim.defeated = false;
     sim.catchTries = 0;
     sim.prompt = null;
@@ -213,6 +214,10 @@
   function endBattle() {
     const lead = G.getLead(state);
     if (lead) G.afterBattle(lead);
+    // megas (evolução temporária) voltam ao normal quando a luta acaba
+    const back = G.revertTemporary(state);
+    for (const r of back) toast(`${G.SPECIES[r.from].name} voltou a ser ${G.SPECIES[r.to].name}`, 3);
+    if (back.length) { save(); sync(); }
     sim.queue = [];
     sim.bl = sim.bw = null;
     sim.wild = null;
@@ -448,19 +453,24 @@
     sync();
   }
 
-  function pickCapsule(wild) {
+  /**
+   * Cápsula a lançar: a principal (seletor no card da direita). Acabou? Usa outra, da mais barata pra
+   * mais cara, sem nunca gastar a Mestra sozinho.
+   */
+  function pickCapsule() {
     const bought = G.autoBuyCapsules(state);
     if (bought) toast(`Comprou ${bought} cápsulas sozinho`);
-    const rare = G.SPECIES[wild.species].catch < 0.15;
-    if (rare && state.items.super > 0) return 'super';
-    if (state.items.capsula > 0) return 'capsula';
-    if (state.items.super > 0) return 'super';
-    return null;
+    const main = state.settings.ball;
+    if ((state.items[main] || 0) > 0) return main;
+    const other = G.BALLS.filter((id) => id !== 'mestra' && (state.items[id] || 0) > 0)
+      .sort((a, b) => G.SHOP[a].price - G.SHOP[b].price)[0] || null;
+    if (other && sim.ballWarned !== main) { sim.ballWarned = main; toast(`Acabou a ${G.SHOP[main].name}; usando ${G.SHOP[other].name}`); }
+    return other;
   }
 
   function throwCapsule(item) {
     state.items[item]--;
-    sim.capsule = { item, success: Math.random() < G.catchChance(sim.wild, item) };
+    sim.capsule = { item, success: Math.random() < G.catchChance(sim.wild, item, { fightSeconds: sim.fightT, zone: state.zone }) };
     setPhase('throw');
     sync();
   }
@@ -475,6 +485,7 @@
         if (res.tm) toast(`Achou a ${res.tm.toUpperCase()}: ${G.MOVES[G.TMS[res.tm].move].name}! (exclusiva)`, 4.5);
         if (res.drop) toast(`Encontrou: ${G.SHOP[res.drop].name}!`, 3);
       }
+      if (G.SHOP[sim.capsule.item] && G.SHOP[sim.capsule.item].heal) { w.hp = G.maxHp(w); w.status = null; } // Cápsula Cura
       G.addCaught(state, w);
       G.today(state).caught++;
       if (!sim.defeated && sim.lastReward) G.today(state).xp += sim.lastReward.xp;
@@ -590,6 +601,7 @@
       }
 
       case 'fight':
+        sim.fightT = (sim.fightT || 0) + dt;
         sim.turnT -= dt;
         if (sim.turnT <= 0) {
           sim.turnT = nextAction();
@@ -1183,11 +1195,12 @@
   /** O que a camada HTML mostra agora. */
   function view(lead) {
     const st = state.settings;
-    const caps = (state.items.capsula || 0) + (state.items.super || 0);
+    const caps = G.ballCount(state);
     const over = cursor && hitTest(cursor.x, cursor.y);
     const v = {
       width: W, height: 200 * k, starter: !state.starterChosen || !lead, collapsed: st.collapsed, cardClosed: st.cardClosed,
-      card: st.card, fieldW, caps, auto: G.isAuto(state), hot: over && !['lead', 'wild', 'drag'].includes(over) && !over.startsWith('mon:') ? over : null,
+      card: st.card, fieldW, caps, auto: G.isAuto(state), ball: st.ball, ballIcon: ballIconUrl(st.ball),
+      balls: sim.ballsOpen ? G.BALLS.filter((id) => (state.items[id] || 0) > 0 || id === st.ball).map((id) => ({ id, name: G.SHOP[id].name, qty: state.items[id] || 0, icon: ballIconUrl(id), on: id === st.ball, hint: G.ballText(id) })) : null, hot: over && !['lead', 'wild', 'drag'].includes(over) && !over.startsWith('mon:') ? over : null,
       tag: null, bubbles: [], prompt: null, toast: null, mirror, fieldX0: mirror ? fieldX0 : 0,
     };
     // x lógico da cena -> x dentro da parte visível do chão (camada HTML, que nunca espelha)
@@ -1286,22 +1299,29 @@
   // A posição vem SÓ do mousemove da página (coordenadas exatas). A posição do sistema que o main
   // consulta pode vir deslocada com escala de DPI, e misturar as duas fazia o clique atravessar.
   let dragging = false, dragFrom = null; // arrastando a faixa (ver startDrag)
-  // Cursor de captura: o ícone da cápsula (o PNG de items/capsula.png ou ui/capsule.png, se tiver)
-  // ampliado em pixel, com a ponta no meio dele.
-  let capCursor = null, capCursorV = -1;
-  function captureCursor() {
-    if (capCursor && capCursorV === A.version) return capCursor;
-    const f = A.ui('capsule');
-    const sheet = f ? null : A.item('capsula');
-    const src = f ? f.img : sheet.src;
-    const sw = f ? f.img.width : sheet.fw, sh = f ? f.img.height : sheet.fh;
-    const k = Math.max(1, Math.floor(28 / Math.max(sw, sh)));
+  // Cursor de captura: o sprite da cápsula principal (items/<id>.png da pasta de sprites, ou a pixel art),
+  // recortado e ampliado em pixel, com a ponta no meio dele. Ícones das cápsulas pra camada HTML.
+  const ballImg = (id) => {
+    const sheet = A.item(id), box = sheetBox(sheet);
+    const k = Math.max(1, Math.floor(28 / Math.max(box.w, box.h)));
     const c = document.createElement('canvas');
-    c.width = sw * k; c.height = sh * k;
+    c.width = box.w * k; c.height = box.h * k;
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = false;
-    g.drawImage(src, 0, 0, sw, sh, 0, 0, c.width, c.height);
-    capCursorV = A.version;
+    g.drawImage(sheet.src, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height);
+    return c;
+  };
+  const ballIcons = {};
+  function ballIconUrl(id) {
+    const key = `${id}:${A.version}`;
+    return ballIcons[key] || (ballIcons[key] = ballImg(id).toDataURL());
+  }
+  let capCursor = null, capCursorKey = '';
+  function captureCursor() {
+    const key = `${state.settings.ball}:${A.version}`;
+    if (capCursor && capCursorKey === key) return capCursor;
+    const c = ballImg(state.settings.ball);
+    capCursorKey = key;
     return (capCursor = `url(${c.toDataURL()}) ${Math.floor(c.width / 2)} ${Math.floor(c.height / 2)}, pointer`);
   }
   let cursor = null; // último mousemove (pra reavaliar quando a cena muda embaixo do mouse parado)
@@ -1335,7 +1355,7 @@
   function act(x, y, source) {
     const hit = hitTest(x, y);
     if (debug) debug.lastClick = `${Math.round(x)},${Math.round(y)} ${hit || '-'} (${source})`;
-    if (!hit) return;
+    if (!hit) { sim.ballsOpen = false; return; }
     const now = performance.now();
     if (now - lastAction < 400) return;
     lastAction = now;
@@ -1348,7 +1368,11 @@
     if (hit === 'card:close' || hit === 'card:open') st.cardClosed = hit === 'card:close';
     if (hit === 'card:next') st.card = { bichos: 'ovo', ovo: 'hoje', hoje: 'bichos' }[st.card] || 'bichos';
     if (hit === 'auto') G.toggleAuto(state);
-    if (['collapse', 'expand', 'card:close', 'card:open', 'card:next', 'auto'].includes(hit)) { save(); sync(); }
+    // seletor de cápsula: clicar no ícone abre a lista; escolher define a principal
+    if (hit === 'balls') sim.ballsOpen = !sim.ballsOpen;
+    else if (hit.startsWith('ball:')) { st.ball = hit.slice(5); sim.ballsOpen = false; sim.ballWarned = null; }
+    else if (sim.ballsOpen) sim.ballsOpen = false;
+    if (['collapse', 'expand', 'card:close', 'card:open', 'card:next', 'auto'].includes(hit) || hit.startsWith('ball:')) { save(); sync(); }
     if (hit === 'askYes') answerCatch(true);
     if (hit === 'askNo') answerCatch(false);
     if (hit === 'wild') {
@@ -1506,6 +1530,7 @@
         const c = [...state.team, ...state.box].find((x) => x.uid === cmd.uid);
         const entry = c && G.SPECIES[c.species].evolutions.find((x) => x.to === cmd.to);
         if (c && inBattle() && !(entry && entry.inBattle)) { toast('Não dá pra evoluir durante a luta. Termine a batalha primeiro.'); break; }
+        if (entry && entry.temporary && !inBattle()) { toast('Essa transformação só funciona durante a luta'); break; }
         const evs = c && G.evolveTo(state, c, cmd.to, { force: state.settings.debug && cmd.force ? 'any' : false });
         if (evs) handleXpEvents(evs, c);
         else toast('Ainda não dá pra evoluir');
@@ -1517,6 +1542,9 @@
         if (c) handleXpEvents(G.rareCandy(state, c), c);
         break;
       }
+      case 'setBall': // cápsula principal escolhida na mochila
+        if (G.SHOP[cmd.id] && G.SHOP[cmd.id].ball) { state.settings.ball = cmd.id; sim.ballWarned = null; }
+        break;
       case 'evoSettings':
         if ('autoEvolve' in cmd) state.settings.autoEvolve = !!cmd.autoEvolve;
         if ('debug' in cmd) state.settings.debug = !!cmd.debug;
@@ -1526,6 +1554,7 @@
         const c = [...state.team, ...state.box].find((x) => x.uid === cmd.uid);
         const entry = c && G.itemEvolution(c, cmd.item, { zone: state.zone });
         if (entry && inBattle() && !entry.inBattle) { toast('Não dá pra evoluir durante a luta. A pedra continua na mochila.'); break; }
+        if (entry && entry.temporary && !inBattle()) { toast('Essa transformação só funciona durante a luta'); break; }
         const evs = c && G.evolveWithItem(state, c, cmd.item);
         if (evs) handleXpEvents(evs, c);
         else toast('Esse item não serve pra esse bicho');

@@ -41,7 +41,7 @@
   const byUid = (u) => (state ? all().find((c) => c.uid === u) || null : null);
   const dexNo = (sp) => `Nº${String(G.SPECIES_ORDER.indexOf(sp) + 1).padStart(3, '0')}`;
   const naZona = (id) => { const n = zoneOf(id).name; return `${/a$/i.test(n) ? 'na' : 'no'} ${n}`; };
-  const caps = () => (state.items.capsula || 0) + (state.items.super || 0);
+  const caps = () => G.ballCount(state);
   const hpColor = (r) => (r < 0.25 ? '#c0402e' : r < 0.5 ? '#e0a040' : '#6f9a4a');
   const pct = (r) => `${(G.clamp(r, 0, 1) * 100).toFixed(1)}%`;
 
@@ -122,10 +122,8 @@
     const style = `width:${w}px;height:${h}px;--n:${n};--dur:${(n / sheet.fps).toFixed(3)}s;background-image:url(${url})`;
     return `<span class="spr-box ${cls}" style="width:${size}px;height:${size}px"><i class="spr${n > 1 ? ' anim' : ''}${flip ? ' flip' : ''}" style="${style}"></i></span>`;
   }
-  const capIcon = (w = 16, h = 20) => {
-    const f = A.ui('capsule');
-    return f ? `<img class="px" src="${f.img.src}" width="${w}" height="${h}" alt="">` : spr('capsula', { item: true, size: h });
-  };
+  // ícone da cápsula principal (sprite da pasta de sprites ou pixel art)
+  const capIcon = (w = 16, h = 20) => spr((state && state.settings.ball) || 'capsula', { item: true, size: Math.max(w, h) });
 
   /** Retrato do design: céu, faixa, chão, sombra e o bicho; `foot` é a barrinha de baixo. */
   function portrait(species, { shiny = false, dark = false, foot = '', width = 168 } = {}) {
@@ -265,10 +263,15 @@
         return { id, kind: 'evo', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#3a2a4a', hi: '#c0a0f0', cmd: 'evoItem',
           desc: ok && !evoAllowed(ok) ? 'Só dá pra usar fora da luta' : ok ? `Usar em ${G.SPECIES[c.species].name}: evolui pra ${G.SPECIES[ok.to].name}` : who ? `Evolui: ${who}` : 'Nenhum bicho evolui com ela (ainda)', ready: !!ok && evoAllowed(ok) };
       }
+      if (it.ball) {
+        const main = state.settings.ball === id;
+        return { id, kind: 'ball', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#2a4048', hi: '#6fc0c0',
+          desc: `${G.ballText(id)}${main ? '' : ' · clique pra usar como principal'}`, cmd: 'setBall', main };
+      }
       return {
-        id, kind: it.grit ? 'grit' : 'cap', name: it.name, qty: state.items[id],
-        desc: it.grit ? `Esforço nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1 (use no STATUS)` : `${it.mult}× chance de captura`,
-        icon: spr(id, { item: true, size: 28 }), bg: it.grit ? '#3a4a5a' : '#2a4048', hi: it.grit ? '#8ab8e8' : '#6fc0c0', cmd: it.grit ? 'gritOpen' : '',
+        id, kind: 'grit', name: it.name, qty: state.items[id],
+        desc: `Esforço nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1 (use no STATUS)`,
+        icon: spr(id, { item: true, size: 28 }), bg: '#3a4a5a', hi: '#8ab8e8', cmd: 'gritOpen',
       };
     });
   }
@@ -325,7 +328,7 @@
             ? `<div class="bagcells">${items.map((b) => `<button class="cell" style="background:${b.bg};box-shadow:inset 0 3px 0 ${b.hi},inset -2px -2px 0 rgba(0,0,0,.4)${b.held ? ';outline:2px solid #e0a040' : ''}" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}" title="${esc(b.name)} — ${esc(b.desc)}">${b.icon}<span class="qty">${b.qty}</span></button>`).join('')}</div>`
             : `<ul style="margin:0;padding:0;list-style:none">${items.map((b) => `<li><button class="lrow" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}">
                 <span class="ico" style="background:${b.bg};box-shadow:inset 0 3px 0 ${b.hi},inset -2px -2px 0 rgba(0,0,0,.4)">${b.icon}</span>
-                <span class="grow" style="display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:6px"><span class="nm">${esc(b.name)}</span>${b.held ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#e0a040;padding:1px 4px;line-height:1.2">SEGURADO</span>' : ''}${b.ready ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#c0a0f0;padding:1px 4px;line-height:1.2">PODE EVOLUIR</span>' : ''}</span>
+                <span class="grow" style="display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:6px"><span class="nm">${esc(b.name)}</span>${b.held ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#e0a040;padding:1px 4px;line-height:1.2">SEGURADO</span>' : ''}${b.ready ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#c0a0f0;padding:1px 4px;line-height:1.2">PODE EVOLUIR</span>' : ''}${b.main ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#6fc0c0;padding:1px 4px;line-height:1.2">PRINCIPAL</span>' : ''}</span>
                 <span class="ds">${esc(b.desc)}</span></span><span class="ss" style="font-size:13px;color:#d8dcd6">${b.qty}</span></button></li>`).join('')}</ul>`}
       </div>
       <nav class="menu" aria-label="Menu">
@@ -506,7 +509,7 @@
       <span class="muted" style="font-size:13px;flex-shrink:0">MTs não se gastam: compre uma vez, ensine pra todos.</span>`;
     }
     return `${tabs}<div class="inset scroll" style="flex:1;min-height:0;padding:2px">
-        <div style="padding:6px 8px"><span class="lbl">CÁPSULAS</span></div>${capsI.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · ${it.mult}× chance`, true)).join('')}
+        <div style="padding:6px 8px"><span class="lbl">CÁPSULAS</span></div>${capsI.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · ${G.ballText(id)}${state.settings.ball === id ? ' · principal' : ''}`, true)).join('')}
         <div style="padding:10px 8px 6px"><span class="lbl">ESFORÇO</span></div>${grit.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1`, true)).join('')}
         <div style="padding:10px 8px 6px"><span class="lbl">EVOLUÇÃO</span></div>${evoI.map(([id, it]) => {
           const who = G.evoItemTargets(id).map((t) => (state.dex.seen[t.from] ? G.SPECIES[t.from].name : '???')).join(', ');
@@ -746,7 +749,7 @@
 
   function onState(s) {
     state = s;
-    const slim = KIND === 'topbar' ? [s.coins, caps(), pinned, store.get('taskmon-mute', false), A.version] : {
+    const slim = KIND === 'topbar' ? [s.coins, caps(), s.settings.ball, pinned, store.get('taskmon-mute', false), A.version] : {
       ...s, battle: null, resting: null, lastSaved: null, today: null,
       team: s.team.map((c) => [c.uid, c.species, c.level, c.xp, Math.round(c.hp), c.moves, c.known, c.status, c.effort, c.held, c.locked, c.pp]),
       box: s.box.map((c) => [c.uid, c.level, c.locked, c.held, c.moves]),
@@ -871,6 +874,7 @@
         send({ type: 'evolve', uid: d.uid, to: d.to, force: !!d.force });
         if (modal.open) modal.close();
         break;
+      case 'setBall': send({ type: 'setBall', id: d.id }); break;
       case 'debugLevel': if (!fighting()) send({ type: 'debugLevel', uid: d.uid }); break;
       case 'debugEvolve': { // Pedra Coringa: qualquer evolução da espécie, sem condição (só fora da luta)
         if (fighting()) break;

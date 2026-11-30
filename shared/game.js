@@ -101,8 +101,16 @@
   }
 
   const SHOP = {
-    capsula: { name: 'Cápsula', price: 20, mult: 1 },
-    super:   { name: 'Super cápsula', price: 60, mult: 1.8 },
+    // Cápsulas (ball: true). mult = multiplicador fixo; os efeitos especiais estão em ballMult().
+    capsula: { name: 'Cápsula', price: 20, mult: 1, ball: true },
+    super:   { name: 'Super Cápsula', price: 60, mult: 1.8, ball: true },
+    ultra:   { name: 'Ultra Cápsula', price: 150, mult: 2.5, ball: true },
+    rapida:  { name: 'Cápsula Rápida', price: 100, mult: 1, ball: true, quick: 4 },     // 4× nos primeiros 5 s da luta
+    relogio: { name: 'Cápsula Relógio', price: 100, mult: 1, ball: true, timer: 4 },    // cresce com a luta, até 4×
+    noturna: { name: 'Cápsula Noturna', price: 100, mult: 1, ball: true, night: 3 },    // 3× de noite ou na caverna
+    rede:    { name: 'Cápsula Rede', price: 100, mult: 1, ball: true, net: 3 },         // 3× em água e inseto
+    cura:    { name: 'Cápsula Cura', price: 60, mult: 1, ball: true, heal: true },      // capturado sai com HP cheio
+    mestra:  { name: 'Cápsula Mestra', price: 30000, mult: 1, ball: true, master: true }, // nunca falha
     // Itens de esforço: +1 nível de esforço, cada um numa faixa (como no Legends: Arceus).
     esforco1: { name: 'Pó de Esforço', price: 40, grit: [0, 2] },
     esforco2: { name: 'Cascalho de Esforço', price: 120, grit: [3, 5] },
@@ -115,6 +123,33 @@
     pedra_trovao: { name: 'Pedra do Trovão', price: 1500, evo: true },
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
+  const BALLS = Object.keys(SHOP).filter((id) => SHOP[id].ball); // na ordem da loja
+  /** Quantas cápsulas (de todos os tipos) tem na mochila. */
+  const ballCount = (state) => BALLS.reduce((n, id) => n + (state.items[id] || 0), 0);
+
+  /** Multiplicador de captura da cápsula nesse momento. ctx = { fightSeconds, zone, now }. */
+  function ballMult(item, wild, ctx = {}) {
+    const b = SHOP[item] || SHOP.capsula;
+    let m = b.mult || 1;
+    const secs = ctx.fightSeconds || 0;
+    if (b.quick && secs < 5) m = b.quick;
+    if (b.timer) m = Math.min(b.timer, 1 + Math.floor(secs / 5) * 0.3);
+    if (b.night && (isNight(ctx.now) || ctx.zone === 'caverna')) m = b.night;
+    if (b.net && wild && typesOf(wild).some((t) => t === 'agua' || t === 'inseto')) m = b.net;
+    return m;
+  }
+  /** Explicação curta do efeito da cápsula (loja/mochila). */
+  function ballText(item) {
+    const b = SHOP[item];
+    if (!b) return '';
+    if (b.master) return 'nunca falha';
+    if (b.quick) return `${b.quick}× nos primeiros 5 s da luta`;
+    if (b.timer) return `melhora com a luta, até ${b.timer}×`;
+    if (b.night) return `${b.night}× de noite ou na caverna`;
+    if (b.net) return `${b.net}× em água e inseto`;
+    if (b.heal) return 'capturado sai com HP cheio';
+    return `${b.mult}× chance`;
+  }
 
   /** Qual item de esforço serve pro nível atual (null se já está no máximo). */
   const gritFor = (effort) => (effort >= EFFORT_MAX ? null : GRIT_ITEMS.find((id) => effort >= SHOP[id].grit[0] && effort <= SHOP[id].grit[1]));
@@ -645,7 +680,7 @@
 
   /** Evolução por nível que vale agora (ou null). */
   function levelEvolution(c, ctx) {
-    return SPECIES[c.species].evolutions.find((e) => !e.item && e.level != null && c.level >= e.level && SPECIES[e.to] && evoConditions(c, e, ctx)) || null;
+    return SPECIES[c.species].evolutions.find((e) => !e.item && !e.temporary && e.level != null && c.level >= e.level && SPECIES[e.to] && evoConditions(c, e, ctx)) || null;
   }
 
   /** Evolução com esse item que vale agora (ou null). */
@@ -653,14 +688,19 @@
     return SPECIES[c.species].evolutions.find((e) => e.item === item && (e.level == null || c.level >= e.level) && SPECIES[e.to] && evoConditions(c, e, ctx)) || null;
   }
 
-  /** Troca a espécie, mantém a proporção do HP, gasta o item segurado (se for condição) e aprende os golpes novos. */
+  /**
+   * Troca a espécie, mantém a proporção do HP, gasta o item segurado (se for condição) e aprende os golpes
+   * novos. Com temporary (megas): guarda a forma de antes, não aprende golpes e volta no fim da luta.
+   */
   function evolve(c, e, autoReplace = true) {
     const from = c.species;
     const ratio = c.hp / maxHp(c);
+    if (e.temporary && !c.tempFrom) c.tempFrom = from;
     c.species = e.to;
     if (e.held) c.held = null;
     c.hp = Math.round(maxHp(c) * ratio);
-    const events = [{ type: 'evolve', from, to: c.species, how: e.item ? 'item' : 'level' }];
+    const events = [{ type: 'evolve', from, to: c.species, how: e.item ? 'item' : 'level', temporary: !!e.temporary }];
+    if (e.temporary) return events;
     for (const id of movesUpTo(c.species, c.level)) {
       if (c.known.includes(id)) continue;
       const r = learnMove(c, id, autoReplace);
@@ -669,9 +709,24 @@
     return events;
   }
 
-  /** Evoluções por nível disponíveis agora (pra evolução manual: ▲ e o botão EVOLUIR). */
+  /** Evoluções por nível disponíveis agora (pra evolução manual: ▲ e o botão EVOLUIR). As temporárias só na luta. */
   function availableEvolutions(c, ctx = {}) {
-    return SPECIES[c.species].evolutions.filter((e) => !e.item && e.level != null && c.level >= e.level && SPECIES[e.to] && evoConditions(c, e, ctx));
+    return SPECIES[c.species].evolutions.filter((e) => !e.item && e.level != null && c.level >= e.level && SPECIES[e.to]
+      && (!e.temporary || ctx.inBattle) && evoConditions(c, e, ctx));
+  }
+
+  /** Volta das evoluções temporárias (megas) no fim da luta. Devolve [{ c, from, to }]. */
+  function revertTemporary(state) {
+    const out = [];
+    for (const c of [...state.team, ...state.box]) {
+      if (!c.tempFrom || !SPECIES[c.tempFrom]) { delete c.tempFrom; continue; }
+      const ratio = c.hp / maxHp(c), from = c.species;
+      c.species = c.tempFrom;
+      delete c.tempFrom;
+      c.hp = Math.round(maxHp(c) * ratio);
+      out.push({ c, from, to: c.species });
+    }
+    return out;
   }
 
   /**
@@ -686,7 +741,7 @@
     if (!e) return null;
     const events = evolve(c, { ...e, held: force ? null : e.held }, state.settings.autoMoves !== false);
     state.dex.seen[c.species] = true;
-    state.dex.caught[c.species] = true;
+    if (!e.temporary) state.dex.caught[c.species] = true;
     return events;
   }
 
@@ -706,7 +761,7 @@
     state.items[item]--;
     const events = evolve(c, e, state.settings.autoMoves !== false);
     state.dex.seen[c.species] = true;
-    state.dex.caught[c.species] = true;
+    if (!e.temporary) state.dex.caught[c.species] = true;
     return events;
   }
 
@@ -757,9 +812,10 @@
     return wild.level * 2 + randInt(rng, 0, 4) + (SPECIES[wild.species].legendary ? 200 : 0);
   }
 
-  function catchChance(wild, item = 'capsula') {
+  function catchChance(wild, item = 'capsula', ctx = {}) {
+    if (SHOP[item] && SHOP[item].master) return 1;
     const hpRatio = wild.hp / maxHp(wild);
-    const base = SPECIES[wild.species].catch * (1 - hpRatio * 0.66) * SHOP[item].mult;
+    const base = SPECIES[wild.species].catch * (1 - hpRatio * 0.66) * ballMult(item, wild, ctx);
     return clamp(base, 0.02, 0.95);
   }
 
@@ -780,6 +836,7 @@
     if (!state.team.length) state.starterChosen = false;
     if (!state.team.some((c) => c.uid === state.lead)) state.lead = state.team[0] ? state.team[0].uid : null;
     if (!ZONES.some((z) => z.id === state.zone)) state.zone = ZONES[0].id;
+    revertTemporary(state); // fechou o jogo no meio da luta com uma mega: volta ao normal
     return removed;
   }
 
@@ -1094,6 +1151,7 @@
     // modo debug: Doce Raro e Pedra Coringa infinitos na mochila e multiplicador de XP
     if (st.debug === undefined) st.debug = false;
     if (![1, 2, 5, 10, 100].includes(st.xpMult)) st.xpMult = 1;
+    if (!SHOP[st.ball] || !SHOP[st.ball].ball) st.ball = 'capsula'; // cápsula principal (captura e clique no selvagem)
     return st;
   }
 
@@ -1124,7 +1182,7 @@
 
   /** Sem cápsula e com compra automática ligada: compra 5 (ou o que der). Devolve quantas comprou. */
   function autoBuyCapsules(state) {
-    if (!state.settings.autoBuy || (state.items.capsula || 0) > 0 || (state.items.super || 0) > 0) return 0;
+    if (!state.settings.autoBuy || ballCount(state) > 0) return 0;
     const qty = Math.min(5, Math.floor(state.coins / SHOP.capsula.price));
     if (qty > 0) buy(state, 'capsula', qty);
     return qty;
@@ -1245,7 +1303,7 @@
     TMS, TM_DROP_CHANCE, hasTm, canLearnTm, buyTm, teachTm, rollTmDrop, describeMove: MV.describeMove,
     NATURES, HELD, natureMult, hold, critStage, hitChance, CRIT_RATE,
     STAT_KEYS, EFFORT_MULT, EFFORT_MAX, GRIT_ITEMS, ivRating, effortBonus, effortFromIv, ensureGenes, gritFor, useGrit,
-    MOVES, LEARNSETS, prevOf, sanitizeState, availableEvolutions, evolveTo, rareCandy, evolveWithItem, itemEvolution, levelEvolution, evoItemTargets, evoText, isNight, CATEGORY: MV.CATEGORY, STATUS: MV.STATUS, STAT_LABEL: MV.STAT_LABEL,
+    MOVES, LEARNSETS, prevOf, sanitizeState, availableEvolutions, evolveTo, rareCandy, revertTemporary, BALLS, ballCount, ballMult, ballText, evolveWithItem, itemEvolution, levelEvolution, evoItemTargets, evoText, isNight, CATEGORY: MV.CATEGORY, STATUS: MV.STATUS, STAT_LABEL: MV.STAT_LABEL,
     stats, maxHp, xpToNext, createCreature, typeMult, typesOf, gainXp, xpReward, coinReward,
     movesUpTo, ensureMoves, learnMove, setMoves, restorePp, hasPp,
     battler, effStat, moveDamage, useMove, endOfTurn, firstToAct, chooseMove, afterBattle,
