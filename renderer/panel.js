@@ -410,6 +410,25 @@
     const bounds = vreg ? [areas[vreg.id][0] - 2, areas[vreg.id][1] - 2.5, areas[vreg.id][2] + 2, areas[vreg.id][3] + 2] : [Math.min(...all.map((a) => a[0])) - 1, Math.min(...all.map((a) => a[1])) - 1, Math.max(...all.map((a) => a[2])) + 1, Math.max(...all.map((a) => a[3])) + 1];
     const F = mapFrame(bounds);
     const P = (x, y) => [Math.round(F.ox + x * F.s), Math.round(F.oy + y * F.s)];
+    // Caminho com as quinas arredondadas (como nos mapas dos portáteis): em cada curva os dois trechos
+    // encurtam até CORNER px e entra um arco (curva quadrática com o canto como controle).
+    const CORNER = Math.max(3, Math.min(16, F.s * 0.75));
+    function roundPath(pts) {
+      const q = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]); // sem pontos repetidos
+      if (q.length < 2) return '';
+      let d = `M${q[0][0]} ${q[0][1]}`;
+      for (let i = 1; i < q.length - 1; i++) {
+        const [ax, ay] = q[i - 1], [bx, by] = q[i], [cx, cy] = q[i + 1];
+        const l1 = Math.hypot(bx - ax, by - ay), l2 = Math.hypot(cx - bx, cy - by);
+        const r = Math.min(CORNER, l1 / 2, l2 / 2);
+        if (!r) { d += `L${bx} ${by}`; continue; }
+        const p1 = [bx - ((bx - ax) / l1) * r, by - ((by - ay) / l1) * r];
+        const p2 = [bx + ((cx - bx) / l2) * r, by + ((cy - by) / l2) * r];
+        d += `L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}Q${bx} ${by} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+      }
+      const z = q[q.length - 1];
+      return d + `L${z[0]} ${z[1]}`;
+    }
     const regLocked = (z) => G.regionOf(z).locked;
     const here = state.zone === zsel.id, locked = !open.includes(zsel.id);
     const wild = G.hasWild(zsel);
@@ -447,10 +466,10 @@
         seen.add(key);
         // via: pontos no meio (cada trecho reto); sem via: reto, ou em L (bend 'v' = vertical primeiro)
         const pts = [z.at, ...(Array.isArray(l.via) ? l.via : []), t.at].map((q) => P(...q));
-        let d;
-        if (l.via || pts[0][0] === pts[1][0] || pts[0][1] === pts[1][1]) d = 'M' + pts.map((q) => q.join(' ')).join('L');
-        else if (l.bend === 'v') d = `M${pts[0][0]} ${pts[0][1]}V${pts[1][1]}H${pts[1][0]}`;
-        else d = `M${pts[0][0]} ${pts[0][1]}H${pts[1][0]}V${pts[1][1]}`;
+        let line = pts;
+        if (!l.via && pts[0][0] !== pts[1][0] && pts[0][1] !== pts[1][1]) // em L
+          line = [pts[0], l.bend === 'v' ? [pts[0][0], pts[1][1]] : [pts[1][0], pts[0][1]], pts[1]];
+        const d = roundPath(line);
         if (l.water) water += d; else roads += d;
       }
     }
@@ -461,7 +480,7 @@
     const badgeOf = (z) => (z.badge != null ? String(z.badge) : ((z.name || '').match(/\d+/) || [''])[0]);
     const br = Math.max(8, Math.min(13, Math.round(F.s * 0.65))); // raio do selo
     const routeSvg = G.ZONES.filter((z) => z.path).map((z) => {
-      const d = 'M' + z.path.map((q) => P(...q).join(' ')).join('L');
+      const d = roundPath(z.path.map((q) => P(...q)));
       const ok = open.includes(z.id), on = z.id === zsel.id;
       return `<g data-cmd="zsel" data-id="${z.id}" data-tip="${z.id}" style="cursor:pointer">
         ${on ? `<path d="${d}" stroke="#f8d040" stroke-width="${rw + 6}" stroke-opacity=".9"/>` : ''}
@@ -529,11 +548,11 @@
             <pattern id="sea" width="24" height="12" patternUnits="userSpaceOnUse"><rect width="24" height="12" fill="#8fb4ba"/><rect x="4" y="4" width="6" height="2" fill="#a4c6ca"/><rect x="16" y="10" width="6" height="2" fill="#a4c6ca"/></pattern></defs>
           <rect width="${MAP_W}" height="${MAP_H}" fill="url(#sea)"/>
           ${regionsSvg}
-          <g fill="none" stroke-linecap="square" stroke-linejoin="miter" pointer-events="none">
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">
             <path d="${water}" stroke="${RED}" stroke-width="${rw}" stroke-dasharray="${rw * 3} ${rw * 1.5}"/>
             <path d="${roads}" stroke="${RED}" stroke-width="${rw}"/>
           </g>
-          <g fill="none" stroke-linecap="square" stroke-linejoin="miter">${routeSvg}</g>
+          <g fill="none" stroke-linecap="round" stroke-linejoin="round">${routeSvg}</g>
           <g>${badgeSvg}</g>
           ${axis}
           <g transform="translate(414 318)" pointer-events="none"><path d="M0 -16L5 0L0 -3L-5 0Z" fill="#8a2e24"/><path d="M0 16L5 0L0 3L-5 0Z" fill="#3a3428"/><text x="-4" y="-20" font-family="Silkscreen, monospace" font-size="10" fill="#3a3428">N</text></g>
