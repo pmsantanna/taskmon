@@ -413,10 +413,12 @@
     // Caminho com as quinas arredondadas (como nos mapas dos portáteis): em cada curva os dois trechos
     // encurtam até CORNER px e entra um arco (curva quadrática com o canto como controle).
     const CORNER = Math.max(3, Math.min(16, F.s * 0.75));
-    function roundPath(pts) {
+    // jStart/jEnd: encontro com outra rota nessa ponta ({ p1, c, m }): a rota desenha só a metade dela da curva.
+    const f1 = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    function roundPath(pts, jStart = null, jEnd = null) {
       const q = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]); // sem pontos repetidos
       if (q.length < 2) return '';
-      let d = `M${q[0][0]} ${q[0][1]}`;
+      let d = jStart ? `M${f1(jStart.m)}Q${f1(jStart.c)} ${f1(jStart.p1)}` : `M${q[0][0]} ${q[0][1]}`;
       for (let i = 1; i < q.length - 1; i++) {
         const [ax, ay] = q[i - 1], [bx, by] = q[i], [cx, cy] = q[i + 1];
         const l1 = Math.hypot(bx - ax, by - ay), l2 = Math.hypot(cx - bx, cy - by);
@@ -427,7 +429,40 @@
         d += `L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}Q${bx} ${by} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
       }
       const z = q[q.length - 1];
-      return d + `L${z[0]} ${z[1]}`;
+      return d + (jEnd ? `L${f1(jEnd.p1)}Q${f1(jEnd.c)} ${f1(jEnd.m)}` : `L${z[0]} ${z[1]}`);
+    }
+    // Encontros entre rotas: ponta de uma rota no mesmo ponto da ponta de outra, fazendo canto, sem
+    // nenhum lugar (cidade, caverna...) ali. A curva é dividida no meio: cada rota desenha a sua metade.
+    const junctions = new Map(); // `${zoneId}:start|end` -> { p1, c, m }
+    {
+      const ends = new Map();
+      const keyOf = (q) => `${q[0]},${q[1]}`;
+      const occupied = new Set(G.ZONES.filter((z) => !z.path).map((z) => keyOf(z.at)));
+      for (const z of G.ZONES) {
+        if (!z.path) continue;
+        const n = z.path.length;
+        for (const [side, i, j] of [['start', 0, 1], ['end', n - 1, n - 2]]) {
+          const k = keyOf(z.path[i]);
+          if (occupied.has(k)) continue;
+          if (!ends.has(k)) ends.set(k, []);
+          ends.get(k).push({ z, side, at: z.path[i], next: z.path[j] });
+        }
+      }
+      for (const list of ends.values()) {
+        if (list.length !== 2) continue;
+        const [a, b] = list;
+        const E = P(...a.at), A = P(...a.next), B = P(...b.next);
+        const la = Math.hypot(A[0] - E[0], A[1] - E[1]), lb = Math.hypot(B[0] - E[0], B[1] - E[1]);
+        if (!la || !lb) continue;
+        const cross = (A[0] - E[0]) * (B[1] - E[1]) - (A[1] - E[1]) * (B[0] - E[0]);
+        if (Math.abs(cross) < 1e-6) continue; // em linha reta: nada pra arredondar
+        const r = Math.min(CORNER, la / 2, lb / 2);
+        const pa = [E[0] + ((A[0] - E[0]) / la) * r, E[1] + ((A[1] - E[1]) / la) * r];
+        const pb = [E[0] + ((B[0] - E[0]) / lb) * r, E[1] + ((B[1] - E[1]) / lb) * r];
+        const m = [0.25 * pa[0] + 0.5 * E[0] + 0.25 * pb[0], 0.25 * pa[1] + 0.5 * E[1] + 0.25 * pb[1]];
+        junctions.set(`${a.z.id}:${a.side}`, { p1: pa, c: [(pa[0] + E[0]) / 2, (pa[1] + E[1]) / 2], m });
+        junctions.set(`${b.z.id}:${b.side}`, { p1: pb, c: [(pb[0] + E[0]) / 2, (pb[1] + E[1]) / 2], m });
+      }
     }
     const regLocked = (z) => G.regionOf(z).locked;
     const here = state.zone === zsel.id, locked = !open.includes(zsel.id);
@@ -480,7 +515,7 @@
     const badgeOf = (z) => (z.badge != null ? String(z.badge) : ((z.name || '').match(/\d+/) || [''])[0]);
     const br = Math.max(8, Math.min(13, Math.round(F.s * 0.65))); // raio do selo
     const routeSvg = G.ZONES.filter((z) => z.path).map((z) => {
-      const d = roundPath(z.path.map((q) => P(...q)));
+      const d = roundPath(z.path.map((q) => P(...q)), junctions.get(`${z.id}:start`), junctions.get(`${z.id}:end`));
       const ok = open.includes(z.id), on = z.id === zsel.id;
       return `<g data-cmd="zsel" data-id="${z.id}" data-tip="${z.id}" style="cursor:pointer">
         ${on ? `<path d="${d}" stroke="#f8d040" stroke-width="${rw + 6}" stroke-opacity=".9"/>` : ''}
