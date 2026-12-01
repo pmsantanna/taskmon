@@ -401,9 +401,11 @@
     const open = G.unlockedZones(state).map((z) => z.id);
     const zsel = zoneOf(ui.zone || state.zone);
     const here0 = G.zoneById(state.zone);
-    const viewId = ui.mapView || (here0 ? here0.region : G.REGIONS[0].id);
-    const vreg = G.REGIONS.find((r) => r.id === viewId) || null; // null = mundo todo
-    const areas = Object.fromEntries(G.REGIONS.map((r) => [r.id, G.regionArea(r)]));
+    // regiões sem lugares e sem area ficam fora do mapa e do seletor
+    const areas = Object.fromEntries(G.REGIONS.map((r) => [r.id, G.regionArea(r)]).filter(([, a]) => a));
+    const regs = G.REGIONS.filter((r) => areas[r.id]);
+    const viewId = ui.mapView || (here0 ? here0.region : regs[0] && regs[0].id);
+    const vreg = regs.find((r) => r.id === viewId) || null; // null = mundo todo
     const all = Object.values(areas);
     const bounds = vreg ? [areas[vreg.id][0] - 2, areas[vreg.id][1] - 2.5, areas[vreg.id][2] + 2, areas[vreg.id][3] + 2] : [Math.min(...all.map((a) => a[0])) - 1, Math.min(...all.map((a) => a[1])) - 1, Math.max(...all.map((a) => a[2])) + 1, Math.max(...all.map((a) => a[3])) + 1];
     const F = mapFrame(bounds);
@@ -416,7 +418,7 @@
     const [dName, dColor] = diffOf(zsel);
     const showLabels = F.s >= 11; // afastado demais: só os pontos
     // regiões (retângulos de terra), grade e nomes
-    const regionsSvg = G.REGIONS.map((r) => {
+    const regionsSvg = regs.map((r) => {
       const a = areas[r.id];
       const [x0, y0] = P(a[0], a[1]), [x1, y1] = P(a[2], a[3]);
       const refUrl = regionImage(r);
@@ -500,7 +502,7 @@
       const zs = r ? G.ZONES.filter((z) => z.region === r.id) : G.ZONES;
       return r && r.locked ? '🔒 BLOQUEADA' : `${zs.filter((z) => open.includes(z.id)).length}/${zs.length} LUGARES`;
     };
-    const menu = ui.mapMenu ? `<div class="mapmenu inset">${[null, ...G.REGIONS].map((r) => `<button class="mm${(r ? r.id : 'mundo') === (vreg ? vreg.id : 'mundo') ? ' on' : ''}" data-cmd="mview" data-id="${r ? r.id : 'mundo'}"><span class="ss">${esc(optName(r))}</span><span>${optSub(r)}</span></button>`).join('')}</div>` : '';
+    const menu = ui.mapMenu ? `<div class="mapmenu inset">${[null, ...regs].map((r) => `<button class="mm${(r ? r.id : 'mundo') === (vreg ? vreg.id : 'mundo') ? ' on' : ''}" data-cmd="mview" data-id="${r ? r.id : 'mundo'}"><span class="ss">${esc(optName(r))}</span><span>${optSub(r)}</span></button>`).join('')}</div>` : '';
     return `
       <div class="inset legend" style="display:flex;gap:10px;align-items:center;position:relative;z-index:5">
         <button class="tab tab-off" data-cmd="mmenu" style="height:40px;min-width:200px;justify-content:space-between;padding:0 12px" aria-haspopup="listbox" aria-expanded="${!!ui.mapMenu}">

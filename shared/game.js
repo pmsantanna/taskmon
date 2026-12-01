@@ -269,6 +269,7 @@
   const ZONES = RD.ZONES.filter((z) => z && z.id).map((z) => ({
     ...z,
     path: okPath(z.path) ? z.path : null,
+    label: { top: 'up', bottom: 'down' }[z.label] || z.label,
     region: z.region || REGIONS[0].id,
     kind: z.kind || 'rota',
     biome: z.biome || BIOME_OF_KIND[z.kind] || 'campina',
@@ -316,11 +317,11 @@
     }
     z.pool = pool;
   }
-  /** Retângulo da região no mapa do mundo, em células: area do regions.js ou a volta dos lugares + margem. */
+  /** Retângulo da região no mapa do mundo, em células: area do regions.js ou a volta dos lugares + margem (null = vazia). */
   function regionArea(r) {
     if (Array.isArray(r.area) && r.area.length === 4) return r.area;
     const zs = ZONES.filter((z) => z.region === r.id);
-    if (!zs.length) return [0, 0, 1, 1];
+    if (!zs.length) return null; // região vazia: fica fora do mapa
     const pts = zs.flatMap((z) => (z.path ? z.path : [z.at]));
     const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
     return [Math.min(...xs) - 2, Math.min(...ys) - 2, Math.max(...xs) + 2, Math.max(...ys) + 2];
