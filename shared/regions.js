@@ -11,6 +11,11 @@
 //   start    lugar onde começa o jogo (só vale na primeira região)
 //   area     [coluna1, linha1, coluna2, linha2] (opcional): o retângulo da região no mapa.
 //            Sem area, vale o retângulo em volta dos lugares dela, com uma margem.
+//   image    (opcional) imagem de referência pra montar o mapa: 'maps/<arquivo>.png' na pasta de sprites
+//            (assets/sprites/maps/ ou %APPDATA%\taskmon\sprites\maps\). Só aparece no modo debug, por baixo
+//            dos caminhos; no debug, passar o mouse mostra [coluna, linha] e clicar copia.
+//   imageArea [coluna1, linha1, coluna2, linha2] onde a imagem é esticada (padrão: a area da região)
+//   imageOpacity  transparência da imagem (padrão 0.5)
 //
 // ZONES: os lugares. Cada um é um ponto no mapa da sua região.
 //   id       identificador único (é o que fica no save; não troque depois de jogar)

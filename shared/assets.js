@@ -198,6 +198,9 @@
     return files[key] ? { img: files[key], cfg: cfgOf(key), key } : null;
   }
 
+  /** Qualquer PNG carregado (ex.: 'maps/kanto.png', imagem de referência do mapa). */
+  const image = (name) => files[String(name || '').toLowerCase()] || null;
+
   function ui(name) {
     const key = `ui/${name}.png`;
     const img = files[key];
@@ -277,7 +280,7 @@
 
   root.Assets = {
     load, onChange, get version() { return version; },
-    creature, item, tile, ui, prop, has, list, cfgOf,
+    creature, item, tile, ui, prop, image, has, list, cfgOf,
     PALETTES, setPalette, get palette() { return palette; }, get paletteId() { return paletteId; },
     frameAt, drawSheet, drawTiled, drawNine, sheetUrl, silhouetteUrl,
   };

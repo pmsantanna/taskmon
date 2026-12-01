@@ -209,6 +209,8 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
   - Chances e prêmios: `chance` e `loot: [[id, peso], ...]` de cada evento em `BIOMES` ('coins' = moedas).
   - Evento novo: adicione `{ kind, chance }` em `BIOMES[zona].events` e trate o `kind` no `startEvent`
     do strip.js. A arte dos enfeites fica em `shared/props.js` (grade de pixels, igual às criaturas).
+- **Viajar** é com um voo: a equipe agacha, sobe com riscos de vento, o chão some num clarão branco,
+  o lugar troca e a equipe desce do céu levantando poeira; depois aparece a plaquinha com o nome do lugar.
 - **Painéis** = janelas soltas de 470×660 (arraste pelo título; encolhem se não couberem acima da faixa):
   - **STATUS**: folha com NV, EXP e atributos (a lupa mostra genes: IV, esforço e natureza, com o botão
     de usar itens de esforço), os 4 golpes, a descrição do escolhido e o que aprende em breve.
@@ -298,6 +300,9 @@ As duas conversam via BroadcastChannel e salvam no localStorage.
   - **Ligação com curva**: `links: [{ to: 'id', via: [[col, lin], ...] }]` passa pelos pontos do `via`;
     sem `via` o caminho faz um L (horizontal e depois vertical) e `bend: 'v'` inverte (vertical primeiro).
   - Passar o mouse num lugar mostra o nome, o nível e os bichos da área.
+  - **Montando o mapa**: no modo debug o mapa mostra a grade numerada, a coordenada embaixo do cursor
+    (clique copia `[coluna, linha]`) e, se a região tiver `image: 'maps/<arquivo>.png'`, a imagem de
+    referência por baixo (esticada em `imageArea`). Coloque a imagem em `assets/sprites/maps/`.
   Nova região: um item em `REGIONS` (com `locked: true` pra deixar bloqueada); a área dela no
   mapa é a volta dos seus lugares, ou `area: [col1, lin1, col2, lin2]`.
 - **Nova criatura**: adicione em `SPECIES` (game.js), desenhe a grade em `SPRITES` (sprites.js),

@@ -542,6 +542,7 @@
     sim.alertT = Math.max(0, sim.alertT - dt);
     sim.xpGainT = Math.max(0, sim.xpGainT - dt);
     if (sim.phase !== 'rest') sim.anim += dt;
+    if (sim.areaBanner && (sim.areaBanner.t += dt) > 3) sim.areaBanner = null; // plaquinha do lugar
 
     const lead = G.getLead(state);
     if (!lead) return;
@@ -594,6 +595,10 @@
 
       case 'event':
         updateEvent(dt);
+        break;
+
+      case 'fly':
+        updateFly(dt);
         break;
 
       case 'appear': {
@@ -701,12 +706,13 @@
    * caixa de 64 px que começa em x, com os pés em FEET (+dy do pulinho) e sombra no chão.
    * Devolve { w, h } em px do design.
    */
-  function sprite(id, shiny, x, { flip = false, alpha = 1, dy = 0, t = sim.anim, filter = null, fx = null } = {}) {
+  function sprite(id, shiny, x, { flip = false, alpha = 1, dy = 0, t = sim.anim, filter = null, fx = null, air = 0 } = {}) {
     const sheet = A.creature(id, shiny);
     const box = sheetBox(sheet), s = spriteScale(sheet);
     const dw = box.w * s, dh = box.h * s, cx = x + BOX / 2;
-    footShadow(cx, FEET, dw, alpha);
-    const px = snap(cx - dw / 2), py = snap(FEET + dy - dh);
+    // no ar (voo): a sombra fica no chão e encolhe com a altura
+    if (air < 150) footShadow(cx, FEET, dw * Math.max(0.3, 1 - air / 150), alpha * Math.max(0.2, 1 - air / 150));
+    const px = snap(cx - dw / 2), py = snap(FEET + dy - air - dh);
     const sx = A.frameAt(sheet, t) * sheet.fw + box.x;
     ctx.save();
     if (filter) ctx.filter = filter;
@@ -1090,6 +1096,109 @@
     ctx.fillStyle = '#f5f5f4'; ctx.fillRect(snap(bx), snap(by), 4, 2);
   }
 
+  // ---------- Voo entre lugares (como o Voar dos portáteis) ----------
+  // A equipe agacha, sobe em disparada com riscos de vento, o chão some num clarão branco, o lugar
+  // troca no meio do clarão e a equipe desce do céu no lugar novo, levantando poeira. Depois aparece
+  // a plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
+  const FLY = { up: 0.25, top: 1.0, swap: 1.2, down: 1.4, land: 2.4, end: 2.7, height: 210 };
+  function startFly(to) {
+    const z = G.zoneById(to);
+    if (!z) return;
+    if (!state.starterChosen || state.settings.collapsed) { arrive(to); return; }
+    sim.fly = { to, t: 0, swapped: false, dust: false };
+    setPhase('fly');
+    log(`${name(G.getLead(state))} voou para ${z.name}.`);
+    sync();
+  }
+  /** Troca de lugar de verdade (no meio do clarão). */
+  function arrive(to) {
+    state.zone = to;
+    sim.scroll = 0;
+    sim.doneEvents.clear();
+    sim.event = null;
+    sim.areaBanner = { name: G.zoneById(to).name, t: 0 };
+    sim.encounterAt = nextEncounter();
+    save(); sync();
+  }
+  function updateFly(dt) {
+    const f = sim.fly;
+    if (!f) { setPhase('walk'); return; }
+    f.t += dt;
+    if (!f.swapped && f.t >= FLY.swap) { f.swapped = true; arrive(f.to); }
+    if (!f.dust && f.t >= FLY.land) f.dust = true;
+    if (f.t >= FLY.end) { sim.fly = null; setPhase('walk'); sim.encounterAt = nextEncounter(); }
+  }
+  /** Altura no ar de quem está na posição i da fila (0 = líder; os outros saem e chegam um pouco depois). */
+  function flyAir(i) {
+    const f = sim.fly;
+    if (!f || sim.phase !== 'fly') return 0;
+    const t = f.t - i * 0.07;
+    if (t < FLY.up) return t > 0.05 ? -2 : 0; // agachadinha antes de pular
+    if (t < FLY.swap) return snap(Math.pow(Math.min(1, (t - FLY.up) / (FLY.top - FLY.up)), 2) * FLY.height);
+    if (t < FLY.down) return FLY.height;
+    if (t < FLY.land) return snap(Math.pow(1 - (t - FLY.down) / (FLY.land - FLY.down), 2) * FLY.height); // desce freando
+    return 0;
+  }
+  /** Riscos de vento, clarão branco no chão, poeira do pouso e a plaquinha com o nome do lugar. */
+  function drawFlyFx(team) {
+    const f = sim.fly;
+    if (f && sim.phase === 'fly') {
+      // riscos de vento descendo em volta de quem está subindo/descendo
+      const moving = (f.t > FLY.up && f.t < FLY.swap) || (f.t > FLY.down && f.t < FLY.land);
+      if (moving) {
+        ctx.fillStyle = 'rgba(255,255,255,.75)';
+        const xs = [leadX, ...team.map((m) => m.x)];
+        xs.forEach((x, i) => {
+          for (let k = 0; k < 3; k++) {
+            const ph = (sim.anim * 2.2 + k / 3 + i * 0.37) % 1;
+            const up = f.t < FLY.swap;
+            const y = snap(up ? FEET - 90 + ph * 90 : FEET - 10 - ph * 90);
+            ctx.fillRect(snap(x + 8 + ((k * 23 + i * 11) % (BOX - 16))), y, 2, 12);
+          }
+        });
+      }
+      // clarão: o chão (e o que está nele) some no branco e volta já no lugar novo
+      const a = f.t < 0.8 ? 0 : f.t < 1.15 ? (f.t - 0.8) / 0.35 : f.t < 1.25 ? 1 : f.t < 1.6 ? 1 - (f.t - 1.25) / 0.35 : 0;
+      if (a > 0) {
+        ctx.globalAlpha = a;
+        ctx.fillStyle = '#fbfaf2';
+        ctx.fillRect(fieldX0 - 4, GROUND_Y - 36, DW - fieldX0 + 8, 200 - GROUND_Y + 36);
+        ctx.globalAlpha = 1;
+      }
+      // poeira do pouso
+      if (f.dust) {
+        const k = Math.min(1, (f.t - FLY.land) / (FLY.end - FLY.land));
+        ctx.globalAlpha = 0.8 * (1 - k);
+        ctx.fillStyle = '#e8dcc0';
+        const xs = [leadX, ...team.map((m) => m.x)];
+        xs.forEach((x) => {
+          const cx = x + BOX / 2, r = 8 + k * 22;
+          for (const d of [-1, 1]) {
+            ctx.fillRect(snap(cx + d * r - 3), snap(FEET - 4 - k * 6), 6, 4);
+            ctx.fillRect(snap(cx + d * (r * 0.6) - 2), snap(FEET - 8 - k * 10), 4, 4);
+          }
+        });
+        ctx.globalAlpha = 1;
+      }
+    }
+    // plaquinha do lugar (entra descendo, fica e sai), como a placa de área dos portáteis
+    const b = sim.areaBanner;
+    if (b) {
+      const k = b.t < 0.25 ? b.t / 0.25 : b.t > 2.6 ? Math.max(0, 1 - (b.t - 2.6) / 0.3) : 1;
+      if (k > 0) {
+        const label = b.name.toUpperCase();
+        const w = snap(measure(label, 12) + 24), h = 22;
+        const x = snap((fieldX0 + DW) / 2 - w / 2), y = snap(GROUND_Y - 64 - (1 - k) * 12);
+        ctx.globalAlpha = k;
+        ctx.fillStyle = '#0a0c0e'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+        ctx.fillStyle = '#12161a'; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#e0a040'; ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y + h - 2, w, 2);
+        text(label, x + w / 2, y + 5, { size: 12, color: '#ead9b0' });
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
   // ---------- Sprites: recortados, nunca reduzidos, em escala inteira ----------
   const trimCache = new WeakMap();
   /** Caixa útil (sem margem transparente) da folha: a maior entre os quadros, pra não "pular". */
@@ -1332,14 +1441,14 @@
       if (anim && anim.uid === c.uid) { animX = x; return; }
       const still = A.creature(c.species, c.shiny).frames > 1;
       const dy = still ? 0 : walking ? ((tick + i + 1) % 2 === 0 ? -2 : 0) : (((tick >> 2) + i + 1) % 2 === 0 ? -2 : 0);
-      const sz = sprite(c.species, c.shiny, x, { dy, alpha: c.hp <= 0 ? 0.45 : 1 });
+      const sz = sprite(c.species, c.shiny, x, { dy, alpha: c.hp <= 0 ? 0.45 : 1, air: flyAir(i + 1) });
       if (canEvolve(c)) upArrow(x + BOX / 2, FEET - sz.h);
     });
     const animated = A.creature(lead.species, lead.shiny).frames > 1;
     const bob = animated || resting ? 0 : walking || sim.phase === 'caught' ? (tick % 2 === 0 ? -2 : 0) : ((tick >> 2) % 2 === 0 ? -2 : 0);
     if (anim && anim.uid === lead.uid) animX = leadX;
     else sprite(lead.species, lead.shiny, leadX + lungeOffset('lead'), {
-      dy: bob, alpha: resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1, fx: sim.statFx.lead,
+      dy: bob, alpha: resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1, fx: sim.statFx.lead, air: flyAir(0),
     });
     if (resting) text('Z', leadX + BOX - 4 + Math.sin(sim.t * 3) * 2, 104 - ((sim.t * 6) % 10), { size: 11, color: '#e8ecff' });
     if (sim.flash > 0) {
@@ -1365,6 +1474,7 @@
     drawProps('front');   // enfeites na frente dos pés
     drawFrontTufts();
     drawEventFx();
+    drawFlyFx(team);
     if (anim && animX != null) drawEvolution(animX, anim);
 
     // cápsula voando / balançando no chão / faíscas da captura
@@ -1489,7 +1599,7 @@
       };
     };
     // na tela o líder fica à esquerda do selvagem (andando pra direita) ou à direita (cena espelhada)
-    v.ltag = sim.evoAnim && sim.evoAnim.uid === lead.uid ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
+    v.ltag = (sim.evoAnim && sim.evoAnim.uid === lead.uid) || (sim.phase === 'fly' && flyAir(0) > 4) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
     if (v.ltag) v.ltag.up = canEvolve(lead);
     if (w && !sim.defeated && ['fight', 'throw'].includes(sim.phase)) {
       v.tag = tagOf(w, sim.wildX - lungeOffset('wild'), sceneFlip ? 'left' : 'right', false);
@@ -1687,10 +1797,9 @@
         if (!G.moveCreature(state, cmd.uid, cmd.to)) toast(cmd.to === 'team' ? 'Equipe cheia (máx. 6)' : 'Precisa ter alguém na equipe');
         break;
       case 'zone':
-        if (G.unlockedZones(state).some((z) => z.id === cmd.id) && state.zone !== cmd.id) {
-          state.zone = cmd.id;
-          toast(`Indo para ${G.zoneById(cmd.id).name}…`);
+        if (G.unlockedZones(state).some((z) => z.id === cmd.id) && state.zone !== cmd.id && sim.phase !== 'fly') {
           endBattle();
+          startFly(cmd.id);
         }
         break;
       case 'buy':

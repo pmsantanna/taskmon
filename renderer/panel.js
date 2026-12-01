@@ -381,6 +381,22 @@
     const ox = mx - wx * s, oy = my - wy * s;
     return { mapZoom: s / F.base, mapPan: [(MAP_W / 2 - ox) / s - F.bcx, (MAP_H / 2 - oy) / s - F.bcy] };
   }
+  // Imagem de referência da região (modo debug): region.image = 'maps/<arquivo>.png' da pasta de sprites,
+  // esticada no retângulo imageArea (ou na area da região). Vira blob: URL uma vez só (o mapa redesenha muito).
+  const mapImgUrl = {};
+  function regionImage(r) {
+    if (!r.image) return null;
+    const key = `${r.image}:${A.version}`;
+    if (mapImgUrl[key]) return mapImgUrl[key] === 'loading' ? null : mapImgUrl[key];
+    const img = A.image(r.image);
+    if (!img) return null;
+    mapImgUrl[key] = 'loading';
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+    c.getContext('2d').drawImage(img, 0, 0);
+    c.toBlob((b) => { if (b) { mapImgUrl[key] = URL.createObjectURL(b); rerender(); } else delete mapImgUrl[key]; });
+    return null;
+  }
   function viewMapa() {
     const open = G.unlockedZones(state).map((z) => z.id);
     const zsel = zoneOf(ui.zone || state.zone);
@@ -403,14 +419,18 @@
     const regionsSvg = G.REGIONS.map((r) => {
       const a = areas[r.id];
       const [x0, y0] = P(a[0], a[1]), [x1, y1] = P(a[2], a[3]);
+      const refUrl = state.settings.debug ? regionImage(r) : null;
+      const ia = Array.isArray(r.imageArea) && r.imageArea.length === 4 ? r.imageArea : a;
+      const [ix0, iy0] = P(ia[0], ia[1]), [ix1, iy1] = P(ia[2], ia[3]);
+      const ref = refUrl ? `<image href="${refUrl}" x="${ix0}" y="${iy0}" width="${ix1 - ix0}" height="${iy1 - iy0}" preserveAspectRatio="none" opacity="${r.imageOpacity ?? 0.5}" pointer-events="none"/>` : '';
       const lines = [];
       if (F.s >= 8) {
         for (let c = Math.ceil(a[0]); c <= a[2]; c++) { const [x] = P(c, 0); lines.push(`M${x} ${y0}V${y1}`); }
         for (let rr = Math.ceil(a[1]); rr <= a[3]; rr++) { const [, y] = P(0, rr); lines.push(`M${x0} ${y}H${x1}`); }
       }
       const fill = r.locked ? 'url(#locked)' : '#cfc8ad';
-      return `<g data-cmd="mview" data-id="${r.id}" style="cursor:${vreg ? 'default' : 'zoom-in'}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="${fill}" stroke="#6a6048" stroke-width="2"/>
-        <path d="${lines.join('')}" stroke="${r.locked ? '#a0a098' : '#c2ba9c'}" stroke-width="1" shape-rendering="crispEdges"/>
+      return `<g ${vreg ? '' : `data-cmd="mview" data-id="${r.id}"`} style="cursor:${vreg ? 'inherit' : 'zoom-in'}"><rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" fill="${fill}" stroke="#6a6048" stroke-width="2"/>
+        ${ref}<path d="${lines.join('')}" stroke="${r.locked ? '#a0a098' : '#c2ba9c'}" stroke-width="1" shape-rendering="crispEdges" opacity="${ref ? 0.5 : 1}"/>
         <text x="${x0 + 6}" y="${y0 + 14}" font-family="Silkscreen, monospace" font-size="${vreg ? 11 : 10}" fill="${r.locked ? '#5a5a54' : '#8a8066'}" letter-spacing="${vreg ? 2 : 1}">${r.locked ? '🔒 ' : ''}${esc(r.name.toUpperCase())}${r.locked && vreg ? ' · BLOQUEADA' : ''}</text></g>`;
     }).join('');
     // caminhos (todos; o que sai da tela é cortado)
@@ -1035,6 +1055,29 @@
         return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'};width:32px;height:32px">${spr(id, { size: 24, silhouette: !sn })}${state.dex.caught[id] ? '<span class="got"></span>' : ''}</span>`;
       }).join('')}</span>` : ''}`;
   }
+  // Modo debug: mostra [coluna, linha] embaixo do cursor (de meia em meia célula); clique copia.
+  const mapCell = (e, m) => {
+    const F = lastMapFrame, r = m.getBoundingClientRect();
+    const half = (v) => Math.round(v * 2) / 2;
+    return [half((e.clientX - r.left - F.ox) / F.s), half((e.clientY - r.top - F.oy) / F.s)];
+  };
+  document.addEventListener('mousemove', (e) => {
+    const m = e.target.closest('.map');
+    let rd = document.getElementById('mapcoord');
+    if (!m || !lastMapFrame || !state || !state.settings.debug) { if (rd) rd.remove(); return; }
+    if (!rd || rd.parentElement !== m) { if (rd) rd.remove(); rd = document.createElement('div'); rd.id = 'mapcoord'; rd.className = 'mapcoord'; m.appendChild(rd); }
+    const [c, l] = mapCell(e, m);
+    if (!rd.dataset.copied) rd.textContent = `[${c}, ${l}]  · clique copia`;
+  });
+  document.addEventListener('click', (e) => {
+    const m = e.target.closest('.map');
+    if (!m || mapDragged || !lastMapFrame || !state || !state.settings.debug || e.target.closest('.node, .mapzoom, g[data-tip]')) return;
+    const [c, l] = mapCell(e, m);
+    const txt = `[${c}, ${l}]`;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(() => {});
+    const rd = document.getElementById('mapcoord');
+    if (rd) { rd.textContent = `${txt} copiado!`; rd.dataset.copied = '1'; setTimeout(() => { delete rd.dataset.copied; }, 900); }
+  });
   document.addEventListener('mousemove', (e) => {
     const m = e.target.closest('.map');
     let tip = document.getElementById('maptip');
