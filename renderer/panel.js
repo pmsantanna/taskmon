@@ -381,7 +381,7 @@
     const ox = mx - wx * s, oy = my - wy * s;
     return { mapZoom: s / F.base, mapPan: [(MAP_W / 2 - ox) / s - F.bcx, (MAP_H / 2 - oy) / s - F.bcy] };
   }
-  // Imagem de referência da região (modo debug): region.image = 'maps/<arquivo>.png' da pasta de sprites,
+  // Imagem de fundo da região: region.image = 'maps/<arquivo>.png' da pasta de sprites,
   // esticada no retângulo imageArea (ou na area da região). Vira blob: URL uma vez só (o mapa redesenha muito).
   const mapImgUrl = {};
   function regionImage(r) {
@@ -419,7 +419,7 @@
     const regionsSvg = G.REGIONS.map((r) => {
       const a = areas[r.id];
       const [x0, y0] = P(a[0], a[1]), [x1, y1] = P(a[2], a[3]);
-      const refUrl = state.settings.debug ? regionImage(r) : null;
+      const refUrl = regionImage(r);
       const ia = Array.isArray(r.imageArea) && r.imageArea.length === 4 ? r.imageArea : a;
       const [ix0, iy0] = P(ia[0], ia[1]), [ix1, iy1] = P(ia[2], ia[3]);
       const ref = refUrl ? `<image href="${refUrl}" x="${ix0}" y="${iy0}" width="${ix1 - ix0}" height="${iy1 - iy0}" preserveAspectRatio="none" opacity="${r.imageOpacity ?? 0.5}" pointer-events="none"/>` : '';

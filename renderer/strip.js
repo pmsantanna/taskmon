@@ -1097,15 +1097,71 @@
   }
 
   // ---------- Voo entre lugares (como o Voar dos portáteis) ----------
-  // A equipe agacha, sobe em disparada com riscos de vento, o chão some num clarão branco, o lugar
-  // troca no meio do clarão e a equipe desce do céu no lugar novo, levantando poeira. Depois aparece
-  // a plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
-  const FLY = { up: 0.25, top: 1.0, swap: 1.2, down: 1.4, land: 2.4, end: 2.7, height: 210 };
+  // O líder dá um pulinho e vira uma ave preta (some a equipe num "puf"). A ave sai voando na horizontal
+  // em arcos (bounce), a janela inteira some num clarão branco, o lugar troca no meio, o clarão some e a
+  // ave chega pelo outro lado, em arcos cada vez menores, pousa e vira a equipe de novo. Depois aparece a
+  // plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
+  // A ave: ui/fly.png na pasta de sprites (quadros lado a lado, olhando pra direita) ou a pixel art abaixo.
+  const FLY = { hop: 0.35, out: 1.35, fadeIn: 0.95, swap: 1.45, fadeOut: 1.55, inStart: 1.7, land: 2.7, end: 3.2 };
+  const BIRD_ROWS = [
+    [ // asas pra cima
+      '..k...........',
+      '..kk..........',
+      '...kkk........',
+      '....kkkk...kk.',
+      '..kkkkkkkkkkkd',
+      'kkkkkkkkkkkkk.',
+      '....kkkkkk....',
+      '.....k..k.....',
+      '..............',
+    ],
+    [ // asas pra baixo
+      '..............',
+      '..............',
+      '...........kk.',
+      '..kkkkkkkkkkkd',
+      'kkkkkkkkkkkkk.',
+      '...kkkkkkk....',
+      '...kkkk.k.....',
+      '..kkk.........',
+      '..kk..........',
+    ],
+  ];
+  const birdArt = BIRD_ROWS.map((rows) => {
+    const c = document.createElement('canvas');
+    c.width = rows[0].length; c.height = rows.length;
+    const g = c.getContext('2d');
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      g.fillStyle = ch === 'd' ? '#e0a040' : '#14141a'; // d = bico
+      g.fillRect(x, y, 1, 1);
+    }));
+    return c;
+  });
+  /** Desenha a ave com o centro dos pés em (cx, by). */
+  function drawBird(cx, by) {
+    const custom = A.image('ui/fly.png');
+    const frame = Math.floor(sim.anim * 10) % 2;
+    let src, sx = 0, sw, sh;
+    if (custom) {
+      const n = Math.max(1, Math.round(custom.width / custom.height));
+      sw = Math.floor(custom.width / n); sh = custom.height; sx = (Math.floor(sim.anim * 10) % n) * sw; src = custom;
+    } else { src = birdArt[frame]; sw = src.width; sh = src.height; }
+    const k = Math.max(1, Math.floor(56 / sw)); // ~56 px do design de largura, escala inteira
+    const w = sw * k, h = sh * k;
+    ctx.drawImage(src, sx, 0, sw, sh, snap(cx - w / 2), snap(by - h), w, h);
+    return { w, h };
+  }
+  // Clarão da janela inteira (HTML por cima de tudo, até do card).
+  const flashEl = document.createElement('div');
+  flashEl.style.cssText = 'position:fixed;inset:0;background:#fbfaf2;opacity:0;pointer-events:none;z-index:2147483647';
+  document.body.appendChild(flashEl);
+
   function startFly(to) {
     const z = G.zoneById(to);
     if (!z) return;
     if (!state.starterChosen || state.settings.collapsed) { arrive(to); return; }
-    sim.fly = { to, t: 0, swapped: false, dust: false };
+    sim.fly = { to, t: 0, swapped: false };
     setPhase('fly');
     log(`${name(G.getLead(state))} voou para ${z.name}.`);
     sync();
@@ -1122,71 +1178,74 @@
   }
   function updateFly(dt) {
     const f = sim.fly;
-    if (!f) { setPhase('walk'); return; }
+    if (!f) { setPhase('walk'); flashEl.style.opacity = 0; return; }
     f.t += dt;
     if (!f.swapped && f.t >= FLY.swap) { f.swapped = true; arrive(f.to); }
-    if (!f.dust && f.t >= FLY.land) f.dust = true;
-    if (f.t >= FLY.end) { sim.fly = null; setPhase('walk'); sim.encounterAt = nextEncounter(); }
+    const t = f.t;
+    flashEl.style.opacity = t < FLY.fadeIn ? 0 : t < FLY.swap ? (t - FLY.fadeIn) / (FLY.swap - FLY.fadeIn)
+      : t < FLY.fadeOut ? 1 : t < FLY.fadeOut + 0.45 ? 1 - (t - FLY.fadeOut) / 0.45 : 0;
+    if (t >= FLY.end) { sim.fly = null; flashEl.style.opacity = 0; setPhase('walk'); sim.encounterAt = nextEncounter(); }
   }
-  /** Altura no ar de quem está na posição i da fila (0 = líder; os outros saem e chegam um pouco depois). */
+  /** A equipe some enquanto é ave. */
+  const flyHidden = () => sim.phase === 'fly' && sim.fly && sim.fly.t >= FLY.hop && sim.fly.t < FLY.land;
+  /** Pulinho antes de virar ave (só o líder) e quiquezinho ao pousar (a fila em cascata). */
   function flyAir(i) {
     const f = sim.fly;
     if (!f || sim.phase !== 'fly') return 0;
-    const t = f.t - i * 0.07;
-    if (t < FLY.up) return t > 0.05 ? -2 : 0; // agachadinha antes de pular
-    if (t < FLY.swap) return snap(Math.pow(Math.min(1, (t - FLY.up) / (FLY.top - FLY.up)), 2) * FLY.height);
-    if (t < FLY.down) return FLY.height;
-    if (t < FLY.land) return snap(Math.pow(1 - (t - FLY.down) / (FLY.land - FLY.down), 2) * FLY.height); // desce freando
-    return 0;
+    if (f.t < FLY.hop) return i === 0 ? snap(Math.sin((f.t / FLY.hop) * Math.PI) * 14) : 0;
+    const k = (f.t - FLY.land - i * 0.06) / 0.3;
+    return k > 0 && k < 1 ? snap(Math.sin(k * Math.PI) * 10) : 0;
   }
-  /** Riscos de vento, clarão branco no chão, poeira do pouso e a plaquinha com o nome do lugar. */
+  /** Onde está a ave (centro, pés) ou null quando está fora da tela. */
+  function birdPos(f) {
+    const home = leadX + BOX / 2, ground = FEET - 4;
+    if (f.t >= FLY.hop && f.t < FLY.out) { // saindo: pra frente, acelerando, em arcos (bounce) e subindo
+      const k = (f.t - FLY.hop) / (FLY.out - FLY.hop);
+      const x = home + Math.pow(k, 1.7) * (DW + 80 - home);
+      const y = ground - 10 - k * 40 - Math.abs(Math.sin(k * Math.PI * 3.5)) * 26;
+      return { x, y };
+    }
+    if (f.t >= FLY.inStart && f.t < FLY.land) { // chegando: entra por trás, freando, arcos cada vez menores
+      const k = (f.t - FLY.inStart) / (FLY.land - FLY.inStart);
+      const e = 1 - Math.pow(1 - k, 2);
+      const start = fieldX0 - 80;
+      const x = start + e * (home - start);
+      const y = ground - (1 - e) * 50 - Math.abs(Math.sin(k * Math.PI * 3.5)) * 26 * (1 - k);
+      return { x, y };
+    }
+    return null;
+  }
+  /** Puf (troca bicho <-> ave), ave com a sombra, e a plaquinha com o nome do lugar. */
   function drawFlyFx(team) {
     const f = sim.fly;
     if (f && sim.phase === 'fly') {
-      // riscos de vento descendo em volta de quem está subindo/descendo
-      const moving = (f.t > FLY.up && f.t < FLY.swap) || (f.t > FLY.down && f.t < FLY.land);
-      if (moving) {
-        ctx.fillStyle = 'rgba(255,255,255,.75)';
-        const xs = [leadX, ...team.map((m) => m.x)];
-        xs.forEach((x, i) => {
-          for (let k = 0; k < 3; k++) {
-            const ph = (sim.anim * 2.2 + k / 3 + i * 0.37) % 1;
-            const up = f.t < FLY.swap;
-            const y = snap(up ? FEET - 90 + ph * 90 : FEET - 10 - ph * 90);
-            ctx.fillRect(snap(x + 8 + ((k * 23 + i * 11) % (BOX - 16))), y, 2, 12);
-          }
-        });
+      const b = birdPos(f);
+      if (b) {
+        const near = Math.max(0, 1 - (FEET - b.y) / 120); // sombra no chão, menor quanto mais alto
+        if (near > 0) footShadow(b.x, FEET, 40 * near, near);
+        drawBird(b.x, b.y);
       }
-      // clarão: o chão (e o que está nele) some no branco e volta já no lugar novo
-      const a = f.t < 0.8 ? 0 : f.t < 1.15 ? (f.t - 0.8) / 0.35 : f.t < 1.25 ? 1 : f.t < 1.6 ? 1 - (f.t - 1.25) / 0.35 : 0;
-      if (a > 0) {
-        ctx.globalAlpha = a;
-        ctx.fillStyle = '#fbfaf2';
-        ctx.fillRect(fieldX0 - 4, GROUND_Y - 36, DW - fieldX0 + 8, 200 - GROUND_Y + 36);
-        ctx.globalAlpha = 1;
-      }
-      // poeira do pouso
-      if (f.dust) {
-        const k = Math.min(1, (f.t - FLY.land) / (FLY.end - FLY.land));
-        ctx.globalAlpha = 0.8 * (1 - k);
-        ctx.fillStyle = '#e8dcc0';
-        const xs = [leadX, ...team.map((m) => m.x)];
-        xs.forEach((x) => {
-          const cx = x + BOX / 2, r = 8 + k * 22;
-          for (const d of [-1, 1]) {
-            ctx.fillRect(snap(cx + d * r - 3), snap(FEET - 4 - k * 6), 6, 4);
-            ctx.fillRect(snap(cx + d * (r * 0.6) - 2), snap(FEET - 8 - k * 10), 4, 4);
-          }
-        });
+      // puf de fumacinha ao virar ave e ao voltar
+      for (const at of [FLY.hop, FLY.land]) {
+        const k = (f.t - at) / 0.35;
+        if (k < 0 || k > 1) continue;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = '#f5f2e8';
+        const cx = leadX + BOX / 2, cy = FEET - 22, r = 10 + k * 20;
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          const sz = snap(8 - k * 4);
+          ctx.fillRect(snap(cx + Math.cos(ang) * r - sz / 2), snap(cy + Math.sin(ang) * r * 0.7 - sz / 2), sz, sz);
+        }
         ctx.globalAlpha = 1;
       }
     }
     // plaquinha do lugar (entra descendo, fica e sai), como a placa de área dos portáteis
-    const b = sim.areaBanner;
-    if (b) {
-      const k = b.t < 0.25 ? b.t / 0.25 : b.t > 2.6 ? Math.max(0, 1 - (b.t - 2.6) / 0.3) : 1;
+    const bn = sim.areaBanner;
+    if (bn) {
+      const k = bn.t < 0.25 ? bn.t / 0.25 : bn.t > 2.6 ? Math.max(0, 1 - (bn.t - 2.6) / 0.3) : 1;
       if (k > 0) {
-        const label = b.name.toUpperCase();
+        const label = bn.name.toUpperCase();
         const w = snap(measure(label, 12) + 24), h = 22;
         const x = snap((fieldX0 + DW) / 2 - w / 2), y = snap(GROUND_Y - 64 - (1 - k) * 12);
         ctx.globalAlpha = k;
@@ -1439,6 +1498,7 @@
     let animX = null;
     team.forEach(({ c, x }, i) => {
       if (anim && anim.uid === c.uid) { animX = x; return; }
+      if (flyHidden()) return; // virou ave
       const still = A.creature(c.species, c.shiny).frames > 1;
       const dy = still ? 0 : walking ? ((tick + i + 1) % 2 === 0 ? -2 : 0) : (((tick >> 2) + i + 1) % 2 === 0 ? -2 : 0);
       const sz = sprite(c.species, c.shiny, x, { dy, alpha: c.hp <= 0 ? 0.45 : 1, air: flyAir(i + 1) });
@@ -1447,7 +1507,7 @@
     const animated = A.creature(lead.species, lead.shiny).frames > 1;
     const bob = animated || resting ? 0 : walking || sim.phase === 'caught' ? (tick % 2 === 0 ? -2 : 0) : ((tick >> 2) % 2 === 0 ? -2 : 0);
     if (anim && anim.uid === lead.uid) animX = leadX;
-    else sprite(lead.species, lead.shiny, leadX + lungeOffset('lead'), {
+    else if (!flyHidden()) sprite(lead.species, lead.shiny, leadX + lungeOffset('lead'), {
       dy: bob, alpha: resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1, fx: sim.statFx.lead, air: flyAir(0),
     });
     if (resting) text('Z', leadX + BOX - 4 + Math.sin(sim.t * 3) * 2, 104 - ((sim.t * 6) % 10), { size: 11, color: '#e8ecff' });
@@ -1599,7 +1659,7 @@
       };
     };
     // na tela o líder fica à esquerda do selvagem (andando pra direita) ou à direita (cena espelhada)
-    v.ltag = (sim.evoAnim && sim.evoAnim.uid === lead.uid) || (sim.phase === 'fly' && flyAir(0) > 4) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
+    v.ltag = (sim.evoAnim && sim.evoAnim.uid === lead.uid) || (sim.phase === 'fly' && (flyHidden() || flyAir(0) > 4)) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
     if (v.ltag) v.ltag.up = canEvolve(lead);
     if (w && !sim.defeated && ['fight', 'throw'].includes(sim.phase)) {
       v.tag = tagOf(w, sim.wildX - lungeOffset('wild'), sceneFlip ? 'left' : 'right', false);
