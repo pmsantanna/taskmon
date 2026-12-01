@@ -37,7 +37,7 @@
   'use strict';
 
   const REGIONS = [
-    { id: 'regiao1', name: 'Região 1', locked: false, start: 'campina' },
+    { id: 'kanto', name: 'Kanto', locked: false, start: 'pallet' },
     { id: 'regiao2', name: 'Região 2', locked: true }, // à direita da Região 1 no mapa
     // Região de referência com um exemplo de cada recurso (embaixo da Região 1). Apague quando não precisar.
     { id: 'exemplos', name: 'Exemplos', locked: false, area: [0, 24, 32, 45] },
@@ -45,106 +45,633 @@
 
   const ZONES = [
     // ---------- Região 1 (exemplo) ----------
+
     {
-      id: 'vila',
-      name: 'Vila Broto',
-      region: 'regiao1',
+      id: 'indigo-plateau',
+      name: 'Indigo Plateau',
+      region: 'kanto',
       kind: 'cidade',
-      at: [3, 16],
-      links: ['campina'],
-      label: 'right',
-    },
-    {
-      id: 'campina',
-      name: 'Campina',
-      region: 'regiao1',
-      kind: 'rota',
-      at: [3, 11],
-      links: ['centro'],
-      unlock: 1,
-      levels: [2, 5],
-      pool: {},
-      label: 'up',
-    },
-    {
-      id: 'centro',
-      name: 'Cidade Central',
-      region: 'regiao1',
-      kind: 'cidade',
-      at: [9, 11],
-      links: ['lago', 'caverna'],
-      label: 'down',
-    },
-    {
-      id: 'lago',
-      name: 'Lago',
-      region: 'regiao1',
-      kind: 'rota',
-      biome: 'lago',
-      at: [15, 11],
-      links: ['porto'],
-      unlock: 8,
-      levels: [7, 14],
-      pool: {},
-      label: 'down',
-    },
-    {
-      id: 'porto',
-      name: 'Porto Azul',
-      region: 'regiao1',
-      kind: 'cidade',
-      at: [20, 11],
-      links: [
-        { to: 'mar', water: true },
-        { to: 'r2_cidade', water: true },
-      ],
-      unlock: 8,
-      label: 'up',
-    }, // liga com a Região 2
-    {
-      id: 'mar',
-      name: 'Mar Raso',
-      region: 'regiao1',
-      kind: 'agua',
-      at: [20, 17],
-      unlock: 12,
-      levels: [10, 18],
-      pool: {},
+      at: [-3, -6],
       label: 'left',
     },
+
     {
-      id: 'caverna',
-      name: 'Caverna',
-      region: 'regiao1',
+      id: 'seafoam',
+      name: 'Seafoam Islands',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [9, 16],
+      label: 'right',
+    },
+
+    {
+      id: 'cinnabar',
+      name: 'Cinnabar Island',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [3, 16],
+      label: 'left',
+    },
+
+    {
+      id: 'pallet',
+      name: 'Pallet Town',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [3, 10],
+      label: 'left',
+    },
+
+    {
+      id: 'viridian',
+      name: 'Viridian City',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [3, 4],
+      label: 'right',
+    },
+
+    {
+      id: 'pewter',
+      name: 'Pewter City',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [3, -4],
+      label: 'left',
+    },
+
+    {
+      id: 'cerulean',
+      name: 'Cerulean City',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [15, -4],
+      label: 'down',
+    },
+
+    {
+      id: 'saffron',
+      name: 'Saffron City',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [15, 1],
+      label: 'up',
+    },
+
+    {
+      id: 'celadon',
+      name: 'Celadon City',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [10, 1],
+      label: 'top',
+    },
+
+    {
+      id: 'vermilion',
+      name: 'Vermilion City',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [15, 6],
+      label: 'up',
+    },
+
+    {
+      id: 'lavender',
+      name: 'Lavender Town',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [22, 1],
+      label: 'right',
+    },
+
+    {
+      id: 'fuschia',
+      name: 'Fuschia City',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [14, 12],
+      label: 'up',
+    },
+
+    {
+      id: 'viridian-forest',
+      name: 'Floresta de Viridian',
+      region: 'kanto',
       kind: 'caverna',
-      at: [9, 5],
-      links: ['serra'],
+      at: [3, -2],
+      links: ['pewter', 'viridian'],
       unlock: 15,
       levels: [14, 24],
       pool: {},
       label: 'left',
     },
+
     {
-      id: 'serra',
-      name: 'Vila da Serra',
-      region: 'regiao1',
-      kind: 'cidade',
-      at: [15, 5],
-      links: ['vulcao'],
+      id: 'digglet-cave',
+      name: 'Digglet Cave',
+      region: 'kanto',
+      kind: 'caverna',
+      at: [6, -1],
+      // links: ['pewter', 'viridian'],
       unlock: 15,
+      levels: [14, 24],
+      pool: { digglet: 100 }, // só digglet
+      label: 'right',
+    },
+
+    {
+      id: 'mt-moon',
+      name: 'Mt. Moon',
+      region: 'kanto',
+      kind: 'caverna',
+      at: [9, -4],
+      // links: ['pewter', 'viridian'],
+      unlock: 15,
+      levels: [14, 24],
+      pool: { clefairy: 100 }, // só clefairy
       label: 'down',
     },
+
     {
-      id: 'vulcao',
-      name: 'Vulcão',
-      region: 'regiao1',
-      kind: 'lugar',
-      biome: 'vulcao',
-      at: [21, 3],
-      unlock: 25,
-      levels: [24, 36],
+      id: 'rock-tunnel',
+      name: 'Rock Tunnel',
+      region: 'kanto',
+      kind: 'caverna',
+      at: [22, -4],
+      // links: ['pewter', 'viridian'],
+      unlock: 15,
+      levels: [14, 24],
+      pool: { clefairy: 100 }, // só clefairy
+      label: 'right',
+    },
+
+    {
+      id: 'power-plant',
+      name: 'Power Plant',
+      region: 'kanto',
+      kind: 'caverna',
+      at: [23, -3],
+      // links: ['pewter', 'viridian'],
+      unlock: 15,
+      levels: [14, 24],
+      pool: { clefairy: 100 }, // só clefairy
+      label: 'right',
+    },
+
+    {
+      id: 'victory-road',
+      name: 'Victory Road',
+      region: 'kanto',
+      kind: 'caverna', // bioma caverna (Dusk Ball funciona aqui)
+      at: [-3, -2],
+      unlock: 1,
+      levels: [10, 16],
       pool: {},
       label: 'left',
+    },
+
+    {
+      id: 'victory-road-2',
+      name: 'Victory Road',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [-3, -2],
+        [-3, -6],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'mt-silver',
+      name: 'Mt. Silver',
+      region: 'kanto',
+      kind: 'caverna', // bioma caverna (Dusk Ball funciona aqui)
+      at: [-9, 4],
+      unlock: 1,
+      levels: [10, 16],
+      pool: {},
+      label: 'left',
+    },
+
+    {
+      id: 'route-1',
+      name: 'Rota 1',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [3, 10],
+        [3, 4],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-2',
+      name: 'Rota 2',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [3, 4],
+        [3, -4],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-3',
+      name: 'Rota 3',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [3, -4],
+        [9, -4],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'up', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-4',
+      name: 'Rota 4',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [9, -4],
+        [15, -4],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'up', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-5',
+      name: 'Rota 5',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, -4],
+        [15, 1],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-6',
+      name: 'Rota 6',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, 1],
+        [15, 6],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-7',
+      name: 'Rota 7',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, 1],
+        [10, 1],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'down', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-8',
+      name: 'Rota 8',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, 1],
+        [22, 1],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'up', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-9',
+      name: 'Rota 9',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, -4],
+        [22, -4],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'up', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-10',
+      name: 'Rota 10',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [22, -4],
+        [22, 1],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-11',
+      name: 'Rota 11',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, 6],
+        [22, 6],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-12',
+      name: 'Rota 12',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [22, 1],
+        [22, 9],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'right', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-13',
+      name: 'Rota 13',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [22, 9],
+        [18, 9],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'down', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-14',
+      name: 'Rota 14',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [18, 12],
+        [18, 9],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-15',
+      name: 'Rota 15',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [14, 12],
+        [18, 12],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'top', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-16',
+      name: 'Rota 16',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [10, 1],
+        [8, 1],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-17',
+      name: 'Rota 17',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [8, 1],
+        [8, 12],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-18',
+      name: 'Rota 18',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [8, 12],
+        [14, 12],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'down', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-19',
+      name: 'Rota 19',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [9, 16],
+        [14, 16],
+        [14, 12],
+      ],
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'down', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-21',
+      name: 'Rota 21',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [3, 10],
+        [3, 16],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-22',
+      name: 'Rota 22',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [3, 4],
+        [-3, 4],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'down', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-23',
+      name: 'Rota 23',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [-3, 4],
+        [-3, -2],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-28',
+      name: 'Rota 28',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [-3, 4],
+        [-9, 4],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'down', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-20',
+      name: 'Rota 20',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [9, 16],
+        [3, 16],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'down', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-24',
+      name: 'Rota 24',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, -4],
+        [15, -9],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    {
+      id: 'route-25',
+      name: 'Rota 25',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [15, -9],
+        [20, -9],
+      ], // só 2 pontos: reta
+      unlock: 1,
+      levels: [2, 6],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+      label: 'up', // sem label, rota em pé mostra o nome do lado direito
+    },
+
+    // {
+    //   id: 'porto',
+    //   name: 'Porto Azul',
+    //   region: 'kanto',
+    //   kind: 'cidade',
+    //   at: [20, 11],
+    //   links: [
+    //     { to: 'mar', water: true },
+    //     { to: 'r2_cidade', water: true },
+    //   ],
+    //   unlock: 8,
+    //   label: 'up',
+    // }, // liga com a Região 2
+    {
+      //   id: 'mar',
+      //   name: 'Mar Raso',
+      //   region: 'kanto',
+      //   kind: 'agua',
+      //   at: [20, 17],
+      //   unlock: 12,
+      //   levels: [10, 18],
+      //   pool: {},
+      //   label: 'left',
     },
 
     // ---------- Região 2 (exemplo, bloqueada) ----------

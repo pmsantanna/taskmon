@@ -32,5 +32,9 @@
   "creatures/sandshrew.png": { "facing": "left" },
   "creatures/sandslash.png": { "facing": "left" },
   "creatures/nidoran_f.png": { "facing": "left" },
-  "creatures/nidorina.png": { "facing": "left" }
+  "creatures/nidorina.png": { "facing": "left" },
+  "creatures/nidoqueen.png": { "facing": "left" },
+  "creatures/nidoran_m.png": { "facing": "left" },
+  "creatures/nidorino.png": { "facing": "left" },
+  "creatures/nidoking.png": { "facing": "left" }
 }
