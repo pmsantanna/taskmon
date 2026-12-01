@@ -298,7 +298,9 @@ As duas conversam via BroadcastChannel e salvam no localStorage.
   `pool`.
   - **Rota como caminho**: em vez de `at`, use `path: [[col, lin], [col, lin], ...]` (2 ou mais pontos,
     cada trecho reto, então dá pra fazer curvas). A rota vira o próprio caminho no mapa, clicável em todo
-    o comprimento, com o nome no meio. Ex.: `{ id: 'rota1', kind: 'rota', path: [[3, 16], [3, 13]], ... }`.
+    o comprimento. Ex.: `{ id: 'rota1', kind: 'rota', path: [[3, 16], [3, 13]], ... }`. Os caminhos são
+    linhas vermelhas finas (tracejadas na água, cinza se bloqueadas) e a rota ganha um selo vermelho com o
+    número no meio: `badge`, ou o número do nome ("Route 21" -> 21); `badge: ''` mostra o nome no lugar.
   - **Ligação com curva**: `links: [{ to: 'id', via: [[col, lin], ...] }]` passa pelos pontos do `via`;
     sem `via` o caminho faz um L (horizontal e depois vertical) e `bend: 'v'` inverte (vertical primeiro).
   - Passar o mouse num lugar mostra o nome, o nível e os bichos da área.

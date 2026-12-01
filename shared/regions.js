@@ -26,6 +26,8 @@
 //   at       [coluna, linha] na grade do mundo (pode ir longe: 0–100...). Liga o modo debug pra ver os números.
 //   path     (no lugar de at, pra rotas) [[col, lin], [col, lin], ...]: a rota vira um caminho de um ponto
 //            a outro, cada trecho reto (vários pontos = curvas). Clicável em todo o comprimento, nome no meio.
+//   badge    (rotas com path) texto do selo vermelho no meio do caminho. Padrão: o número do nome
+//            ('Route 21' -> 21). badge: '' tira o selo e mostra o nome no lugar.
 //   links    ligações com outros lugares: 'id' (caminho) ou { to: 'id', water: true } (caminho de água).
 //            O caminho vai reto na horizontal e depois na vertical (um L). Basta pôr a ligação num dos lados.
 //            { to: 'id', bend: 'v' } = vertical primeiro; { to: 'id', via: [[col, lin], ...] } = passa pelos
@@ -356,6 +358,7 @@
     {
       id: 'ex_rota1',
       name: 'Rota Reta',
+      badge: '1', // selo com o número no meio do caminho
       region: 'exemplos',
       kind: 'rota',
       path: [
@@ -370,6 +373,7 @@
     {
       id: 'ex_rota2',
       name: 'Rota Curva',
+      badge: '2', // selo com o número no meio do caminho
       region: 'exemplos',
       kind: 'rota',
       path: [
@@ -387,6 +391,7 @@
     {
       id: 'ex_mar',
       name: 'Rota do Mar',
+      badge: '3', // selo com o número no meio do caminho
       region: 'exemplos',
       kind: 'agua', // rota de água: caminho azul, bioma lago (tem poças pra pescar)
       path: [

@@ -454,16 +454,28 @@
         if (l.water) water += d; else roads += d;
       }
     }
-    const rw = Math.max(3, Math.min(9, Math.round(F.s * 0.5))); // largura do caminho
-    // rotas desenhadas como caminho (path): clicáveis em todo o comprimento, com destaque quando escolhidas
+    // Caminhos: linha vermelha fina (cinza se ainda bloqueado). Rota com path ganha um selo redondo com o
+    // número (badge do regions.js ou o número do nome: "Route 21" -> 21) no meio do caminho.
+    const RED = '#e8424a', RED_DARK = '#9a2228', GRAY = '#a8a49a';
+    const rw = Math.max(2, Math.min(5, Math.round(F.s * 0.22))); // largura da linha
+    const badgeOf = (z) => (z.badge != null ? String(z.badge) : ((z.name || '').match(/\d+/) || [''])[0]);
+    const br = Math.max(8, Math.min(13, Math.round(F.s * 0.65))); // raio do selo
     const routeSvg = G.ZONES.filter((z) => z.path).map((z) => {
       const d = 'M' + z.path.map((q) => P(...q).join(' ')).join('L');
-      const ok = open.includes(z.id), on = z.id === zsel.id, wat = z.kind === 'agua';
+      const ok = open.includes(z.id), on = z.id === zsel.id;
       return `<g data-cmd="zsel" data-id="${z.id}" data-tip="${z.id}" style="cursor:pointer">
-        ${on ? `<path d="${d}" stroke="#e0a040" stroke-width="${rw + 6}"/>` : ''}
-        <path d="${d}" stroke="${wat ? '#2e5a7a' : '#5a4e38'}" stroke-width="${rw}"/>
-        <path d="${d}" stroke="${ok ? (wat ? '#86c0dd' : '#f4ecd4') : '#a8a49a'}" stroke-width="${Math.max(1, rw - 4)}"/>
+        ${on ? `<path d="${d}" stroke="#f8d040" stroke-width="${rw + 6}" stroke-opacity=".9"/>` : ''}
+        <path d="${d}" stroke="${ok ? RED : GRAY}" stroke-width="${rw}"${z.kind === 'agua' ? ` stroke-dasharray="${rw * 3} ${rw * 1.5}"` : ''}/>
         <path d="${d}" stroke="rgba(0,0,0,0)" stroke-width="16" pointer-events="stroke"/></g>`;
+    }).join('');
+    const badgeSvg = G.ZONES.filter((z) => z.path && badgeOf(z)).map((z) => {
+      const [x, y] = P(...z.at), txt = badgeOf(z);
+      const ok = open.includes(z.id), on = z.id === zsel.id;
+      const r = txt.length > 2 ? br + 3 : br;
+      return `<g data-cmd="zsel" data-id="${z.id}" data-tip="${z.id}" style="cursor:pointer">
+        <circle cx="${x}" cy="${y}" r="${r + (on ? 3 : 1)}" fill="${on ? '#f8d040' : '#fff'}"/>
+        <circle cx="${x}" cy="${y}" r="${r}" fill="${ok ? RED : GRAY}" stroke="${ok ? RED_DARK : '#6a6a64'}" stroke-width="1"/>
+        <text x="${x}" y="${y + Math.round(r * 0.38)}" text-anchor="middle" font-family="Silkscreen, monospace" font-size="${Math.max(9, Math.round(r * (txt.length > 2 ? 0.85 : 1.15)))}" fill="#fff">${esc(txt)}</text></g>`;
     }).join('');
     // números da grade no modo debug (a cada N células, pra não embolar)
     let axis = '';
@@ -477,7 +489,7 @@
     const labelOf = (z, x, y) => {
       // rota com path: nome em cima (caminho deitado) ou do lado (caminho em pé); rota-ponto: sem nome
       const lying = z.path && Math.abs(z.path[z.path.length - 1][0] - z.path[0][0]) >= Math.abs(z.path[z.path.length - 1][1] - z.path[0][1]);
-      const pos = z.label || (z.path ? (lying ? 'up' : 'right') : z.kind === 'rota' ? 'none' : 'right');
+      const pos = z.label || (z.path ? (badgeOf(z) ? 'none' : lying ? 'up' : 'right') : z.kind === 'rota' ? 'none' : 'right'); // com selo, o nome fica na dica
       if (!showLabels || pos === 'none') return '';
       const ok = open.includes(z.id);
       const sub = G.hasWild(z) ? `<span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : `🔒 NV ${z.unlock}`}</span>` : !ok && !regLocked(z) ? `<span>🔒 NV ${z.unlock}</span>` : '';
@@ -518,10 +530,11 @@
           <rect width="${MAP_W}" height="${MAP_H}" fill="url(#sea)"/>
           ${regionsSvg}
           <g fill="none" stroke-linecap="square" stroke-linejoin="miter" pointer-events="none">
-            <path d="${water}" stroke="#2e5a7a" stroke-width="${rw}"/><path d="${water}" stroke="#86c0dd" stroke-width="${Math.max(1, rw - 4)}"/>
-            <path d="${roads}" stroke="#5a4e38" stroke-width="${rw}"/><path d="${roads}" stroke="#e8e0c8" stroke-width="${Math.max(1, rw - 4)}"/>
+            <path d="${water}" stroke="${RED}" stroke-width="${rw}" stroke-dasharray="${rw * 3} ${rw * 1.5}"/>
+            <path d="${roads}" stroke="${RED}" stroke-width="${rw}"/>
           </g>
           <g fill="none" stroke-linecap="square" stroke-linejoin="miter">${routeSvg}</g>
+          <g>${badgeSvg}</g>
           ${axis}
           <g transform="translate(414 318)" pointer-events="none"><path d="M0 -16L5 0L0 -3L-5 0Z" fill="#8a2e24"/><path d="M0 16L5 0L0 3L-5 0Z" fill="#3a3428"/><text x="-4" y="-20" font-family="Silkscreen, monospace" font-size="10" fill="#3a3428">N</text></g>
         </svg>
