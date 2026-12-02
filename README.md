@@ -214,7 +214,7 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
   - Chances e prêmios: `chance` e `loot: [[id, peso], ...]` de cada evento em `BIOMES` ('coins' = moedas).
   - Evento novo: adicione `{ kind, chance }` em `BIOMES[zona].events` e trate o `kind` no `startEvent`
     do strip.js. A arte dos enfeites fica em `shared/props.js` (grade de pixels, igual às criaturas).
-- **Viajar** é com um voo (~2 s): num "puf" o líder monta no gavião (`assets/sprites/ui/fly.png`, 4 quadros
+- **Viajar** é com um voo (~3 s): num "puf" o líder monta no gavião (`assets/sprites/ui/fly.png`, 4 quadros
   de 52×40; no `sprites.json`: `frames`, `fps`, `scale` e `mount: [x, y]`, onde ficam os pés de quem monta;
   a versão colorida está em `_exemplos/ui/fly_colorido.png`), que sai na horizontal num único arco;
   o clarão branco cobre a janela no instante em que ela sai da tela e o lugar troca ali; o clarão some com

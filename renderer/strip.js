@@ -1120,7 +1120,7 @@
   // some enquanto a ave entra pelo outro lado, também num arco só, e pousa virando a equipe de novo.
   // Depois aparece a plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
   // A ave: ui/fly.png na pasta de sprites (quadros lado a lado, olhando pra direita) ou a pixel art abaixo.
-  const FLY = { hop: 0.15, out: 0.85, fadeIn: 0.5, swap: 0.85, fadeOut: 0.95, fadeLen: 0.45, inStart: 0.95, land: 1.6, end: 1.9 };
+  const FLY = { hop: 0.2, out: 1.45, fadeIn: 1.0, swap: 1.45, fadeOut: 1.6, fadeLen: 0.55, inStart: 1.65, land: 2.9, end: 3.2 };
   // Ave gordinha, 20×14 (desenho próprio): o contorno, corpo azul-marinho, asa, barriga, olho e bico.
   const BIRD_PAL = { o: '#0c0e1a', B: '#222a52', M: '#2e3a70', L: '#4a5c9c', b: '#3a4880', w: '#f2f0e6', k: '#0c0e1a', y: '#e8a030', Y: '#b06a20' };
   const BIRD_ROWS = [
