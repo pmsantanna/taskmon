@@ -777,6 +777,7 @@
       protecting: false,
       protectChain: 0,
       mustRecharge: false,
+      charging: null, // golpe com charge: id do golpe que está carregando (sai no próximo turno)
     };
   }
 
@@ -912,9 +913,18 @@
       return ev;
     }
 
-    if (!MOVES[id] || (id !== 'debater' && !(c.pp[id] > 0))) id = 'debater';
+    // golpe carregado no turno anterior: sai agora, sem gastar PP de novo
+    const fromCharge = !!att.charging && att.charging === id && !!MOVES[id];
+    att.charging = null;
+    if (!fromCharge && (!MOVES[id] || (id !== 'debater' && !(c.pp[id] > 0)))) id = 'debater';
     const m = MOVES[id];
-    if (id !== 'debater') c.pp[id]--;
+    if (id !== 'debater' && !fromCharge) c.pp[id]--;
+    // charge (ex.: um raio de sol): primeiro turno só prepara, o golpe sai no turno seguinte
+    if (m.charge && !fromCharge) {
+      att.charging = id;
+      ev.push({ kind: 'charge', who: att.side, move: id, text: m.chargeText || null });
+      return ev;
+    }
     ev.push({ kind: 'use', who: att.side, move: id });
 
     // Proteger: chance cai pra 1/3 a cada uso seguido
@@ -1106,6 +1116,7 @@
   /** IA simples (os dois lados lutam sozinhos): pontua cada golpe e escolhe com um pouco de sorte. */
   function chooseMove(self, foe, rng = Math.random) {
     const c = self.c;
+    if (self.charging && MOVES[self.charging]) return self.charging; // termina o golpe carregado
     if (!hasPp(c)) return 'debater';
     const hpR = c.hp / maxHp(c);
     let best = null,
@@ -1131,6 +1142,7 @@
         if (m.recoil && hpR < 0.35) score *= 0.6;
         if (m.priority && foe.c.hp / maxHp(foe.c) < 0.2) score *= 1.6;
         if (m.recharge) score *= 0.7;
+        if (m.charge) score *= 0.6;
       } else if (m.heal) {
         score = hpR < 0.35 ? 140 : hpR < 0.6 ? 55 : 0;
       } else if (m.rest) {

@@ -12,6 +12,10 @@
 //   protect    protege de golpes no alvo neste turno (falha cada vez mais se repetido)
 //   rest       recupera todo o HP e dorme 2 turnos
 //   recharge   depois de acertar, perde o próximo turno recarregando
+//   charge     gasta um turno se preparando e o golpe sai no turno seguinte (sem gastar PP de novo)
+//   chargeText o que aparece no turno de preparo, ex.: 'está absorvendo luz' (padrão: 'está concentrando energia')
+//              ex.: { name: 'Raio de Sol', type: 'planta', cat: 'magico', power: 120, acc: 100, pp: 10,
+//                     charge: true, chargeText: 'está absorvendo luz' }
 //   desc       texto livre (opcional); sem ele, a descrição é montada pelos campos
 //   effect     { status: 'queimadura'|'veneno'|'paralisia'|'sono', chance? }
 //              { stat: { atk: -1, ... }, target: 'foe'|'self', chance? }
@@ -1056,6 +1060,8 @@
       out.push(
         'Muito forte, mas quem usa perde o turno seguinte recarregando.',
       );
+    if (m.charge)
+      out.push('Gasta um turno se preparando; o golpe sai no turno seguinte.');
     const e = m.effect;
     if (e && e.status) {
       out.push(

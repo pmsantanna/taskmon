@@ -86,7 +86,8 @@ npm run dist   # sai em dist/Taskmon x.y.z.exe, não precisa instalar
   Tempestade com a Pedra do Trovão; Brotinho vira Ipê de dia ou Dama-da-Noite de noite.
 - **Evolução animada** na faixa: o bicho fica branco, a forma antiga e a nova alternam cada vez mais
   rápido, clarão, e a forma nova aparece, com bolinhas de luz girando em volta. Quem evolui (da equipe
-  ou do Baú) toma o lugar do líder na faixa durante a animação e o líder volta no fim. **Evoluir sozinho**
+  ou do Baú) toma o lugar do líder na faixa durante a animação, fica uns 3 s à mostra (com a etiqueta)
+  depois de evoluir e o líder volta. **Evoluir sozinho**
   (Ajustes) desligado: o bicho fica na forma atual com ▲ (na faixa e na EQUIPE) e você evolui pelo botão
   EVOLUIR no STATUS ou na EQUIPE, escolhendo o caminho quando tem mais de um. Durante a luta (com
   selvagem em campo) não dá pra evoluir nem usar pedra/Doce Raro; a evolução por XP da batalha acontece
@@ -131,7 +132,9 @@ que só caem de batalhas (2,5% por vitória, nas zonas indicadas, até achar tod
 e/ou espécie quem pode aprender. Ao ensinar com 4 golpes, você escolhe qual esquecer ou só guarda o novo.
 
 Golpes de MT com mecânica própria: **Proteger** (bloqueia o turno; repetido falha cada vez mais),
-**Descanso** (HP cheio e dorme 2 turnos) e **Hiper-Raio** (perde o turno seguinte recarregando).
+**Descanso** (HP cheio e dorme 2 turnos) e **Hiper-Raio** (perde o turno seguinte recarregando: balão
+RECARREGANDO…). Golpes com `charge: true` (e um `chargeText`) gastam um turno se preparando, com balão
+dourado e brilho, e saem no turno seguinte sem gastar PP de novo; veja o topo do `moves.js`.
 
 ### Sexo, creche e ovos
 

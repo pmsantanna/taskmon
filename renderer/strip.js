@@ -324,9 +324,16 @@
           break;
         }
         case 'fail': log('Não teve efeito…'); break;
+        case 'charge': // golpe com charge: turno de preparo (brilho amarelo em volta)
+          floater('CARREGANDO', x, ty, '#f8d040', 1.1, 11);
+          bubble(e.who, G.MOVES[e.move].name.toUpperCase(), { accent: '#e0a040', color: '#f8d040', life: 1.1 });
+          sim.glow = { who: e.who, t: 0, color: '#f8d040' };
+          log(`${who} ${e.text || 'está concentrando energia'}!`);
+          break;
         case 'cant':
           if (e.why === 'recarga') {
-            floater('...', x, ty, '#a8b0a8', 1.1, 11);
+            floater('RECARGA', x, ty, '#a8b0a8', 1.1, 11);
+            bubble(e.who, 'RECARREGANDO…', { accent: '#6a6f66', color: '#c8ccc4', life: 1.1 });
             log(`${who} precisa recarregar!`);
             break;
           }
@@ -572,12 +579,14 @@
       }
     }
     if (sim.evoAnim) {
-      if ((sim.evoAnim.t += dt) >= EVO_S) {
-        const a = sim.evoAnim;
-        sim.evoAnim = null;
+      const a = sim.evoAnim;
+      a.t += dt;
+      if (a.t >= EVO_S && !a.done) { // fim da animação: parabéns e o bicho novo fica um pouco à mostra
+        a.done = true;
         toast(`Parabéns! ${G.SPECIES[a.from].name} evoluiu para ${G.SPECIES[a.to].name}!`, 4, { kind: 'success' });
         save(); sync();
       }
+      if (a.t >= EVO_S + EVO_HOLD) { sim.evoAnim = null; sync(); }
       return;
     }
 
@@ -1357,6 +1366,7 @@
   // Bolinhas de luz giram em volta num plano inclinado (as de trás passam atrás do bicho, as da frente
   // na frente, maiores e mais claras: um 3D de mentira) e explodem pra fora no clarão.
   const EVO_S = 5.4;
+  const EVO_HOLD = 3; // depois da animação, o bicho evoluído fica no lugar do líder mais um tempo
   const evoCanvas = document.createElement('canvas');
   /** Quadro 0 da folha pintado de branco (amount 0..1) numa tela de rascunho; devolve { img, w, h }. */
   function whiteSprite(sheet, amount) {
@@ -1544,7 +1554,15 @@
     drawFrontTufts();
     drawEventFx();
     drawFlyFx(team);
-    if (anim && animX != null) drawEvolution(animX, anim);
+    if (anim && animX != null) {
+      if (anim.t < EVO_S) drawEvolution(animX, anim);
+      else { // mostrando o bicho evoluído, com umas faíscas no começo
+        const evolved = [...state.team, ...state.box].find((x) => x.uid === anim.uid);
+        if (evolved) sprite(evolved.species, evolved.shiny, animX, { dy: (tick >> 2) % 2 === 0 ? -2 : 0 });
+        const k = anim.t - EVO_S;
+        if (k < 1.2 && Math.floor(k * 6) % 2 === 0) { spark(animX + 6, FEET - 52); spark(animX + BOX - 10, FEET - 40); spark(animX + BOX / 2, FEET - 64); }
+      }
+    }
 
     // cápsula voando / balançando no chão / faíscas da captura
     const cp = capsulePos();
@@ -1668,7 +1686,8 @@
       };
     };
     // na tela o líder fica à esquerda do selvagem (andando pra direita) ou à direita (cena espelhada)
-    v.ltag = sim.evoAnim || (sim.phase === 'fly' && (flyHidden() || flyAir(0) > 4)) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
+    const evoShow = sim.evoAnim && sim.evoAnim.t >= EVO_S && [...state.team, ...state.box].find((x) => x.uid === sim.evoAnim.uid);
+    v.ltag = evoShow ? tagOf(evoShow, leadX, sceneFlip ? 'right' : 'left', true) : sim.evoAnim || (sim.phase === 'fly' && (flyHidden() || flyAir(0) > 4)) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
     if (v.ltag) v.ltag.up = canEvolve(lead);
     if (w && !sim.defeated && ['fight', 'throw'].includes(sim.phase)) {
       v.tag = tagOf(w, sim.wildX - lungeOffset('wild'), sceneFlip ? 'left' : 'right', false);
