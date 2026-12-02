@@ -313,7 +313,7 @@
           const up = e.stages > 0;
           if (e.failed) { log(`${G.STAT_LABEL[e.stat]} de ${who} não vai mais ${up ? 'subir' : 'cair'}!`); break; }
           statFx(e.who, up);
-          floater(`${STAT_SHORT[e.stat].toUpperCase()}${up ? '↑' : '↓'}${Math.abs(e.stages) > 1 ? (up ? '↑' : '↓') : ''}`, x, ty, up ? '#8ac25a' : '#e06a52', 1.1, 11);
+          floater(`${(STAT_SHORT[e.stat] || e.stat).toUpperCase()}${up ? '↑' : '↓'}${Math.abs(e.stages) > 1 ? (up ? '↑' : '↓') : ''}`, x, ty, up ? '#8ac25a' : '#e06a52', 1.1, 11);
           log(`${G.STAT_LABEL[e.stat]} de ${who} ${up ? 'subiu' : 'caiu'}${Math.abs(e.stages) > 1 ? ' muito' : ''}!`);
           break;
         }
@@ -345,6 +345,13 @@
         case 'wake': log(`${who} acordou!`); break;
         case 'heal': floater(`+${e.amount}`, x, y, '#8ac25a'); log(e.drain ? `${who} sugou energia!` : `${who} recuperou HP!`); break;
         case 'recoil': floater(`-${e.amount}`, x, y, '#e06a52'); log(`${who} sofreu o impacto do golpe!`); break;
+        case 'seed': floater('SEMENTE', x, ty, '#8ac25a', 1.1, 11); log(`Uma semente foi plantada em ${who}!`); break;
+        case 'seedDrain': {
+          floater(`-${e.amount}`, x, y, '#8ac25a');
+          if (e.healed > 0) floater(`+${e.healed}`, posOf(e.by), y, '#8ac25a');
+          log(`A semente sugou a energia de ${who}!`);
+          break;
+        }
         case 'residual': {
           floater(`-${e.amount}`, x, y, G.STATUS[e.status].color);
           log(`${who} sofre com ${e.status === 'queimadura' ? 'a queimadura' : 'o veneno'}!`);
@@ -361,7 +368,7 @@
     const act = sim.queue.shift();
     let events;
     if (act.end) {
-      events = [...G.endOfTurn(sim.bl), ...G.endOfTurn(sim.bw)];
+      events = [...G.endOfTurn(sim.bl, sim.bw), ...G.endOfTurn(sim.bw, sim.bl)];
       if (!events.length) return 0.15;
     } else {
       const [att, def] = act.who === 'lead' ? [sim.bl, sim.bw] : [sim.bw, sim.bl];

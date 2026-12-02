@@ -134,7 +134,8 @@ e/ou espécie quem pode aprender. Ao ensinar com 4 golpes, você escolhe qual es
 Golpes de MT com mecânica própria: **Proteger** (bloqueia o turno; repetido falha cada vez mais),
 **Descanso** (HP cheio e dorme 2 turnos) e **Hiper-Raio** (perde o turno seguinte recarregando: balão
 RECARREGANDO…). Golpes com `charge: true` (e um `chargeText`) gastam um turno se preparando, com balão
-dourado e brilho, e saem no turno seguinte sem gastar PP de novo; veja o topo do `moves.js`.
+dourado e brilho, e saem no turno seguinte sem gastar PP de novo. Golpes com `seed` plantam uma semente
+que suga o alvo no fim de cada turno e cura quem usou (planta é imune); veja o topo do `moves.js`.
 
 ### Sexo, creche e ovos
 

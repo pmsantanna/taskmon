@@ -777,6 +777,7 @@
       protecting: false,
       protectChain: 0,
       mustRecharge: false,
+      seeded: 0, // golpe com seed: fração do HP que a semente suga no fim de cada turno (0 = sem semente)
       charging: null, // golpe com charge: id do golpe que está carregando (sai no próximo turno)
     };
   }
@@ -842,6 +843,7 @@
 
   function applyStages(target, changes, ev) {
     for (const [stat, delta] of Object.entries(changes)) {
+      if (!STAGES.includes(stat)) continue; // atributo sem estágio de batalha (ex.: hp): ignora
       const before = target.stages[stat];
       target.stages[stat] = clamp(before + delta, -6, 6);
       ev.push({
@@ -1044,6 +1046,13 @@
         if (e.stat) applyStages(e.target === 'self' ? att : def, e.stat, ev);
       }
     } else {
+      if (m.seed) { // semente: o alvo perde um pouco de HP no fim de cada turno e quem usou recupera
+        if (def.seeded || typesOf(def.c).includes('planta')) ev.push({ kind: 'fail', who: def.side });
+        else {
+          def.seeded = m.seed === true ? 1 / 8 : m.seed;
+          ev.push({ kind: 'seed', who: def.side });
+        }
+      }
       if (m.heal) {
         const h = Math.min(maxHp(c) - c.hp, Math.floor(maxHp(c) * m.heal));
         if (h > 0) {
@@ -1071,11 +1080,19 @@
   }
 
   /** Dano de queimadura (1/16) e veneno (1/8) no fim do turno. */
-  function endOfTurn(b) {
+  function endOfTurn(b, foe = null) {
     const ev = [];
     const c = b.c;
     b.protecting = false;
     if (c.hp <= 0) return ev;
+    if (b.seeded && foe && foe.c.hp > 0) { // semente suga quem foi semeado e cura quem semeou
+      const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) * b.seeded)));
+      c.hp -= amount;
+      const healed = Math.min(maxHp(foe.c) - foe.c.hp, amount);
+      foe.c.hp += healed;
+      ev.push({ kind: 'seedDrain', who: b.side, by: foe.side, amount, healed });
+      if (c.hp <= 0) { ev.push({ kind: 'faint', who: b.side }); return ev; }
+    }
     const frac =
       c.status === 'queimadura' ? 1 / 16 : c.status === 'veneno' ? 1 / 8 : 0;
     if (frac) {
@@ -1143,6 +1160,8 @@
         if (m.priority && foe.c.hp / maxHp(foe.c) < 0.2) score *= 1.6;
         if (m.recharge) score *= 0.7;
         if (m.charge) score *= 0.6;
+      } else if (m.seed) {
+        score = foe.seeded || typesOf(foe.c).includes('planta') ? 0 : 50;
       } else if (m.heal) {
         score = hpR < 0.35 ? 140 : hpR < 0.6 ? 55 : 0;
       } else if (m.rest) {

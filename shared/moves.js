@@ -13,6 +13,8 @@
 //   rest       recupera todo o HP e dorme 2 turnos
 //   recharge   depois de acertar, perde o próximo turno recarregando
 //   charge     gasta um turno se preparando e o golpe sai no turno seguinte (sem gastar PP de novo)
+//   seed       semente (golpe de status): o alvo perde essa fração do HP máximo no fim de cada turno e quem
+//              usou recupera o mesmo tanto (seed: true = 1/8). Planta é imune; não acumula.
 //   chargeText o que aparece no turno de preparo, ex.: 'está absorvendo luz' (padrão: 'está concentrando energia')
 //              ex.: { name: 'Raio de Sol', type: 'planta', cat: 'magico', power: 120, acc: 100, pp: 10,
 //                     charge: true, chargeText: 'está absorvendo luz' }
@@ -849,6 +851,85 @@
       crit: 1,
     },
 
+    // Grama
+    leech_seed: {
+      name: 'Semente Sugadora',
+      type: 'planta',
+      cat: 'status',
+      acc: 90,
+      pp: 10,
+      seed: 1 / 8, // suga 1/8 do HP do alvo no fim de cada turno e cura quem usou
+    },
+
+    vine_whip: {
+      name: 'Chicote de Vinha',
+      type: 'planta',
+      cat: 'fisico',
+      power: 45,
+      acc: 100,
+      pp: 25,
+    },
+
+    razor_leaf: {
+      name: 'Folha Navalha',
+      type: 'planta',
+      cat: 'fisico',
+      power: 55,
+      acc: 95,
+      pp: 25,
+      crit: 1,
+    },
+
+    poison_powder: {
+      name: 'Pó Tóxico',
+      type: 'planta',
+      cat: 'status',
+      acc: 75,
+      pp: 15,
+      powder: true,
+      effect: { status: 'veneno' },
+    },
+
+    sleep_powder: {
+      name: 'Pó do Sono',
+      type: 'planta',
+      cat: 'status',
+      acc: 75,
+      pp: 15,
+      powder: true,
+      effect: { status: 'sono' },
+    },
+
+    stun_spore: {
+      name: 'Pó Paralisante',
+      type: 'planta',
+      cat: 'status',
+      acc: 75,
+      pp: 15,
+      powder: true,
+      effect: { status: 'paralisia' },
+    },
+
+    growth: {
+      name: 'Crescimento',
+      type: 'planta',
+      cat: 'status',
+      acc: 100,
+      pp: 20,
+      effect: { stat: { atk: 1, def: 1 }, target: 'self' },
+    },
+
+    solar_beam: {
+      name: 'Raio Solar',
+      type: 'planta',
+      cat: 'magico',
+      power: 120,
+      acc: 100,
+      pp: 10,
+      charge: true, // um turno absorvendo luz, o golpe sai no seguinte
+      chargeText: 'está absorvendo luz',
+    },
+
     // Fogo
     ember: {
       name: 'Brasa',
@@ -1062,6 +1143,10 @@
       );
     if (m.charge)
       out.push('Gasta um turno se preparando; o golpe sai no turno seguinte.');
+    if (m.seed)
+      out.push(
+        `Planta uma semente no alvo: todo turno ela suga ${m.seed === true || Math.abs(m.seed - 1 / 8) < 1e-9 ? '1/8' : pct(m.seed)} do HP dele e cura quem usou. Planta é imune.`,
+      );
     const e = m.effect;
     if (e && e.status) {
       out.push(
