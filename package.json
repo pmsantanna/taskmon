@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "validar": "node tools/validar.js"
   },
   "devDependencies": {
     "electron": "^33.0.0",

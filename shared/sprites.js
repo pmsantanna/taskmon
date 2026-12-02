@@ -363,7 +363,7 @@
     ],
     pal: { k: K, a: '#a8a29e', b: '#f5f5f4', d: '#57534e' },
   };
-  const STONE = { pedra_fogo: ['#f97316', '#fed7aa', '#9a3412'], pedra_agua: ['#3b82f6', '#bfdbfe', '#1e3a8a'], pedra_folha: ['#22c55e', '#bbf7d0', '#14532d'], pedra_trovao: ['#facc15', '#fef9c3', '#854d0e'] };
+  const STONE = { pedra_fogo: ['#f97316', '#fed7aa', '#9a3412'], pedra_agua: ['#3b82f6', '#bfdbfe', '#1e3a8a'], pedra_folha: ['#22c55e', '#bbf7d0', '#14532d'], pedra_trovao: ['#facc15', '#fef9c3', '#854d0e'], pedra_lua: ['#b8b0d8', '#f4f0ff', '#4a3f6a'] };
   for (const [id, [a, b, d]] of Object.entries(STONE)) SPRITES[id] = { from: '_pedra', pal: { k: K, a, b, d } };
 
   // Cápsulas: o mesmo desenho da _capsula com as cores de cada uma (id = o do item no SHOP).

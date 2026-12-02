@@ -1906,6 +1906,7 @@
     'coins <qtd>  - dá moedas',
     'zone <lugar>  - voa pra lá (mesmo bloqueado)',
     'find <texto>  - procura bichos, itens, golpes e lugares',
+    'check  - problemas encontrados no species.js',
     'clear  - limpa o console',
   ];
   function runConsole(line) {
@@ -2012,6 +2013,10 @@
           say(`Voando pra ${z.name}.`);
           break;
         }
+        case 'check': case 'validar':
+          if (!G.SPECIES_WARNINGS.length) say('species.js sem problemas.');
+          else { say(`${G.SPECIES_WARNINGS.length} aviso(s) no species.js:`); G.SPECIES_WARNINGS.forEach((w) => say(`- ${w}`)); }
+          break;
         case 'find': case 'buscar': {
           const n = norm(args.join(' '));
           if (!n) { say('Use: find <texto>'); break; }

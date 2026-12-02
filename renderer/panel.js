@@ -78,7 +78,7 @@
   };
   const darken = (hex, f) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - f)).toString(16).padStart(2, '0')).join('')}`;
   const TYPE_B = Object.fromEntries(Object.entries(TYPE_BASE).map(([t, c]) => [t, darken(c, 0.38)]));
-  const typeBadge = (t) => `<span class="tb" style="background:${TYPE_B[t]}">${G.TYPE_LABEL[t].toUpperCase()}</span>`;
+  const typeBadge = (t) => `<span class="tb" style="background:${TYPE_B[t]}">${(G.TYPE_LABEL[t] || String(t)).toUpperCase()}</span>`;
   /** Um ou dois selos de tipo da espécie (o segundo tipo é opcional, como no original). */
   const typeBadges = (sp) => G.typesOf(sp).map(typeBadge).join('');
   const gender = (c, size = 15) => (c && c.gender ? `<span class="g-${c.gender === 'F' ? 'f' : 'm'}" style="font-size:${size}px;line-height:1">${c.gender === 'F' ? '♀' : '♂'}</span>` : '');
@@ -210,7 +210,7 @@
         }).join('')}
       </div>
       <div class="inset" style="height:74px;flex-shrink:0;padding:9px 12px;display:flex;flex-direction:column;gap:6px;overflow:hidden">
-        ${m ? `<span class="ss gold" style="font-size:11px;line-height:1">${esc(m.name.toUpperCase())} · ${esc(G.TYPE_LABEL[m.type].toUpperCase())} · ${m.cat === 'status' ? 'STATUS' : `POD ${m.power}`} · PREC ${m.acc == null ? '—' : `${m.acc}%`}</span>
+        ${m ? `<span class="ss gold" style="font-size:11px;line-height:1">${esc(m.name.toUpperCase())} · ${esc((G.TYPE_LABEL[m.type] || String(m.type)).toUpperCase())} · ${m.cat === 'status' ? 'STATUS' : `POD ${m.power}`} · PREC ${m.acc == null ? '—' : `${m.acc}%`}</span>
           <p class="prose" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(G.describeMove(ui.move).join(' · '))}</p>` : '<span class="muted">Sem golpes.</span>'}
       </div>
       <div class="inset" style="flex:1;min-height:0;padding:8px 12px;display:flex;flex-direction:column;gap:2px;overflow:hidden">

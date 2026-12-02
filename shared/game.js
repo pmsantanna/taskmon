@@ -200,18 +200,42 @@
   // ---------- Espécies (dados em shared/species.js) ----------
   // atk/def = físico, mag/res = mágico (ataque e defesa especiais), spd = velocidade.
   const SPECIES = {};
+  // Apelidos aceitos no species.js: sem acento, femininos e os nomes em inglês. Tipo desconhecido vira
+  // '???' (misterio) e aparece nos avisos (SPECIES_WARNINGS / comando check / npm run validar).
+  const TYPE_ALIAS = {
+    luta: 'lutador', lutadora: 'lutador', psiquica: 'psiquico', eletrica: 'eletrico', dragon: 'dragao',
+    normal: 'normal', fire: 'fogo', water: 'agua', grass: 'planta', electric: 'eletrico', ice: 'gelo',
+    fighting: 'lutador', poison: 'veneno', ground: 'terra', flying: 'voador', psychic: 'psiquico',
+    bug: 'inseto', rock: 'pedra', ghost: 'fantasma', dark: 'sombrio', steel: 'aco', fairy: 'fada',
+    grama: 'planta', metal: 'aco', fada: 'fada',
+  };
+  // Itens de evolução com nome em inglês -> id do SHOP.
+  const ITEM_ALIAS = { fire_stone: 'pedra_fogo', water_stone: 'pedra_agua', leaf_stone: 'pedra_folha', thunder_stone: 'pedra_trovao', moon_stone: 'pedra_lua' };
+  const SPECIES_WARNINGS = [];
+  const warnSp = (id, msg) => SPECIES_WARNINGS.push(`${id}: ${msg}`);
+  const fixType = (id, t) => {
+    const k = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const v = TYPE_LABEL[k] ? k : TYPE_ALIAS[k];
+    if (!v) { warnSp(id, `tipo "${t}" não existe (vira ???)`); return 'misterio'; }
+    if (v !== t) warnSp(id, `tipo "${t}" lido como "${v}"`);
+    return v;
+  };
   for (const [id, d] of Object.entries(SD.SPECIES)) {
+    const types = (Array.isArray(d.types) && d.types.length ? d.types : ['normal']).slice(0, 2).map((t) => fixType(id, t));
+    if (!Array.isArray(d.types) || !d.types.length) warnSp(id, 'sem types (vira normal)');
+    const base = { hp: 40, atk: 40, def: 40, mag: 40, res: 40, spd: 40, ...(d.base || {}) };
+    for (const k of ['hp', 'atk', 'def', 'mag', 'res', 'spd']) if (!d.base || typeof d.base[k] !== 'number') warnSp(id, `base.${k} faltando (vira 40)`);
     SPECIES[id] = {
-      name: d.name,
-      types: d.types,
-      type: d.types[0],
-      base: d.base,
+      name: d.name || id,
+      types,
+      type: types[0],
+      base,
       xp: d.xp,
       catch: d.catch,
       female: d.female === undefined ? 0.5 : d.female,
       egg: d.egg || ['indefinido'],
       legendary: !!d.legendary,
-      evolutions: d.evolutions || [],
+      evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).map((e) => (e && ITEM_ALIAS[e.item] ? { ...e, item: ITEM_ALIAS[e.item] } : e)).filter(Boolean),
     };
   }
   /** Tipos de uma espécie ou criatura (1 ou 2). */
@@ -397,8 +421,26 @@
     pedra_agua: { name: 'Pedra da Água', price: 1500, evo: true },
     pedra_folha: { name: 'Pedra da Folha', price: 1500, evo: true },
     pedra_trovao: { name: 'Pedra do Trovão', price: 1500, evo: true },
+    pedra_lua: { name: 'Pedra da Lua', price: 1500, evo: true },
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
+
+  // Avisos do species.js (não quebram o jogo, mas algo não vai funcionar como esperado).
+  for (const [id, d] of Object.entries(SD.SPECIES)) {
+    if (!d.dex) warnSp(id, 'sem ficha da Dex (dex)');
+    if (typeof d.catch !== 'number' || d.catch < 0 || d.catch > 1) warnSp(id, `catch "${d.catch}" deveria ser de 0 a 1`);
+    if (typeof d.xp !== 'number') warnSp(id, 'sem xp');
+    for (const e of SPECIES[id].evolutions) {
+      if (!SPECIES[e.to]) warnSp(id, `evolui pra "${e.to}", que não existe`);
+      if (e.item && !SHOP[e.item]) warnSp(id, `item de evolução "${e.item}" não existe na loja (SHOP)`);
+      if (!e.item && e.level == null && !e.temporary) warnSp(id, `evolução pra "${e.to}" sem level nem item (nunca acontece)`);
+    }
+    const missing = new Set();
+    for (const list of Object.values(d.learnset || {})) for (const m of list || []) if (!MOVES[m]) missing.add(m);
+    if (missing.size) warnSp(id, `golpes que não existem no moves.js (ignorados): ${[...missing].join(', ')}`);
+  }
+  if (SPECIES_WARNINGS.length && typeof console !== 'undefined')
+    console.warn(`species.js: ${SPECIES_WARNINGS.length} aviso(s)\n- ${SPECIES_WARNINGS.join('\n- ')}`);
   const BALLS = Object.keys(SHOP).filter((id) => SHOP[id].ball); // na ordem da loja
   const DEFAULT_BALL = 'poke-ball'; // cápsula básica (save novo, compra automática, padrão)
   // ids antigos das cápsulas (saves de antes da troca de nomes) -> ids novos
@@ -2067,6 +2109,7 @@
     SPECIES_ORDER,
     STARTERS,
     ZONES,
+    SPECIES_WARNINGS,
     REGIONS,
     START_ZONE,
     zoneById,

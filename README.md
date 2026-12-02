@@ -291,6 +291,18 @@ posição, monitor) em `%APPDATA%\taskmon\config.json`. Apague os dois pra come�
 
 `node_modules/` e `dist/` ficam fora do git (veja o `.gitignore`).
 
+## Validando os arquivos de dados
+
+`npm run validar` confere o `species.js`, o `moves.js` e o `regions.js` sem abrir o jogo: erro de sintaxe
+(com a linha), **chaves repetidas** (a segunda apaga a primeira sem avisar), tipo que não existe, golpe que
+não existe no `moves.js`, evolução pra espécie que não existe, item de evolução fora da loja, ficha da Dex
+faltando e ligações do mapa quebradas. Os mesmos avisos aparecem no console do devtools e no comando
+`check` do console de testes.
+
+O jogo é tolerante: tipos aceitam apelidos (`luta`, nomes em inglês como `fighting`, `grass`...) e tipo
+desconhecido vira `???`; pedras com nome em inglês (`fire_stone`, `moon_stone`...) viram as da loja;
+golpe que não existe é ignorado.
+
 ## Console de testes
 
 Com o **modo debug** ligado (Ajustes), aparece um console no fim do painel Ajustes (Enter envia, setas

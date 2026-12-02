@@ -52,7 +52,7 @@
       events: [
         { kind: 'pond', liquid: 'agua', chance: 0.15, loot: [['poke-ball', 2], ['dive-ball', 1], ['dusk-ball', 1], ['coins', 3]] },
         { kind: 'item', chance: 0.3, loot: [['dusk-ball', 2], ['poke-ball', 2], ['great-ball', 1.5], ['esforco2', 2], ['coins', 3]] },
-        { kind: 'item', hidden: true, chance: 0.25, loot: [['pedra_trovao', 0.4], ['ima', 0.5], ['pedra_dura', 0.6], ['esforco3', 1], ['ultra-ball', 1], ['coins', 2]] },
+        { kind: 'item', hidden: true, chance: 0.25, loot: [['pedra_trovao', 0.4], ['pedra_lua', 0.4], ['ima', 0.5], ['pedra_dura', 0.6], ['esforco3', 1], ['ultra-ball', 1], ['coins', 2]] },
       ],
     },
     cidade: {
