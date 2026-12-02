@@ -795,6 +795,12 @@
     const opt = (v, l, cur) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${l}</option>`;
     const tg = (cmd, on) => `<button class="tgl2 ${on ? 'on' : 'off'}" data-cmd="${cmd}" aria-pressed="${!!on}">${on ? 'ON' : 'OFF'}</button>`;
     const s = state.settings;
+    // console de testes (só no modo debug): os comandos rodam na faixa, a saída vem em state.consoleLog
+    const consoleBox = s.debug ? `<div class="setrow" style="flex-direction:column;align-items:stretch;gap:6px">
+          <span class="t"><b>Console</b><small>Testes: add, spawn, catch, item, level, move, heal, zone, find... (digite help)</small></span>
+          <div class="conlog" id="conLog">${(state.consoleLog || []).slice(-40).map((l) => `<div class="${l.startsWith('>') ? 'ci' : ''}">${esc(l)}</div>`).join('') || '<div class="ci">digite help e Enter</div>'}</div>
+          <div style="display:flex;gap:6px"><input id="conIn" class="conin" type="text" spellcheck="false" autocomplete="off" placeholder="ex.: spawn charmander 5"><button class="tab tab-on" data-cmd="conSend" style="height:30px;padding:0 10px;font-size:12px">ENVIAR</button></div>
+        </div>` : '';
     return `<div class="inset scroll" style="flex:1;min-height:0">
         <div class="setrow"><span class="t"><b>Captura</b><small>Quando lançar cápsulas sozinho (AUTO na faixa)</small></span><select id="catchMode">${Object.entries(G.CATCH_MODES).map(([id, l]) => opt(id, l, s.catchMode)).join('')}</select></div>
         <div class="setrow"><span class="t"><b>Comprar cápsulas sozinho</b><small>Compra 5 quando acabam</small></span>${tg('autoBuy', s.autoBuy)}</div>
@@ -805,6 +811,7 @@
         <div class="setrow"><span class="t"><b>Evoluir sozinho</b><small>Desligado: fica na forma atual com ▲ e você evolui no STATUS</small></span>${tg('autoEvolve', s.autoEvolve !== false)}</div>
         <div class="setrow"><span class="t"><b>Modo debug</b><small>Doce Raro e Pedra Coringa infinitos na mochila${s.debug ? '' : ', multiplicador de XP'}</small></span>${tg('debug', s.debug)}</div>
         ${s.debug ? `<div class="setrow"><span class="t"><b>XP ganho (debug)</b><small>Multiplica a experiência das batalhas</small></span><select id="xpMult">${[1, 2, 5, 10, 100].map((m) => opt(String(m), `${m}×`, String(s.xpMult))).join('')}</select></div>` : ''}
+        ${consoleBox}
         <div class="setrow"><span class="t"><b>Sprites e tiles</b><small>${A.list().length} arquivo(s) customizado(s)</small></span><button class="pk sm" data-cmd="openSprites">PASTA</button><button class="pk sm" data-cmd="reloadSprites">RECARREGAR</button></div>
         <div class="setrow"><span class="t"><b>Estatísticas</b><small>${state.stats.wins} vitórias · ${state.stats.battles} batalhas · ${state.stats.caught} capturas${state.stats.hatched ? ` · ${state.stats.hatched} ovos` : ''}</small></span></div>
         <div class="setrow"><span class="t"><b>Recomeçar</b><small>Apaga todo o progresso</small></span><button class="pk sm red" data-cmd="reset">RECOMEÇAR</button></div>
@@ -946,8 +953,14 @@
     if (KIND === 'topbar') { document.body.innerHTML = viewTopbar(); return; }
     // guarda a rolagem das listas (por posição) pra não pular a cada atualização
     const keep = [...body.querySelectorAll('.scroll')].map((el) => el.scrollTop);
+    const ci = $('conIn'); // console: não perde o que está sendo digitado
+    const conKeep = ci ? { v: ci.value, focus: document.activeElement === ci, a: ci.selectionStart, b: ci.selectionEnd } : null;
     body.innerHTML = (VIEWS[KIND] || viewEquipe)();
     body.querySelectorAll('.scroll').forEach((el, i) => { if (keep[i]) el.scrollTop = keep[i]; });
+    const ci2 = $('conIn');
+    if (ci2 && conKeep) { ci2.value = conKeep.v; if (conKeep.focus) { ci2.focus(); ci2.setSelectionRange(conKeep.a, conKeep.b); } }
+    const cl = $('conLog');
+    if (cl) cl.scrollTop = cl.scrollHeight;
     const cm = $('catchMode');
     if (cm) cm.addEventListener('change', (e) => send({ type: 'catchMode', value: e.target.value }));
     const xm = $('xpMult');
@@ -980,6 +993,7 @@
       case 'close': bridge.windowControl('close'); break;
       case 'closeAll': bridge.windowControl('closeAll'); break;
       case 'pin': bridge.windowControl('pin'); break;
+      case 'conSend': sendConsole(); break;
       case 'mute': store.set('taskmon-mute', !store.get('taskmon-mute', false)); rerender(); break;
       case 'open': bridge.openPanel(d.to); if (modal.open) modal.close(); break;
       case 'select': select(d.uid); break;
@@ -1111,6 +1125,26 @@
     }
   }
   document.addEventListener('click', onClick);
+
+  // Console de testes: Enter envia; setas cima/baixo navegam no histórico. window.cmd('...') no devtools também.
+  const conHist = [];
+  let conPos = 0;
+  function sendConsole(line) {
+    const el = $('conIn');
+    const text = (line ?? (el ? el.value : '')).trim();
+    if (!text) return;
+    send({ type: 'console', line: text });
+    if (conHist[conHist.length - 1] !== text) conHist.push(text);
+    conPos = conHist.length;
+    if (el && line == null) el.value = '';
+  }
+  window.cmd = (line) => sendConsole(line);
+  document.addEventListener('keydown', (e) => {
+    if (e.target.id !== 'conIn') return;
+    if (e.key === 'Enter') { e.preventDefault(); sendConsole(); }
+    else if (e.key === 'ArrowUp' && conHist.length) { e.preventDefault(); conPos = Math.max(0, conPos - 1); e.target.value = conHist[conPos]; }
+    else if (e.key === 'ArrowDown' && conHist.length) { e.preventDefault(); conPos = Math.min(conHist.length, conPos + 1); e.target.value = conHist[conPos] || ''; }
+  });
 
   // Mapa: dica ao passar o mouse num lugar (nome, nível e os bichos da área).
   function mapTip(z) {

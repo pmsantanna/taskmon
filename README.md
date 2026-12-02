@@ -285,7 +285,26 @@ posição, monitor) em `%APPDATA%\taskmon\config.json`. Apague os dois pra come�
 
 `node_modules/` e `dist/` ficam fora do git (veja o `.gitignore`).
 
-## Desenvolvendo no navegador
+## Console de testes
+
+Com o **modo debug** ligado (Ajustes), aparece um console no fim do painel Ajustes (Enter envia, setas
+navegam no histórico). Também dá pra usar `cmd('...')` no devtools do painel ou `__taskmon.cmd('...')`
+no da faixa. Nomes aceitam o id ou o nome, sem acento, e o começo da palavra (`char` = charmander).
+
+| Comando | O que faz |
+|---|---|
+| `add charmander 5` | Coloca no Baú (`shiny` = brilhante, `equipe` = vai pro time se tiver vaga) |
+| `spawn pikachu 10` | Selvagem agora, com captura garantida |
+| `catch on` / `catch off` | Toda captura sai 100% |
+| `item ultra-ball 10` | Itens na mochila |
+| `level 30` | Nível do líder (fica com os 4 golpes mais recentes desse nível) |
+| `move flamethrower 2` | Ensina o golpe ao líder (no slot 2; sem slot, na vaga livre ou no 4) |
+| `moves`, `heal`, `coins 1000` | Golpes do líder, curar a equipe, moedas |
+| `zone mt-moon` | Voa pro lugar (mesmo bloqueado) |
+| `find texto` | Procura bichos, itens, golpes e lugares |
+| `help`, `clear` | Lista os comandos / limpa o console |
+
+
 
 Dá pra mexer no visual sem abrir o Electron: sirva a pasta (`npx serve .`) e abra
 `renderer/strip.html?speed=10` (10× mais rápido) e `renderer/panel.html` em outra aba.

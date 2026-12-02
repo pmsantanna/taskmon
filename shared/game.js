@@ -1558,6 +1558,7 @@
   function addCaught(state, c) {
     if (!c.met || c.met.how === 'antigo') stampMet(c, 'capturado', state.zone);
     delete c.fished;
+    delete c.forceCatch; // console: spawn com captura garantida
     c.hp = maxHp(c);
     afterBattle(c);
     restorePp(c);

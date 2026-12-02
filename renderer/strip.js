@@ -474,7 +474,8 @@
 
   function throwCapsule(item) {
     state.items[item]--;
-    sim.capsule = { item, success: Math.random() < G.catchChance(sim.wild, item, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[sim.wild.species], leadLevel: (G.getLead(state) || {}).level }) };
+    const sure = sim.wild.forceCatch || state.settings.debugCatch; // console: spawn / catch on
+    sim.capsule = { item, success: sure || Math.random() < G.catchChance(sim.wild, item, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[sim.wild.species], leadLevel: (G.getLead(state) || {}).level }) };
     setPhase('throw');
     sync();
   }
@@ -1103,28 +1104,40 @@
   // Depois aparece a plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
   // A ave: ui/fly.png na pasta de sprites (quadros lado a lado, olhando pra direita) ou a pixel art abaixo.
   const FLY = { hop: 0.15, out: 0.85, fadeIn: 0.5, swap: 0.85, fadeOut: 0.95, fadeLen: 0.45, inStart: 0.95, land: 1.6, end: 1.9 };
+  // Ave gordinha, 20×14 (desenho próprio): o contorno, corpo azul-marinho, asa, barriga, olho e bico.
+  const BIRD_PAL = { o: '#0c0e1a', B: '#222a52', M: '#2e3a70', L: '#4a5c9c', b: '#3a4880', w: '#f2f0e6', k: '#0c0e1a', y: '#e8a030', Y: '#b06a20' };
   const BIRD_ROWS = [
     [ // asas pra cima
-      '..k...........',
-      '..kk..........',
-      '...kkk........',
-      '....kkkk...kk.',
-      '..kkkkkkkkkkkd',
-      'kkkkkkkkkkkkk.',
-      '....kkkkkk....',
-      '.....k..k.....',
-      '..............',
+      '......oo............',
+      '.....oLMo...........',
+      '....oLMMo...........',
+      '....oMMMo.....ooo...',
+      '...oLMMMo....oBBBo..',
+      '...oMMMMo...oBBwkBo.',
+      '..oLMMMooooBBBBBBoyy',
+      '.oBMMMoBBBBBBBBBBoYy',
+      'oBBBBBBBBBBBBBBBBo..',
+      'oBBbbbbbbbbbbbBBo...',
+      '.oBBbbbbbbbbbBBo....',
+      '..ooBBBBBBBBBoo.....',
+      '....oooooooo........',
+      '....yy...yy.........',
     ],
     [ // asas pra baixo
-      '..............',
-      '..............',
-      '...........kk.',
-      '..kkkkkkkkkkkd',
-      'kkkkkkkkkkkkk.',
-      '...kkkkkkk....',
-      '...kkkk.k.....',
-      '..kkk.........',
-      '..kk..........',
+      '....................',
+      '....................',
+      '....................',
+      '.............ooo....',
+      '............oBBBo...',
+      '...........oBBwkBo..',
+      '.....ooooooBBBBBBoyy',
+      '...ooBBBBBBBBBBBBoYy',
+      '..oBBBBBBBBBBBBBBo..',
+      '.oBLMMMMbbbbbbBBo...',
+      'oLMMMMMoobbbbBBo....',
+      'oMMMMMo..ooBBBo.....',
+      '.oMMMo....oooo......',
+      '..ooo....yy.yy......',
     ],
   ];
   const birdArt = BIRD_ROWS.map((rows) => {
@@ -1132,8 +1145,8 @@
     c.width = rows[0].length; c.height = rows.length;
     const g = c.getContext('2d');
     rows.forEach((row, y) => [...row].forEach((ch, x) => {
-      if (ch === '.') return;
-      g.fillStyle = ch === 'd' ? '#e0a040' : '#14141a'; // d = bico
+      if (!BIRD_PAL[ch]) return;
+      g.fillStyle = BIRD_PAL[ch];
       g.fillRect(x, y, 1, 1);
     }));
     return c;
@@ -1147,7 +1160,7 @@
       const n = Math.max(1, Math.round(custom.width / custom.height));
       sw = Math.floor(custom.width / n); sh = custom.height; sx = (Math.floor(sim.anim * 10) % n) * sw; src = custom;
     } else { src = birdArt[frame]; sw = src.width; sh = src.height; }
-    const k = Math.max(1, Math.floor(56 / sw)); // ~56 px do design de largura, escala inteira
+    const k = Math.max(1, Math.floor(80 / sw)); // ~80 px do design de largura, escala inteira
     const w = sw * k, h = sh * k;
     ctx.drawImage(src, sx, 0, sw, sh, snap(cx - w / 2), snap(by - h), w, h);
     return { w, h };
@@ -1824,15 +1837,169 @@
     bridge.stripScale(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   // só leitura, pra diagnóstico/testes: o que está embaixo de um ponto da faixa
-  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase };
+  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
   bridge.onPress((p) => {
     if (DRAG_HITS.has(hitTest(p.x, p.y))) startDrag(p.x, p.y);
     else act(p.x, p.y, 'windows');
   });
 
   // ---------- Comandos do painel ----------
+  // ---------- Console de testes (Ajustes > modo debug, ou __taskmon.cmd('...') no devtools) ----------
+  // A saída fica em state.consoleLog (as últimas linhas), que o painel mostra.
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s._'-]/g, '');
+  const findIn = (ids, nameOf, q) => {
+    const n = norm(q);
+    return ids.find((id) => norm(id) === n) || ids.find((id) => norm(nameOf(id)) === n)
+      || ids.find((id) => norm(id).startsWith(n) || norm(nameOf(id)).startsWith(n)) || null;
+  };
+  const findSpecies = (q) => findIn(G.SPECIES_ORDER, (id) => G.SPECIES[id].name, q);
+  const findItem = (q) => findIn([...Object.keys(G.SHOP), ...Object.keys(G.HELD)], (id) => (G.SHOP[id] || G.HELD[id]).name, q);
+  const findMove = (q) => findIn(Object.keys(G.MOVES), (id) => G.MOVES[id].name, q);
+  const CONSOLE_HELP = [
+    'add <bicho> [nv] [shiny] [equipe]  - coloca no Baú (ou na equipe)',
+    'spawn <bicho> [nv] [shiny]  - selvagem agora, captura garantida',
+    'catch on|off  - toda captura sai 100%',
+    'item <item> [qtd]  - ex.: item ultra-ball 10',
+    'level <nv>  - nível do líder (aprende os golpes até lá)',
+    'move <golpe> [1-4]  - ensina ao líder (no lugar do slot)',
+    'moves  - golpes do líder',
+    'heal  - cura a equipe',
+    'coins <qtd>  - dá moedas',
+    'zone <lugar>  - voa pra lá (mesmo bloqueado)',
+    'find <texto>  - procura bichos, itens, golpes e lugares',
+    'clear  - limpa o console',
+  ];
+  function runConsole(line) {
+    const out = [];
+    const say = (t) => out.push(t);
+    const [cmdName, ...args] = String(line || '').trim().split(/\s+/);
+    const c = (cmdName || '').toLowerCase();
+    const lead = G.getLead(state);
+    const flags = (list) => ({ shiny: list.some((a) => /^(shiny|brilhante)$/i.test(a)), team: list.some((a) => /^(equipe|team)$/i.test(a)), num: list.map(Number).find((v) => Number.isFinite(v)) });
+    try {
+      switch (c) {
+        case '': break;
+        case 'help': case 'ajuda': case '?': CONSOLE_HELP.forEach(say); break;
+        case 'clear': state.consoleLog = []; return;
+        case 'add': {
+          const sp = findSpecies(args[0]);
+          if (!sp) { say(`Bicho não encontrado: ${args[0] || '(vazio)'}`); break; }
+          const f = flags(args.slice(1));
+          const cr = G.createCreature(sp, Math.max(1, Math.min(100, f.num || 5)));
+          cr.shiny = f.shiny || cr.shiny;
+          G.stampMet(cr, 'console', state.zone);
+          const toTeam = f.team && state.team.length < G.TEAM_MAX;
+          (toTeam ? state.team : state.box).push(cr);
+          state.dex.seen[sp] = true; state.dex.caught[sp] = true;
+          say(`${name(cr)} nv ${cr.level} foi pro ${toTeam ? 'time' : 'Baú'}.`);
+          break;
+        }
+        case 'spawn': {
+          const sp = findSpecies(args[0]);
+          if (!sp) { say(`Bicho não encontrado: ${args[0] || '(vazio)'}`); break; }
+          if (!state.starterChosen || !lead) { say('Escolha o inicial primeiro.'); break; }
+          const f = flags(args.slice(1));
+          const w = G.createCreature(sp, Math.max(1, Math.min(100, f.num || lead.level)));
+          w.shiny = f.shiny;
+          w.forceCatch = true;
+          state.dex.seen[sp] = true;
+          if (lead.hp <= 0) lead.hp = G.maxHp(lead);
+          sim.event = null; sim.fly = null;
+          endBattle();
+          startEncounter(w);
+          say(`${name(w)} nv ${w.level} apareceu (captura garantida).`);
+          break;
+        }
+        case 'catch': {
+          const on = !/^(off|0|nao|não)$/i.test(args[0] || 'on');
+          state.settings.debugCatch = on;
+          say(`Captura 100%: ${on ? 'LIGADA' : 'desligada'}.`);
+          break;
+        }
+        case 'item': {
+          const id = findItem(args[0]);
+          if (!id) { say(`Item não encontrado: ${args[0] || '(vazio)'}`); break; }
+          const q = Math.max(1, Math.min(999, Number(args[1]) || 1));
+          state.items[id] = (state.items[id] || 0) + q;
+          say(`+${q}× ${(G.SHOP[id] || G.HELD[id]).name}`);
+          break;
+        }
+        case 'level': case 'nivel': {
+          if (!lead) { say('Sem líder.'); break; }
+          const lv = Math.max(1, Math.min(100, Number(args[0]) || lead.level));
+          lead.level = lv; lead.xp = 0;
+          G.ensureMoves(lead);
+          const latest = G.movesUpTo(lead.species, lv).slice(-4); // como um bicho novo nesse nível
+          if (latest.length) G.setMoves(lead, latest);
+          G.restorePp(lead);
+          lead.hp = G.maxHp(lead);
+          say(`${name(lead)} agora está no nv ${lv}: ${lead.moves.map((m) => G.MOVES[m].name).join(', ')}`);
+          break;
+        }
+        case 'move': case 'golpe': {
+          if (!lead) { say('Sem líder.'); break; }
+          const id = findMove(args[0]);
+          if (!id) { say(`Golpe não encontrado: ${args[0] || '(vazio)'}`); break; }
+          G.ensureMoves(lead);
+          if (!lead.known.includes(id)) lead.known.push(id);
+          if (!lead.moves.includes(id)) {
+            const slot = Number(args[1]);
+            if (lead.moves.length < 4 && !slot) lead.moves.push(id);
+            else lead.moves[Math.max(0, Math.min(3, (slot || 4) - 1))] = id;
+          }
+          G.setMoves(lead, lead.moves);
+          G.restorePp(lead);
+          say(`${name(lead)}: ${lead.moves.map((m) => G.MOVES[m].name).join(', ')}`);
+          break;
+        }
+        case 'moves': case 'golpes':
+          if (lead) lead.moves.forEach((m, i) => say(`${i + 1}. ${G.MOVES[m].name} (${m}) · PP ${lead.pp[m]}/${G.MOVES[m].pp}`));
+          break;
+        case 'heal': case 'curar':
+          state.team.forEach((cr) => { cr.hp = G.maxHp(cr); G.afterBattle(cr); G.restorePp(cr); });
+          say('Equipe curada.');
+          break;
+        case 'coins': case 'moedas': {
+          const q = Math.round(Number(args[0]) || 1000);
+          state.coins = Math.max(0, state.coins + q);
+          say(`Moedas: ${state.coins}`);
+          break;
+        }
+        case 'zone': case 'lugar': {
+          const z = G.ZONES.find((zz) => norm(zz.id) === norm(args.join(' ')) || norm(zz.name) === norm(args.join(' ')));
+          if (!z) { say(`Lugar não encontrado: ${args.join(' ')}`); break; }
+          endBattle();
+          startFly(z.id);
+          say(`Voando pra ${z.name}.`);
+          break;
+        }
+        case 'find': case 'buscar': {
+          const n = norm(args.join(' '));
+          if (!n) { say('Use: find <texto>'); break; }
+          const hit = (id, nm) => norm(id).includes(n) || norm(nm).includes(n);
+          const list = (label, ids, nameOf) => {
+            const f = ids.filter((id) => hit(id, nameOf(id))).slice(0, 8);
+            if (f.length) say(`${label}: ${f.map((id) => `${id}${norm(nameOf(id)) !== norm(id) ? ` (${nameOf(id)})` : ''}`).join(', ')}`);
+          };
+          list('Bichos', G.SPECIES_ORDER, (id) => G.SPECIES[id].name);
+          list('Itens', [...Object.keys(G.SHOP), ...Object.keys(G.HELD)], (id) => (G.SHOP[id] || G.HELD[id]).name);
+          list('Golpes', Object.keys(G.MOVES), (id) => G.MOVES[id].name);
+          list('Lugares', G.ZONES.map((z) => z.id), (id) => G.zoneById(id).name);
+          if (!out.length) say('Nada encontrado.');
+          break;
+        }
+        default: say(`Comando desconhecido: ${c}. Digite help.`);
+      }
+    } catch (err) {
+      say(`Erro: ${err.message}`);
+    }
+    state.consoleLog = [...(state.consoleLog || []), `> ${line}`, ...out].slice(-60);
+    save(); sync();
+  }
+
   bridge.onCommand((cmd) => {
     switch (cmd.type) {
+      case 'console': runConsole(cmd.line); break;
       case 'chooseStarter':
         if (G.chooseStarter(state, cmd.species)) {
           toast(`${G.SPECIES[cmd.species].name}, eu escolho você!`, 3);
