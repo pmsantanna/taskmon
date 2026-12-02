@@ -1121,6 +1121,10 @@
   // Depois aparece a plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
   // A ave: ui/fly.png na pasta de sprites (quadros lado a lado, olhando pra direita) ou a pixel art abaixo.
   const FLY = { hop: 0.15, out: 0.85, fadeIn: 0.5, swap: 0.85, fadeOut: 0.95, fadeLen: 0.45, inStart: 0.95, land: 1.6, end: 1.9 };
+  // Voo em orbe (ui/fly_ss.png, squash and stretch): decola amassando/esticando, cruza a tela em alta
+  // velocidade, some no clarão, chega pelo outro lado freando e amassa ao parar. Mais longo que o da ave.
+  const FLY_ORB = { hop: 0, out0: 0.3, out1: 1.35, fadeIn: 0.95, swap: 1.35, fadeOut: 1.5, fadeLen: 0.55, in0: 1.55, in1: 2.5, land: 2.8, end: 3.1 };
+  const flyT = () => (sim.fly && sim.fly.mode === 'orb' ? FLY_ORB : FLY);
   // Ave gordinha, 20×14 (desenho próprio): o contorno, corpo azul-marinho, asa, barriga, olho e bico.
   const BIRD_PAL = { o: '#0c0e1a', B: '#222a52', M: '#2e3a70', L: '#4a5c9c', b: '#3a4880', w: '#f2f0e6', k: '#0c0e1a', y: '#e8a030', Y: '#b06a20' };
   const BIRD_ROWS = [
@@ -1202,7 +1206,7 @@
     const z = G.zoneById(to);
     if (!z) return;
     if (!state.starterChosen || state.settings.collapsed) { arrive(to); return; }
-    sim.fly = { to, t: 0, swapped: false };
+    sim.fly = { to, t: 0, swapped: false, mode: A.image('ui/fly_ss.png') ? 'orb' : 'bird' };
     setPhase('fly');
     log(`${name(G.getLead(state))} voou para ${z.name}.`);
     sync();
@@ -1221,14 +1225,15 @@
     const f = sim.fly;
     if (!f) { setPhase('walk'); flashEl.style.opacity = 0; return; }
     f.t += dt;
-    if (!f.swapped && f.t >= FLY.swap) { f.swapped = true; arrive(f.to); }
+    const T = flyT();
+    if (!f.swapped && f.t >= T.swap) { f.swapped = true; arrive(f.to); }
     const t = f.t;
-    flashEl.style.opacity = t < FLY.fadeIn ? 0 : t < FLY.swap ? (t - FLY.fadeIn) / (FLY.swap - FLY.fadeIn)
-      : t < FLY.fadeOut ? 1 : t < FLY.fadeOut + FLY.fadeLen ? 1 - (t - FLY.fadeOut) / FLY.fadeLen : 0;
-    if (t >= FLY.end) { sim.fly = null; flashEl.style.opacity = 0; setPhase('walk'); sim.encounterAt = nextEncounter(); }
+    flashEl.style.opacity = t < T.fadeIn ? 0 : t < T.swap ? (t - T.fadeIn) / (T.swap - T.fadeIn)
+      : t < T.fadeOut ? 1 : t < T.fadeOut + T.fadeLen ? 1 - (t - T.fadeOut) / T.fadeLen : 0;
+    if (t >= T.end) { sim.fly = null; flashEl.style.opacity = 0; setPhase('walk'); sim.encounterAt = nextEncounter(); }
   }
   /** A equipe some enquanto é ave. */
-  const flyHidden = () => sim.phase === 'fly' && sim.fly && sim.fly.t >= FLY.hop && sim.fly.t < FLY.land;
+  const flyHidden = () => sim.phase === 'fly' && sim.fly && sim.fly.t >= flyT().hop && sim.fly.t < flyT().land;
   /** Altura extra dos bichos no voo: nenhuma (a troca é no "puf"; deixado pra etiqueta e futuros ajustes). */
   const flyAir = () => 0;
   /** Onde está a ave (centro, pés) ou null quando está fora da tela. */
@@ -1250,18 +1255,65 @@
     }
     return null;
   }
+  /**
+   * Orbe do voo: quadro e posição da frente (x) pelo tempo. sprites.json de ui/fly_ss.png: frames, front (x da
+   * frente no quadro), centerY, takeoff/fly/land (quadros de cada parte), fps e landFps, scale (padrão 2).
+   */
+  function orbState(f) {
+    const T = FLY_ORB, home = leadX + BOX / 2 + 16, t = f.t;
+    const cfg = A.cfgOf('ui/fly_ss.png');
+    const takeoff = cfg.takeoff || [0, 1], fly = cfg.fly || [2, 3, 4], land = cfg.land || [5, 6, 7];
+    const loop = (seq, fps) => seq[Math.floor(t * fps) % seq.length];
+    const fps = cfg.fps || 12;
+    if (t < T.out0) return { x: home, frame: takeoff[Math.min(takeoff.length - 1, Math.floor((t / T.out0) * takeoff.length))], moving: false };
+    if (t < T.out1) { // sai acelerando
+      const k = (t - T.out0) / (T.out1 - T.out0);
+      return { x: home + Math.pow(k, 2.2) * (DW + 160 - home), frame: loop(fly, fps), moving: k > 0.05 };
+    }
+    if (t >= T.in0 && t < T.in1) { // chega freando
+      const k = (t - T.in0) / (T.in1 - T.in0);
+      const start = fieldX0 - 60;
+      return { x: start + (1 - Math.pow(1 - k, 2.4)) * (home - start), frame: loop(fly, fps), moving: k < 0.9 };
+    }
+    if (t >= T.in1 && t < T.land) { // amassa ao parar e volta a ficar redondo
+      const k = (t - T.in1) * (cfg.landFps || 10);
+      return { x: home, frame: land[Math.min(land.length - 1, Math.floor(k))], moving: false };
+    }
+    return null;
+  }
+  function drawOrb(f) {
+    const img = A.image('ui/fly_ss.png');
+    const o = img && orbState(f);
+    if (!o) return;
+    const cfg = A.cfgOf('ui/fly_ss.png');
+    const n = cfg.frames || 8, sw = Math.floor(img.width / n), sh = img.height, k = cfg.scale || 2;
+    const front = (cfg.front ?? sw - 6) * k, cy = (cfg.centerY ?? sh / 2) * k;
+    const y = FEET - 30; // altura do centro do orbe
+    // linhas de velocidade passando pra trás enquanto voa
+    if (o.moving) {
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      for (let i = 0; i < 12; i++) {
+        const len = 18 + (i * 7) % 26;
+        const ly = snap(GROUND_Y - 70 + ((i * 37) % 90));
+        const lx = snap(DW + 100 - ((i * 113 + f.t * 1500) % (DW + 200)));
+        ctx.fillRect(lx, ly, len, 2);
+      }
+    }
+    ctx.drawImage(img, o.frame * sw, 0, sw, sh, snap(o.x - front), snap(y - cy), sw * k, sh * k);
+  }
   /** Puf (troca bicho <-> ave), ave com a sombra, e a plaquinha com o nome do lugar. */
   function drawFlyFx(team) {
     const f = sim.fly;
     if (f && sim.phase === 'fly') {
-      const b = birdPos(f);
+      const b = f.mode === 'orb' ? null : birdPos(f);
+      if (f.mode === 'orb') drawOrb(f);
       if (b) {
         const near = Math.max(0, 1 - (FEET - b.y) / 120); // sombra no chão, menor quanto mais alto
         if (near > 0) footShadow(b.x, FEET, 40 * near, near);
         drawBird(b.x, b.y, G.getLead(state));
       }
       // puf de fumacinha ao virar ave e ao voltar
-      for (const at of [0, FLY.land]) {
+      for (const at of [0, flyT().land]) {
         const k = (f.t - at) / 0.3;
         if (k < 0 || k > 1) continue;
         ctx.globalAlpha = 1 - k;
