@@ -1097,12 +1097,12 @@
   }
 
   // ---------- Voo entre lugares (como o Voar dos portáteis) ----------
-  // O líder dá um pulinho e vira uma ave preta (some a equipe num "puf"). A ave sai voando na horizontal
-  // em arcos (bounce), a janela inteira some num clarão branco, o lugar troca no meio, o clarão some e a
-  // ave chega pelo outro lado, em arcos cada vez menores, pousa e vira a equipe de novo. Depois aparece a
-  // plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
+  // Limpo como nos portáteis: num "puf" a equipe vira uma ave preta, que sai na horizontal num único arco;
+  // o clarão branco (warp) chega no máximo quando ela sai da tela e o lugar troca nesse instante; o clarão
+  // some enquanto a ave entra pelo outro lado, também num arco só, e pousa virando a equipe de novo.
+  // Depois aparece a plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
   // A ave: ui/fly.png na pasta de sprites (quadros lado a lado, olhando pra direita) ou a pixel art abaixo.
-  const FLY = { hop: 0.35, out: 1.35, fadeIn: 0.95, swap: 1.45, fadeOut: 1.55, inStart: 1.7, land: 2.7, end: 3.2 };
+  const FLY = { hop: 0.15, out: 0.85, fadeIn: 0.5, swap: 0.85, fadeOut: 0.95, fadeLen: 0.45, inStart: 0.95, land: 1.6, end: 1.9 };
   const BIRD_ROWS = [
     [ // asas pra cima
       '..k...........',
@@ -1183,34 +1183,28 @@
     if (!f.swapped && f.t >= FLY.swap) { f.swapped = true; arrive(f.to); }
     const t = f.t;
     flashEl.style.opacity = t < FLY.fadeIn ? 0 : t < FLY.swap ? (t - FLY.fadeIn) / (FLY.swap - FLY.fadeIn)
-      : t < FLY.fadeOut ? 1 : t < FLY.fadeOut + 0.45 ? 1 - (t - FLY.fadeOut) / 0.45 : 0;
+      : t < FLY.fadeOut ? 1 : t < FLY.fadeOut + FLY.fadeLen ? 1 - (t - FLY.fadeOut) / FLY.fadeLen : 0;
     if (t >= FLY.end) { sim.fly = null; flashEl.style.opacity = 0; setPhase('walk'); sim.encounterAt = nextEncounter(); }
   }
   /** A equipe some enquanto é ave. */
   const flyHidden = () => sim.phase === 'fly' && sim.fly && sim.fly.t >= FLY.hop && sim.fly.t < FLY.land;
-  /** Pulinho antes de virar ave (só o líder) e quiquezinho ao pousar (a fila em cascata). */
-  function flyAir(i) {
-    const f = sim.fly;
-    if (!f || sim.phase !== 'fly') return 0;
-    if (f.t < FLY.hop) return i === 0 ? snap(Math.sin((f.t / FLY.hop) * Math.PI) * 14) : 0;
-    const k = (f.t - FLY.land - i * 0.06) / 0.3;
-    return k > 0 && k < 1 ? snap(Math.sin(k * Math.PI) * 10) : 0;
-  }
+  /** Altura extra dos bichos no voo: nenhuma (a troca é no "puf"; deixado pra etiqueta e futuros ajustes). */
+  const flyAir = () => 0;
   /** Onde está a ave (centro, pés) ou null quando está fora da tela. */
   function birdPos(f) {
     const home = leadX + BOX / 2, ground = FEET - 4;
-    if (f.t >= FLY.hop && f.t < FLY.out) { // saindo: pra frente, acelerando, em arcos (bounce) e subindo
+    if (f.t >= FLY.hop && f.t < FLY.out) { // saindo: pra frente, acelerando, num arco só
       const k = (f.t - FLY.hop) / (FLY.out - FLY.hop);
-      const x = home + Math.pow(k, 1.7) * (DW + 80 - home);
-      const y = ground - 10 - k * 40 - Math.abs(Math.sin(k * Math.PI * 3.5)) * 26;
+      const x = home + k * k * (DW + 80 - home);
+      const y = ground - 6 - Math.sin(k * Math.PI) * 24 - k * 18;
       return { x, y };
     }
-    if (f.t >= FLY.inStart && f.t < FLY.land) { // chegando: entra por trás, freando, arcos cada vez menores
+    if (f.t >= FLY.inStart && f.t < FLY.land) { // chegando: entra por trás, freando, num arco só, e pousa
       const k = (f.t - FLY.inStart) / (FLY.land - FLY.inStart);
-      const e = 1 - Math.pow(1 - k, 2);
+      const e = 1 - (1 - k) * (1 - k);
       const start = fieldX0 - 80;
       const x = start + e * (home - start);
-      const y = ground - (1 - e) * 50 - Math.abs(Math.sin(k * Math.PI * 3.5)) * 26 * (1 - k);
+      const y = ground - Math.sin(k * Math.PI) * 24 - (1 - k) * 18;
       return { x, y };
     }
     return null;
@@ -1226,8 +1220,8 @@
         drawBird(b.x, b.y);
       }
       // puf de fumacinha ao virar ave e ao voltar
-      for (const at of [FLY.hop, FLY.land]) {
-        const k = (f.t - at) / 0.35;
+      for (const at of [0, FLY.land]) {
+        const k = (f.t - at) / 0.3;
         if (k < 0 || k > 1) continue;
         ctx.globalAlpha = 1 - k;
         ctx.fillStyle = '#f5f2e8';

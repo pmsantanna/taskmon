@@ -209,10 +209,10 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
   - Chances e prêmios: `chance` e `loot: [[id, peso], ...]` de cada evento em `BIOMES` ('coins' = moedas).
   - Evento novo: adicione `{ kind, chance }` em `BIOMES[zona].events` e trate o `kind` no `startEvent`
     do strip.js. A arte dos enfeites fica em `shared/props.js` (grade de pixels, igual às criaturas).
-- **Viajar** é com um voo: o líder pula e vira uma ave preta (`ui/fly.png` na pasta de sprites troca o
-  desenho; quadros lado a lado, olhando pra direita), que sai voando na horizontal em arcos; a janela some
-  num clarão branco, o lugar troca, e a ave chega pelo outro lado, pousa e vira a equipe de novo. Depois
-  aparece a plaquinha com o nome do lugar.
+- **Viajar** é com um voo (~2 s): num "puf" a equipe vira uma ave preta (`ui/fly.png` na pasta de
+  sprites troca o desenho; quadros lado a lado, olhando pra direita), que sai na horizontal num único arco;
+  o clarão branco cobre a janela no instante em que ela sai da tela e o lugar troca ali; o clarão some com
+  a ave chegando pelo outro lado, que pousa e vira a equipe de novo. Depois aparece a plaquinha do lugar.
 - **Painéis** = janelas soltas de 470×660 (arraste pelo título; encolhem se não couberem acima da faixa):
   - **STATUS**: folha com NV, EXP e atributos (a lupa mostra genes: IV, esforço e natureza, com o botão
     de usar itens de esforço), os 4 golpes, a descrição do escolhido e o que aprende em breve.
