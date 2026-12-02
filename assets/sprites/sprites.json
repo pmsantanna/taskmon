@@ -36,5 +36,6 @@
   "creatures/nidoqueen.png": { "facing": "left" },
   "creatures/nidoran_m.png": { "facing": "left" },
   "creatures/nidorino.png": { "facing": "left" },
-  "creatures/nidoking.png": { "facing": "left" }
+  "creatures/nidoking.png": { "facing": "left" },
+  "ui/fly.png": { "frames": 4, "fps": 8, "mount": [26, 16] }
 }

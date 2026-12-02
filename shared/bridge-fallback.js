@@ -17,7 +17,7 @@
   function candidates() {
     const G = window.Game;
     const out = ['items/capsula.png', 'items/super.png', 'tiles/default_ground.png', 'tiles/default_bg.png',
-      ...['hud', 'toast', 'card', 'button', 'background', 'coin', 'capsule'].map((n) => `ui/${n}.png`)];
+      ...['hud', 'toast', 'card', 'button', 'background', 'coin', 'capsule', 'fly'].map((n) => `ui/${n}.png`)];
     if (G) {
       G.SPECIES_ORDER.forEach((id) => out.push(`creatures/${id}.png`, `creatures/${id}_shiny.png`));
       (G.REGIONS || []).forEach((r) => { if (r.image) out.push(String(r.image).toLowerCase()); });

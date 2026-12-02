@@ -724,12 +724,12 @@
    * caixa de 64 px que começa em x, com os pés em FEET (+dy do pulinho) e sombra no chão.
    * Devolve { w, h } em px do design.
    */
-  function sprite(id, shiny, x, { flip = false, alpha = 1, dy = 0, t = sim.anim, filter = null, fx = null, air = 0 } = {}) {
+  function sprite(id, shiny, x, { flip = false, alpha = 1, dy = 0, t = sim.anim, filter = null, fx = null, air = 0, shadow = true } = {}) {
     const sheet = A.creature(id, shiny);
     const box = sheetBox(sheet), s = spriteScale(sheet);
     const dw = box.w * s, dh = box.h * s, cx = x + BOX / 2;
     // no ar (voo): a sombra fica no chão e encolhe com a altura
-    if (air < 150) footShadow(cx, FEET, dw * Math.max(0.3, 1 - air / 150), alpha * Math.max(0.2, 1 - air / 150));
+    if (shadow && air < 150) footShadow(cx, FEET, dw * Math.max(0.3, 1 - air / 150), alpha * Math.max(0.2, 1 - air / 150));
     const px = snap(cx - dw / 2), py = snap(FEET + dy - air - dh);
     const sx = A.frameAt(sheet, t) * sheet.fw + box.x;
     ctx.save();
@@ -1169,17 +1169,28 @@
     return c;
   });
   /** Desenha a ave com o centro dos pés em (cx, by). */
-  function drawBird(cx, by) {
+  // ui/fly.png (sprites.json): frames, fps, scale (padrão 2 = 1 pixel de arte em 2 px) e mount: [x, y] no
+  // quadro onde ficam os pés de quem monta (ou uma lista [x, y] por quadro). Com mount, o líder vai montado.
+  function drawBird(cx, by, rider = null) {
     const custom = A.image('ui/fly.png');
-    const frame = Math.floor(sim.anim * 10) % 2;
-    let src, sx = 0, sw, sh;
+    const cfg = custom ? A.cfgOf('ui/fly.png') : {};
+    let src, sx = 0, sw, sh, fi = 0, k;
     if (custom) {
-      const n = Math.max(1, Math.round(custom.width / custom.height));
-      sw = Math.floor(custom.width / n); sh = custom.height; sx = (Math.floor(sim.anim * 10) % n) * sw; src = custom;
-    } else { src = birdArt[frame]; sw = src.width; sh = src.height; }
-    const k = Math.max(1, Math.floor(80 / sw)); // ~80 px do design de largura, escala inteira
+      const n = Math.max(1, cfg.frames || Math.round(custom.width / custom.height));
+      sw = Math.floor(custom.width / n); sh = custom.height;
+      fi = Math.floor(sim.anim * (cfg.fps || 8)) % n; sx = fi * sw; src = custom;
+      k = cfg.scale || 2;
+    } else {
+      fi = Math.floor(sim.anim * 10) % 2; src = birdArt[fi]; sw = src.width; sh = src.height;
+      k = 4; // ave desenhada aqui: ~80 px do design
+    }
     const w = sw * k, h = sh * k;
-    ctx.drawImage(src, sx, 0, sw, sh, snap(cx - w / 2), snap(by - h), w, h);
+    const x0 = snap(cx - w / 2), y0 = snap(by - h);
+    const mount = Array.isArray(cfg.mount) ? (Array.isArray(cfg.mount[0]) ? cfg.mount[fi % cfg.mount.length] : cfg.mount) : null;
+    ctx.drawImage(src, sx, 0, sw, sh, x0, y0, w, h);
+    if (rider && mount) { // quem monta: pés no ponto de montaria, por cima das costas da ave
+      sprite(rider.species, rider.shiny, x0 + mount[0] * k - BOX / 2, { dy: y0 + mount[1] * k - FEET, shadow: false });
+    }
     return { w, h };
   }
   // Clarão da janela inteira (HTML por cima de tudo, até do card).
@@ -1247,7 +1258,7 @@
       if (b) {
         const near = Math.max(0, 1 - (FEET - b.y) / 120); // sombra no chão, menor quanto mais alto
         if (near > 0) footShadow(b.x, FEET, 40 * near, near);
-        drawBird(b.x, b.y);
+        drawBird(b.x, b.y, G.getLead(state));
       }
       // puf de fumacinha ao virar ave e ao voltar
       for (const at of [0, FLY.land]) {
