@@ -442,9 +442,10 @@
       }
       if (e.type === 'learnLater') toast(`${G.SPECIES[c.species].name} pode aprender ${G.MOVES[e.move].name}! Troque no painel.`, 3.5);
       if (e.type === 'evolve') {
-        // na equipe: anima na faixa (o "evoluiu" sai no fim); no Baú: só avisa
-        if (state.team.includes(c)) sim.evoQueue.push({ uid: c.uid, from: e.from, to: e.to, shiny: c.shiny });
-        else toast(`${G.SPECIES[e.from].name} evoluiu para ${G.SPECIES[e.to].name}!`, 4, { kind: 'success' });
+        // anima na faixa, no lugar do líder (o "evoluiu" sai no fim), esteja na equipe ou no Baú.
+        // Transformação temporária (mega, na luta) não para a luta: só avisa.
+        if (e.temporary) toast(`${G.SPECIES[e.from].name} se transformou em ${G.SPECIES[e.to].name}!`, 3, { kind: 'success' });
+        else sim.evoQueue.push({ uid: c.uid, from: e.from, to: e.to, shiny: c.shiny });
       }
     }
   }
@@ -565,7 +566,7 @@
     // evolução: começa quando não tem luta acontecendo e segura o resto do jogo até acabar
     if (!sim.evoAnim && sim.evoQueue.length && sim.phase === 'walk') {
       const q = sim.evoQueue.shift();
-      if (state.team.some((x) => x.uid === q.uid)) {
+      if ([...state.team, ...state.box].some((x) => x.uid === q.uid)) {
         sim.evoAnim = { ...q, t: 0 };
         toast(`O quê? ${G.SPECIES[q.from].name} está evoluindo!`, 3);
       }
@@ -1504,7 +1505,7 @@
     const anim = sim.evoAnim;
     let animX = null;
     team.forEach(({ c, x }, i) => {
-      if (anim && anim.uid === c.uid) { animX = x; return; }
+      if (anim && anim.uid === c.uid) return; // está evoluindo no lugar do líder
       if (flyHidden()) return; // virou ave
       const still = A.creature(c.species, c.shiny).frames > 1;
       const dy = still ? 0 : walking ? ((tick + i + 1) % 2 === 0 ? -2 : 0) : (((tick >> 2) + i + 1) % 2 === 0 ? -2 : 0);
@@ -1513,7 +1514,8 @@
     });
     const animated = A.creature(lead.species, lead.shiny).frames > 1;
     const bob = animated || resting ? 0 : walking || sim.phase === 'caught' ? (tick % 2 === 0 ? -2 : 0) : ((tick >> 2) % 2 === 0 ? -2 : 0);
-    if (anim && anim.uid === lead.uid) animX = leadX;
+    // quem está evoluindo vira o "líder" na faixa durante a animação (o líder de verdade some até acabar)
+    if (anim) animX = leadX;
     else if (!flyHidden()) sprite(lead.species, lead.shiny, leadX + lungeOffset('lead'), {
       dy: bob, alpha: resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1, fx: sim.statFx.lead, air: flyAir(0),
     });
@@ -1666,7 +1668,7 @@
       };
     };
     // na tela o líder fica à esquerda do selvagem (andando pra direita) ou à direita (cena espelhada)
-    v.ltag = (sim.evoAnim && sim.evoAnim.uid === lead.uid) || (sim.phase === 'fly' && (flyHidden() || flyAir(0) > 4)) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
+    v.ltag = sim.evoAnim || (sim.phase === 'fly' && (flyHidden() || flyAir(0) > 4)) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
     if (v.ltag) v.ltag.up = canEvolve(lead);
     if (w && !sim.defeated && ['fight', 'throw'].includes(sim.phase)) {
       v.tag = tagOf(w, sim.wildX - lungeOffset('wild'), sceneFlip ? 'left' : 'right', false);

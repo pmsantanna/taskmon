@@ -85,7 +85,8 @@ npm run dist   # sai em dist/Taskmon x.y.z.exe, não precisa instalar
   item segurado, zona, dia/noite); com mais de uma, o bicho ramifica. Gotinha vira Maré no NV16 ou
   Tempestade com a Pedra do Trovão; Brotinho vira Ipê de dia ou Dama-da-Noite de noite.
 - **Evolução animada** na faixa: o bicho fica branco, a forma antiga e a nova alternam cada vez mais
-  rápido, clarão, e a forma nova aparece, com bolinhas de luz girando em volta. **Evoluir sozinho**
+  rápido, clarão, e a forma nova aparece, com bolinhas de luz girando em volta. Quem evolui (da equipe
+  ou do Baú) toma o lugar do líder na faixa durante a animação e o líder volta no fim. **Evoluir sozinho**
   (Ajustes) desligado: o bicho fica na forma atual com ▲ (na faixa e na EQUIPE) e você evolui pelo botão
   EVOLUIR no STATUS ou na EQUIPE, escolhendo o caminho quando tem mais de um. Durante a luta (com
   selvagem em campo) não dá pra evoluir nem usar pedra/Doce Raro; a evolução por XP da batalha acontece
