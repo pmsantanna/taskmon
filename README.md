@@ -216,12 +216,7 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
     do strip.js. A arte dos enfeites fica em `shared/props.js` (grade de pixels, igual às criaturas).
 - **Viajar** é com um voo (~2 s): num "puf" o líder monta no gavião (`assets/sprites/ui/fly.png`, 4 quadros
   de 52×40; no `sprites.json`: `frames`, `fps`, `scale` e `mount: [x, y]`, onde ficam os pés de quem monta;
-  a versão colorida está em `_exemplos/ui/fly_colorido.png`), que sai na horizontal num único arco.
-  Com `ui/fly_ss.png` (orbe com squash and stretch, padrão agora) o voo fica mais longo (~3 s): o líder vira
-  o orbe, que amassa/estica na decolagem, cruza a tela esticado com linhas de velocidade, some no clarão,
-  chega freando pelo outro lado e amassa ao parar (quadros de cada parte no `sprites.json`: `takeoff`,
-  `fly`, `land`, `fps`, `landFps`, `front`, `centerY`). Apague/renomeie o `fly_ss.png` pra voltar ao gavião.
-  Em ambos:
+  a versão colorida está em `_exemplos/ui/fly_colorido.png`), que sai na horizontal num único arco;
   o clarão branco cobre a janela no instante em que ela sai da tela e o lugar troca ali; o clarão some com
   a ave chegando pelo outro lado, que pousa e vira a equipe de novo. Depois aparece a plaquinha do lugar.
 - **Painéis** = janelas soltas de 470×660 (arraste pelo título; encolhem se não couberem acima da faixa):

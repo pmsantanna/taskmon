@@ -37,6 +37,5 @@
   "creatures/nidoran_m.png": { "facing": "left" },
   "creatures/nidorino.png": { "facing": "left" },
   "creatures/nidoking.png": { "facing": "left" },
-  "ui/fly.png": { "frames": 4, "fps": 8, "mount": [26, 16] },
-  "ui/fly_ss.png": { "frames": 8, "front": 54, "centerY": 15, "takeoff": [0, 1], "fly": [2, 3, 4], "land": [5, 6, 7], "fps": 12, "landFps": 10 }
+  "ui/fly.png": { "frames": 4, "fps": 8, "mount": [26, 16] }
 }
