@@ -957,22 +957,101 @@
   const drawProps = (layer) => { for (const { p, sx } of visible(layer)) drawProp(p, sx, BASE[layer]); };
 
   /** Poça de pixel (água ou lava): elipse achatada com borda, brilho que corre e bolhas na lava. */
+  // Poça em pixel art (linhas de 2 px = 1 pixel de arte), vista um pouco de cima: elipse achatada.
+  // Água: margem de terra e grama, borda molhada, fundo mais escuro no meio, faixa clara atrás (o céu
+  // refletido), linhas de reflexo que balançam devagar, cintilações e às vezes uma vitória-régia.
+  // Lava: crosta escura, borda incandescente, centro mais quente, veios brilhando e bolhas estourando.
   const POND_Y = FEET + 6;
+  const POND_PAL = {
+    agua: { shore: '#5a4630', grass: '#4a9440', wet: '#24406a', base: '#3f70b8', deep: '#2f5a9c', sky: '#7aa8e6', hi: '#d8eeff' },
+    lava: { shore: '#2a1614', grass: '#4a2a24', wet: '#a83028', base: '#e05830', deep: '#f8a040', sky: '#c43c22', hi: '#fff0a0' },
+  };
+  /** Preenche uma elipse em linhas de 2 px; rowFn(y, half) pode trocar a cor de cada linha. */
+  function pixelEllipse(cx, cy, rx, ry, color, rowFn = null) {
+    for (let y = -ry; y < ry; y += 2) {
+      const yy = y + 1; // meio da linha
+      const half = snap(rx * Math.sqrt(Math.max(0, 1 - (yy * yy) / (ry * ry))));
+      if (half <= 0) continue;
+      ctx.fillStyle = rowFn ? rowFn(y, half) || color : color;
+      ctx.fillRect(snap(cx - half), cy + y, half * 2, 2);
+    }
+  }
+  /** Meia largura da água na linha y (pra os reflexos não saírem da poça). */
+  const pondHalf = (rx, ry, y) => rx * Math.sqrt(Math.max(0, 1 - ((y + 1) * (y + 1)) / (ry * ry)));
   function drawPond(e, sx) {
     const lava = e.liquid === 'lava';
-    const C = lava ? { rim: '#4a2420', base: '#e05830', mid: '#f8a040', hi: '#f8e070' } : { rim: '#2a4a6a', base: '#4a7ac0', mid: '#6a9ae0', hi: '#c8e4ff' };
-    const rx = e.w / 2, ry = 6, cx = sx + rx;
-    for (let y = -ry; y <= ry; y += 2) { // linhas de 2 px (1 pixel de arte)
-      const half = snap(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry))));
-      if (half <= 0) continue;
-      ctx.fillStyle = C.rim; ctx.fillRect(snap(cx - half - 2), POND_Y + y, half * 2 + 4, 2);
-      ctx.fillStyle = y < -2 ? C.mid : C.base; ctx.fillRect(snap(cx - half), POND_Y + y, half * 2, 2);
+    const C = POND_PAL[lava ? 'lava' : 'agua'];
+    const rx = snap(e.w / 2), ry = 8, cx = snap(sx + rx), cy = POND_Y;
+    const t = sim.anim, seed = e.roll || 0.5;
+    // margem: terra com uns tufos de grama em cima, depois a borda molhada
+    pixelEllipse(cx, cy, rx + 6, ry + 4, C.shore);
+    ctx.fillStyle = C.grass;
+    for (let k = 0; k < 5; k++) {
+      const gx = snap(cx - rx + ((k * 37 + seed * 50) % (rx * 2)));
+      ctx.fillRect(gx, cy - ry - 4, 4, 2); ctx.fillRect(gx + 2, cy - ry - 6, 2, 2);
     }
-    // brilho correndo
-    const k = (sim.anim * 0.5 + e.x * 0.01) % 1;
-    ctx.fillStyle = C.hi;
-    ctx.fillRect(snap(cx - rx * 0.6 + k * rx * 1.2), POND_Y - 2, 6, 2);
-    if (lava && Math.floor(sim.anim * 2 + e.x) % 3 === 0) { ctx.fillRect(snap(cx - rx * 0.3), POND_Y, 4, 2); ctx.fillRect(snap(cx + rx * 0.4), POND_Y - 2, 2, 2); }
+    pixelEllipse(cx, cy, rx + 2, ry + 2, C.wet);
+    // água: faixa clara atrás (céu refletido), fundo escuro no meio
+    pixelEllipse(cx, cy, rx, ry, C.base, (y) => (y < -ry + 4 ? C.sky : null));
+    pixelEllipse(cx, cy + 2, snap(rx * 0.62), ry - 4, C.deep);
+    if (!lava) {
+      // linhas de reflexo balançando (claras, finas, em alturas diferentes)
+      ctx.fillStyle = C.hi;
+      for (let k = 0; k < 4; k++) {
+        const y = -ry + 4 + k * 3 - (k * 3) % 2; // linhas pares
+        const half = pondHalf(rx, ry, y) - 6;
+        if (half < 6) continue;
+        const len = snap(6 + ((k * 5 + seed * 9) % 3) * 4);
+        const off = Math.sin(t * 0.9 + k * 1.9 + seed * 6) * (half - len / 2);
+        ctx.globalAlpha = 0.35 + 0.25 * ((Math.sin(t * 1.7 + k) + 1) / 2);
+        ctx.fillRect(snap(cx + off - len / 2), cy + y, len, 2);
+      }
+      ctx.globalAlpha = 1;
+      // cintilação: um pixel branco que pisca em lugares diferentes
+      const tw = Math.floor(t * 1.5 + seed * 10);
+      if (tw % 3 !== 2) {
+        const r = ((tw * 9301 + 49297) % 233280) / 233280;
+        const y = snap(-ry + 4 + r * (ry * 2 - 8));
+        const half = pondHalf(rx, ry, y) - 4;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(snap(cx + (r * 2 - 1) * half), cy + y, 2, 2);
+      }
+      // vitória-régia (em metade das poças), boiando de leve, com florzinha às vezes
+      if (seed < 0.5) {
+        const lx = snap(cx + (seed < 0.25 ? -1 : 1) * rx * 0.45), ly = snap(cy + 2 + Math.sin(t * 1.2 + seed * 7) * 1);
+        ctx.fillStyle = '#3f8a3a'; ctx.fillRect(lx - 4, ly, 10, 2); ctx.fillRect(lx - 2, ly - 2, 6, 2);
+        ctx.fillStyle = '#6ab84a'; ctx.fillRect(lx - 2, ly, 4, 2);
+        ctx.fillStyle = C.base; ctx.fillRect(lx + 2, ly - 2, 2, 2); // a fenda da folha
+        if (seed < 0.2) { ctx.fillStyle = '#f0a0c0'; ctx.fillRect(lx, ly - 4, 2, 2); }
+      }
+    } else {
+      // veios brilhando que andam devagar
+      ctx.fillStyle = C.hi;
+      for (let k = 0; k < 3; k++) {
+        const y = -ry + 6 + k * 4;
+        const half = pondHalf(rx, ry, y) - 6;
+        if (half < 4) continue;
+        const off = Math.sin(t * 0.6 + k * 2.3 + seed * 5) * half * 0.7;
+        ctx.globalAlpha = 0.5 + 0.3 * Math.sin(t * 2 + k);
+        ctx.fillRect(snap(cx + off - 4), cy + y, 8, 2);
+      }
+      ctx.globalAlpha = 1;
+      // bolhas: crescem e estouram em pontos diferentes
+      for (let k = 0; k < 2; k++) {
+        const ph = (t * 0.7 + k * 0.5 + seed) % 1;
+        const n = Math.floor(t * 0.7 + k * 0.5 + seed);
+        const r = ((n * 7919 + k * 104729) % 1000) / 1000;
+        const bx = snap(cx + (r * 2 - 1) * rx * 0.55), by = snap(cy - 2 + r * 4);
+        ctx.fillStyle = '#fff0a0';
+        if (ph < 0.6) ctx.fillRect(bx, by, ph < 0.3 ? 2 : 4, ph < 0.3 ? 2 : 4);
+        else if (ph < 0.8) { ctx.fillRect(bx - 2, by, 2, 2); ctx.fillRect(bx + 4, by, 2, 2); ctx.fillRect(bx + 2, by - 2, 2, 2); }
+      }
+      // calor: um brilho fraquinho em cima da poça
+      ctx.globalAlpha = 0.12 + 0.05 * Math.sin(t * 3);
+      ctx.fillStyle = '#f8a040';
+      ctx.fillRect(cx - rx, cy - ry - 8, rx * 2, 6);
+      ctx.globalAlpha = 1;
+    }
   }
   const drawPonds = () => { for (const { e, sx } of visibleEvents()) if (e.kind === 'pond') drawPond(e, sx); };
 
@@ -1109,6 +1188,16 @@
     for (let i = 1; i < n; i++) {
       const k = i / n;
       ctx.fillRect(snap(tipX + (bx - tipX) * k), snap(tipY + (by - tipY) * k + Math.sin(Math.PI * k) * 6), 2, 2);
+    }
+    if (cast >= 1 && ev.liquid !== 'lava') { // ondinhas saindo da boia
+      ctx.fillStyle = '#d8eeff';
+      for (let k = 0; k < 2; k++) {
+        const ph = (sim.anim * 0.8 + k * 0.5) % 1, r = 4 + ph * 14;
+        ctx.globalAlpha = 0.6 * (1 - ph);
+        ctx.fillRect(snap(bx + 2 - r), snap(POND_Y - 2), 4, 2); ctx.fillRect(snap(bx + 2 + r - 4), snap(POND_Y - 2), 4, 2);
+        ctx.fillRect(snap(bx + 2 - r * 0.6), snap(POND_Y + 0), 4, 2); ctx.fillRect(snap(bx + 2 + r * 0.6 - 4), snap(POND_Y + 0), 4, 2);
+      }
+      ctx.globalAlpha = 1;
     }
     ctx.fillStyle = '#e83a3a'; ctx.fillRect(snap(bx), snap(by - 2), 4, 2); // boia
     ctx.fillStyle = '#f5f5f4'; ctx.fillRect(snap(bx), snap(by), 4, 2);
