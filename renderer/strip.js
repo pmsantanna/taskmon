@@ -983,7 +983,7 @@
     const tw = Math.floor(sim.anim * 2.5 + e.roll * 4) % 4; // brilho piscando
     if (!e.hidden) {
       const sheet = A.item(G.DEFAULT_BALL), box = sheetBox(sheet);
-      const kk = box.h <= 12 ? 2 : 20 / box.h; // pixel de arte = 2 px do design
+      const kk = box.h <= 7 ? 2 : 14 / box.h; // ~14 px de altura (pixel art pequena: 2 px por pixel de arte)
       const w = box.w * kk, h = box.h * kk;
       const x = snap(cx - w / 2), y = snap(ITEM_Y - h - lift);
       if (!lift) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(x + 2, ITEM_Y - 2, w - 4, 2); } // sombra

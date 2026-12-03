@@ -21,6 +21,7 @@
     if (G) {
       G.SPECIES_ORDER.forEach((id) => out.push(`creatures/${id}.png`, `creatures/${id}_shiny.png`));
       (G.REGIONS || []).forEach((r) => { if (r.image) out.push(String(r.image).toLowerCase()); });
+      Object.keys(G.SHOP || {}).forEach((id) => out.push(`items/${id}.png`)); // cápsulas, pedras...
       G.ZONES.forEach((z) => out.push(`tiles/${z.id}_ground.png`, `tiles/${z.id}_bg.png`, `tiles/${z.biome}_ground.png`, `tiles/${z.biome}_bg.png`));
     }
     return out;
