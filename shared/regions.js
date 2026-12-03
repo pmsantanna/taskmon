@@ -55,7 +55,7 @@
     },
     { id: 'regiao2', name: 'Região 2', locked: true }, // à direita da Região 1 no mapa
     // Região de referência com um exemplo de cada recurso (embaixo da Região 1). Apague quando não precisar.
-    { id: 'exemplos', name: 'Exemplos', locked: false, area: [0, 24, 32, 45] },
+    // { id: 'exemplos', name: 'Exemplos', locked: false, area: [0, 24, 32, 45] },
   ];
 
   const ZONES = [
@@ -719,160 +719,160 @@
     // A area dessa região foi definida à mão lá em REGIONS: [0, 24, 32, 45].
 
     // Cidades: quadrados, sem selvagens. label = lado do nome ('right' é o padrão).
-    {
-      id: 'ex_cidade',
-      name: 'Cidade',
-      region: 'exemplos',
-      kind: 'cidade',
-      at: [6, 29],
-      label: 'up', // nome em cima
-    },
-    {
-      id: 'ex_vila',
-      name: 'Vila',
-      region: 'exemplos',
-      kind: 'cidade',
-      at: [6, 38],
-      label: 'left', // nome à esquerda
-    },
-    {
-      id: 'ex_porto',
-      name: 'Porto',
-      region: 'exemplos',
-      kind: 'cidade',
-      at: [17, 29],
-      label: 'up',
-      // ligação com curva: passa pelos pontos do via (cada trecho reto) até chegar no Alto
-      links: [
-        {
-          to: 'ex_alto',
-          via: [
-            [20, 29],
-            [20, 33],
-          ],
-        },
-      ],
-    },
-    {
-      id: 'ex_alto',
-      name: 'Alto',
-      region: 'exemplos',
-      kind: 'cidade',
-      at: [26, 33],
-      label: 'right', // nome à direita
-    },
-    {
-      id: 'ex_ilha',
-      name: 'Ilha',
-      region: 'exemplos',
-      kind: 'cidade',
-      at: [21, 42],
-      label: 'down', // nome embaixo
-      links: ['ex_vulcao'], // ligação simples: um L (anda na horizontal e depois sobe até o vulcão)
-    },
+    // {
+    //   id: 'ex_cidade',
+    //   name: 'Cidade',
+    //   region: 'exemplos',
+    //   kind: 'cidade',
+    //   at: [6, 29],
+    //   label: 'up', // nome em cima
+    // },
+    // {
+    //   id: 'ex_vila',
+    //   name: 'Vila',
+    //   region: 'exemplos',
+    //   kind: 'cidade',
+    //   at: [6, 38],
+    //   label: 'left', // nome à esquerda
+    // },
+    // {
+    //   id: 'ex_porto',
+    //   name: 'Porto',
+    //   region: 'exemplos',
+    //   kind: 'cidade',
+    //   at: [17, 29],
+    //   label: 'up',
+    //   // ligação com curva: passa pelos pontos do via (cada trecho reto) até chegar no Alto
+    //   links: [
+    //     {
+    //       to: 'ex_alto',
+    //       via: [
+    //         [20, 29],
+    //         [20, 33],
+    //       ],
+    //     },
+    //   ],
+    // },
+    // {
+    //   id: 'ex_alto',
+    //   name: 'Alto',
+    //   region: 'exemplos',
+    //   kind: 'cidade',
+    //   at: [26, 33],
+    //   label: 'right', // nome à direita
+    // },
+    // {
+    //   id: 'ex_ilha',
+    //   name: 'Ilha',
+    //   region: 'exemplos',
+    //   kind: 'cidade',
+    //   at: [21, 42],
+    //   label: 'down', // nome embaixo
+    //   links: ['ex_vulcao'], // ligação simples: um L (anda na horizontal e depois sobe até o vulcão)
+    // },
 
-    // Rotas como caminho (path): de um ponto a outro, cada trecho reto. Liga as cidades sem precisar de links.
-    {
-      id: 'ex_rota1',
-      name: 'Rota Reta',
-      badge: '1', // selo com o número no meio do caminho
-      region: 'exemplos',
-      kind: 'rota',
-      path: [
-        [6, 38],
-        [6, 29],
-      ], // só 2 pontos: reta
-      unlock: 1,
-      levels: [2, 6],
-      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
-      label: 'left', // sem label, rota em pé mostra o nome do lado direito
-    },
-    {
-      id: 'ex_rota2',
-      name: 'Rota Curva',
-      badge: '2', // selo com o número no meio do caminho
-      region: 'exemplos',
-      kind: 'rota',
-      path: [
-        [6, 29],
-        [9, 29],
-        [9, 27],
-        [13, 27],
-        [13, 29],
-        [17, 29],
-      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
-      unlock: 1,
-      levels: [4, 9],
-      pool: {},
-    },
-    {
-      id: 'ex_mar',
-      name: 'Rota do Mar',
-      badge: '3', // selo com o número no meio do caminho
-      region: 'exemplos',
-      kind: 'agua', // rota de água: caminho azul, bioma lago (tem poças pra pescar)
-      path: [
-        [17, 29],
-        [17, 36],
-        [21, 36],
-        [21, 42],
-      ],
-      unlock: 1,
-      levels: [8, 14],
-      pool: {},
-      label: 'left',
-    },
+    // // Rotas como caminho (path): de um ponto a outro, cada trecho reto. Liga as cidades sem precisar de links.
+    // {
+    //   id: 'ex_rota1',
+    //   name: 'Rota Reta',
+    //   badge: '1', // selo com o número no meio do caminho
+    //   region: 'exemplos',
+    //   kind: 'rota',
+    //   path: [
+    //     [6, 38],
+    //     [6, 29],
+    //   ], // só 2 pontos: reta
+    //   unlock: 1,
+    //   levels: [2, 6],
+    //   pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+    //   label: 'left', // sem label, rota em pé mostra o nome do lado direito
+    // },
+    // {
+    //   id: 'ex_rota2',
+    //   name: 'Rota Curva',
+    //   badge: '2', // selo com o número no meio do caminho
+    //   region: 'exemplos',
+    //   kind: 'rota',
+    //   path: [
+    //     [6, 29],
+    //     [9, 29],
+    //     [9, 27],
+    //     [13, 27],
+    //     [13, 29],
+    //     [17, 29],
+    //   ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+    //   unlock: 1,
+    //   levels: [4, 9],
+    //   pool: {},
+    // },
+    // {
+    //   id: 'ex_mar',
+    //   name: 'Rota do Mar',
+    //   badge: '3', // selo com o número no meio do caminho
+    //   region: 'exemplos',
+    //   kind: 'agua', // rota de água: caminho azul, bioma lago (tem poças pra pescar)
+    //   path: [
+    //     [17, 29],
+    //     [17, 36],
+    //     [21, 36],
+    //     [21, 42],
+    //   ],
+    //   unlock: 1,
+    //   levels: [8, 14],
+    //   pool: {},
+    //   label: 'left',
+    // },
 
-    // Lugares (círculos), ligados por links.
-    {
-      id: 'ex_caverna',
-      name: 'Caverna',
-      region: 'exemplos',
-      kind: 'caverna', // bioma caverna (Dusk Ball funciona aqui)
-      at: [10, 34],
-      links: [{ to: 'ex_vila', bend: 'v' }], // L ao contrário: desce primeiro e depois vai pro lado
-      unlock: 1,
-      levels: [10, 16],
-      pool: {},
-      label: 'up',
-    },
-    {
-      id: 'ex_fundo',
-      name: 'Mar Fundo',
-      region: 'exemplos',
-      kind: 'agua', // ponto de água
-      at: [11, 42],
-      links: [{ to: 'ex_vila', water: true }], // ligação de água (azul)
-      unlock: 1,
-      levels: [12, 18],
-      pool: {},
-      label: 'right',
-    },
-    {
-      id: 'ex_lago',
-      name: 'Lago',
-      region: 'exemplos',
-      kind: 'rota',
-      biome: 'lago', // rota em ponto, com o bioma trocado
-      at: [26, 26],
-      links: ['ex_alto'], // mesma coluna: a ligação é uma reta
-      unlock: 1,
-      levels: [6, 12],
-      pool: {},
-      label: 'right', // rota em ponto só mostra o nome se tiver label
-    },
-    {
-      id: 'ex_vulcao',
-      name: 'Vulcão',
-      region: 'exemplos',
-      kind: 'lugar',
-      biome: 'vulcao',
-      at: [29, 38],
-      unlock: 30, // bloqueado até o líder chegar no NV 30 (fica cinza no mapa)
-      levels: [28, 34],
-      pool: {},
-      label: 'up',
-    },
+    // // Lugares (círculos), ligados por links.
+    // {
+    //   id: 'ex_caverna',
+    //   name: 'Caverna',
+    //   region: 'exemplos',
+    //   kind: 'caverna', // bioma caverna (Dusk Ball funciona aqui)
+    //   at: [10, 34],
+    //   links: [{ to: 'ex_vila', bend: 'v' }], // L ao contrário: desce primeiro e depois vai pro lado
+    //   unlock: 1,
+    //   levels: [10, 16],
+    //   pool: {},
+    //   label: 'up',
+    // },
+    // {
+    //   id: 'ex_fundo',
+    //   name: 'Mar Fundo',
+    //   region: 'exemplos',
+    //   kind: 'agua', // ponto de água
+    //   at: [11, 42],
+    //   links: [{ to: 'ex_vila', water: true }], // ligação de água (azul)
+    //   unlock: 1,
+    //   levels: [12, 18],
+    //   pool: {},
+    //   label: 'right',
+    // },
+    // {
+    //   id: 'ex_lago',
+    //   name: 'Lago',
+    //   region: 'exemplos',
+    //   kind: 'rota',
+    //   biome: 'lago', // rota em ponto, com o bioma trocado
+    //   at: [26, 26],
+    //   links: ['ex_alto'], // mesma coluna: a ligação é uma reta
+    //   unlock: 1,
+    //   levels: [6, 12],
+    //   pool: {},
+    //   label: 'right', // rota em ponto só mostra o nome se tiver label
+    // },
+    // {
+    //   id: 'ex_vulcao',
+    //   name: 'Vulcão',
+    //   region: 'exemplos',
+    //   kind: 'lugar',
+    //   biome: 'vulcao',
+    //   at: [29, 38],
+    //   unlock: 30, // bloqueado até o líder chegar no NV 30 (fica cinza no mapa)
+    //   levels: [28, 34],
+    //   pool: {},
+    //   label: 'up',
+    // },
   ];
 
   const api = { REGIONS, ZONES };
