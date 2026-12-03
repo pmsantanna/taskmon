@@ -41,7 +41,7 @@ npm run dist:portatil     # só o portátil:   dist/Taskmon-Portatil-x.y.z.exe (
 O **instalador** é um assistente completo (NSIS Modern UI 2), em português e com a arte do jogo:
 boas-vindas, instalar só pra você ou pra todos os usuários, escolher a pasta, progresso e conclusão com
 "Abrir o Taskmon agora". Cria atalhos na área de trabalho e no Menu Iniciar e aparece em Adicionar/Remover
-Programas. O desinstalador avisa que o progresso fica guardado em `%APPDATA%\taskmon` (não apaga o save).
+Programas; os atalhos apontam direto pro ícone do jogo (`resources\icon.ico`). O desinstalador avisa que o progresso fica guardado em `%APPDATA%\taskmon` (não apaga o save).
 
 - Textos das telas: `build/installer.nsh`. Imagens (barra da esquerda 164×314, faixa do topo 150×57 e
   o `icon.ico`): `python tools/arte-instalador.py` refaz tudo a partir do `assets/icon.png` e das texturas.
