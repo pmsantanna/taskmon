@@ -78,7 +78,13 @@
     },
     "portable": {
       "artifactName": "Taskmon-Portatil-${version}.${ext}"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ]
   },
   "dependencies": {
     "koffi": "^2.9.0"

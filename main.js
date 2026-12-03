@@ -2,6 +2,10 @@
 // o ícone da bandeja, cuida do save em disco e carrega os sprites customizados.
 
 const { app, BrowserWindow, screen, Tray, Menu, ipcMain, nativeImage, shell, powerMonitor } = require('electron');
+
+// Mesmo id dos atalhos criados pelo instalador (build.appId): o Windows agrupa a janela com o atalho e
+// usa o ícone dele na barra de tarefas.
+if (process.platform === 'win32') app.setAppUserModelId('dev.pedro.taskmon');
 const path = require('path');
 const fs = require('fs');
 

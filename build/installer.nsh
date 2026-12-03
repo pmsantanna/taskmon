@@ -34,3 +34,23 @@
   !define MUI_WELCOMEPAGE_TEXT "Este assistente vai remover o Taskmon do computador.$\r$\n$\r$\nSeu progresso (save e ajustes) continua guardado em %APPDATA%\taskmon: se instalar de novo, o jogo continua de onde parou. Pra apagar tudo, remova essa pasta depois.$\r$\n$\r$\nClique em Avançar pra continuar."
   !insertmacro MUI_UNPAGE_WELCOME
 !macroend
+
+; ---------- Atalhos com o ícone do jogo ----------
+; O electron-builder cria os atalhos com o ícone embutido no Taskmon.exe. Aqui eles são refeitos apontando
+; direto pro resources\icon.ico (vai junto pelo extraResources), então o ícone fica certo mesmo se a troca
+; do ícone do .exe falhar ou o Windows tiver o ícone antigo em cache.
+!macro customInstall
+  ${if} ${FileExists} "$INSTDIR\resources\icon.ico"
+    ${if} ${FileExists} "$newStartMenuLink"
+      CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0 "" "" "${APP_DESCRIPTION}"
+      ClearErrors
+      WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
+    ${endIf}
+    ${if} ${FileExists} "$newDesktopLink"
+      CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\icon.ico" 0 "" "" "${APP_DESCRIPTION}"
+      ClearErrors
+      WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
+    ${endIf}
+    System::Call 'Shell32::SHChangeNotify(i 0x8000000, i 0, i 0, i 0)'
+  ${endIf}
+!macroend

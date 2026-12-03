@@ -736,7 +736,7 @@
     if (filter) ctx.filter = filter;
     ctx.globalAlpha *= alpha;
     ctx.imageSmoothingEnabled = false;
-    if (sheet.facesLeft) flip = !flip; // PNG desenhado olhando pra esquerda (sprites.json: "facing": "left")
+    if (sheet.facesLeft) flip = !flip; // PNG de criatura olha pra esquerda por padrão ("facing": "right" no sprites.json)
     const img = fx ? statTint(sheet.src, sx, box, dw, dh, fx) : null; // efeito de atributo (vermelho/azul)
     if (flip) {
       ctx.translate(px + dw, py); ctx.scale(-1, 1);
