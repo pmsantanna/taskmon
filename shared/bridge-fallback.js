@@ -19,7 +19,10 @@
     const out = ['items/capsula.png', 'items/super.png', 'tiles/default_ground.png', 'tiles/default_bg.png',
       ...['hud', 'toast', 'card', 'button', 'background', 'coin', 'capsule', 'fly'].map((n) => `ui/${n}.png`)];
     if (G) {
-      G.SPECIES_ORDER.forEach((id) => out.push(`creatures/${id}.png`, `creatures/${id}_shiny.png`));
+      G.SPECIES_ORDER.forEach((id, i) => {
+        const n = String(i + 1);
+        out.push(`creatures/${id}.png`, `creatures/${id}_shiny.png`, `creatures/${n.padStart(4, '0')}.png`, `creatures/${n.padStart(3, '0')}.png`);
+      });
       (G.REGIONS || []).forEach((r) => { if (r.image) out.push(String(r.image).toLowerCase()); });
       Object.keys(G.SHOP || {}).forEach((id) => out.push(`items/${id}.png`)); // cápsulas, pedras...
       G.ZONES.forEach((z) => out.push(`tiles/${z.id}_ground.png`, `tiles/${z.id}_bg.png`, `tiles/${z.biome}_ground.png`, `tiles/${z.biome}_bg.png`));

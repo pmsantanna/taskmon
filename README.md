@@ -260,7 +260,7 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 
 | Arquivo | Uso |
 |---|---|
-| `creatures/<especie>.png` | Criatura olhando pra direita. Animação = quadros lado a lado (ex.: 4×32px = 128×32) |
+| `creatures/<especie>.png` ou `creatures/0001.png` | Criatura (olhando pra esquerda por padrão). O nome pode ser o id ou o número da Dex (`0001`, `001` ou `1`: a ordem do `species.js`, ou o campo `num` da espécie). Animação = quadros lado a lado (ex.: 4×32px = 128×32) |
 | `creatures/<especie>_shiny.png` | Brilhante (opcional, senão a cor é girada) |
 | `items/<id>.png` (`poke-ball`, `great-ball`, `lure-ball`...) | Cápsulas. `items/capsula.png` vale pra qualquer cápsula sem PNG próprio |
 | `tiles/<zona>_ground.png` | Chão da faixa (64 px de altura), repete sem fim e rola enquanto a equipe anda |

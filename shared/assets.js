@@ -4,6 +4,7 @@
 // Estrutura (veja assets/sprites/LEIA-ME.txt):
 //   creatures/<especie>.png        folha horizontal de quadros (ex.: 4 quadros 32×32 = 128×32)
 //   creatures/<especie>_shiny.png  versão brilhante (opcional; sem ela, gira a matiz)
+//   creatures/0001.png             também vale o número da Dex (0001, 001 ou 1; _shiny igual)
 //   items/<item>.png               capsula, super
 //   tiles/<zona>_ground.png        chão que repete sem fim (ou default_ground.png)
 //   tiles/<zona>_bg.png            fundo com parallax (ou default_bg.png)
@@ -111,16 +112,38 @@
   const creature = (id, shiny = false) => creatureRaw(id, shiny);
   const item = (id) => itemRaw(id);
 
+  /**
+   * Número da Dex da espécie: campo num do species.js ou a posição no arquivo (1, 2, 3...).
+   * O PNG pode se chamar pelo id (bulbasaur.png) ou pelo número (0001.png, 001.png ou 1.png).
+   */
+  function dexNum(id) {
+    const sd = root.SpeciesData && root.SpeciesData.SPECIES;
+    if (sd && sd[id] && Number(sd[id].num) > 0) return Number(sd[id].num);
+    const order = root.Game && root.Game.SPECIES_ORDER;
+    return order ? order.indexOf(id) + 1 : 0;
+  }
+  /** Nome-base do PNG da criatura que existe na pasta ('creatures/bulbasaur' ou 'creatures/0001'). */
+  function creatureStem(id) {
+    const n = dexNum(id);
+    const stems = [id, ...(n > 0 ? [String(n).padStart(4, '0'), String(n).padStart(3, '0'), String(n)] : [])];
+    for (const st of stems) if (files[`creatures/${st}.png`] || files[`creatures/${st}_shiny.png`]) return `creatures/${st}`;
+    return `creatures/${id}`;
+  }
+
   function creatureRaw(id, shiny = false) {
     const ck = `c:${id}:${shiny ? 1 : 0}`;
     if (cache.has(ck)) return cache.get(ck);
     let sheet;
-    const base = files[`creatures/${id}.png`];
-    const sh = files[`creatures/${id}_shiny.png`];
-    if (shiny && sh) sheet = makeSheet(sh, `creatures/${id}_shiny.png`, cfgOf(`creatures/${id}.png`));
+    const stem = creatureStem(id);
+    const key = `${stem}.png`;
+    // ajustes do sprites.json: vale a chave pelo id ou pelo nome do arquivo achado
+    const cfg = { ...cfgOf(`creatures/${id}.png`), ...cfgOf(key) };
+    const base = files[key];
+    const sh = files[`${stem}_shiny.png`];
+    if (shiny && sh) sheet = makeSheet(sh, `${stem}_shiny.png`, cfg);
     else if (base) {
-      sheet = makeSheet(base, `creatures/${id}.png`);
-      if (shiny) sheet = { ...sheet, src: hueShift(base, cfgOf(`creatures/${id}.png`).shinyHue ?? 150) };
+      sheet = makeSheet(base, key, cfg);
+      if (shiny) sheet = { ...sheet, src: hueShift(base, cfg.shinyHue ?? 150) };
     } else sheet = gridSheet(id, shiny);
     cache.set(ck, sheet);
     return sheet;

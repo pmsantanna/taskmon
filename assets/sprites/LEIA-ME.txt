@@ -14,12 +14,17 @@ Pastas que começam com "_" (ex.: _exemplos) são ignoradas.
 
 Nomes dos arquivos (tudo minúsculo)
 -----------------------------------
-creatures\<especie>.png         Criatura olhando pra DIREITA (o selvagem é espelhado).
+creatures\<especie>.png         Criatura olhando pra ESQUERDA (padrão; "facing": "right"
+                                no sprites.json pros que olham pra direita).
+                                O nome pode ser o id (bulbasaur.png) ou o número da Dex:
+                                0001.png, 001.png ou 1.png (a ordem do species.js, ou o
+                                campo num da espécie).
                                 Animação = quadros lado a lado na horizontal.
                                 Ex.: 4 quadros de 32x32 -> PNG de 128x32.
                                 Se a largura é múltiplo da altura, os quadros são
                                 detectados sozinhos (quadros quadrados).
 creatures\<especie>_shiny.png   Versão brilhante (opcional; sem ela, a cor é girada).
+                                Pelo número também: 0001_shiny.png.
 
   Espécies: pavio, lampiao, gotinha, mare, brotinho, ipe, capi, capivarao,
             vagalume, seixo, pedregulho, pipa, boitata
