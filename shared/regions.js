@@ -83,7 +83,7 @@
       region: 'kanto',
       kind: 'cidade',
       at: [45, 20],
-      label: 'left',
+      label: 'top',
     },
 
     {
@@ -101,7 +101,7 @@
       region: 'kanto',
       kind: 'cidade',
       at: [49, 11.5],
-      label: 'left',
+      label: 'down',
     },
 
     {
@@ -110,7 +110,7 @@
       region: 'kanto',
       kind: 'cidade',
       at: [53.5, 11.5],
-      label: 'left',
+      label: 'down',
     },
 
     {
@@ -119,7 +119,7 @@
       region: 'kanto',
       kind: 'cidade',
       at: [45, 11.5],
-      label: 'left',
+      label: 'up',
     },
 
     {
@@ -128,7 +128,7 @@
       region: 'kanto',
       kind: 'cidade',
       at: [49, 7.5],
-      label: 'left',
+      label: 'down',
     },
 
     {
@@ -146,7 +146,16 @@
       region: 'kanto',
       kind: 'cidade',
       at: [38, 13],
-      label: 'left',
+      label: 'right',
+    },
+
+    {
+      id: 'indigo-plateau',
+      name: 'Indigo Plateau',
+      region: 'kanto',
+      kind: 'cidade',
+      at: [32.5, 10.5],
+      label: 'right',
     },
 
     {
@@ -155,7 +164,7 @@
       region: 'kanto',
       kind: 'cidade',
       at: [53.5, 3.5],
-      label: 'left',
+      label: 'down',
     },
 
     {
@@ -179,7 +188,7 @@
       unlock: 15,
       levels: [14, 24],
       pool: {},
-      label: 'top',
+      label: 'left',
     },
 
     {
@@ -191,7 +200,7 @@
       unlock: 15,
       levels: [14, 24],
       pool: {},
-      label: 'top',
+      label: 'down',
     },
 
     {
@@ -203,7 +212,7 @@
       unlock: 15,
       levels: [14, 24],
       pool: {},
-      label: 'top',
+      label: 'right',
     },
 
     {
@@ -214,8 +223,21 @@
       at: [41.5, 4.5],
       unlock: 15,
       levels: [14, 24],
+      links: [{ to: 'rota_3', bend: 'v' }], // vertical primeiro, depois horizontal
       pool: {},
-      label: 'top',
+      label: 'up',
+    },
+
+    {
+      id: 'mt-silver',
+      name: 'Mt. Silver',
+      region: 'kanto',
+      kind: 'caverna',
+      at: [30.5, 10],
+      unlock: 15,
+      levels: [14, 24],
+      pool: {},
+      label: 'up',
     },
 
     {
@@ -227,7 +249,402 @@
       unlock: 15,
       levels: [14, 24],
       pool: { weedle: 20, caterpie: 20, pidgey: 10, rattata: 10, pikachu: 5 },
+      label: 'right',
+    },
+
+    {
+      id: 'safari-zone',
+      name: 'Safari Zone',
+      region: 'kanto',
+      kind: 'caverna',
+      at: [45.5, 18],
+      unlock: 15,
+      levels: [14, 24],
+      pool: { weedle: 20, caterpie: 20, pidgey: 10, rattata: 10, pikachu: 5 },
       label: 'top',
+    },
+
+    {
+      id: 'rota_21',
+      name: 'Rota 21',
+      badge: '21', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [38, 17.5],
+        [38, 23],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_22',
+      name: 'Rota 22',
+      badge: '22',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [38, 13],
+        [32.5, 13],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'victory-road',
+      name: 'Victory Road',
+      badge: '',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [32.5, 13],
+        [32.5, 10.5],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_1',
+      name: 'Rota 1',
+      badge: '1',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [38, 13],
+        [38, 17.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [3, 5],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+    },
+
+    {
+      id: 'rota_2',
+      name: 'Rota 2',
+      badge: '2', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [38, 13],
+        [38, 6],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+    },
+
+    {
+      id: 'rota_3',
+      name: 'Rota 3',
+      badge: '3', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [38, 6],
+        [45, 6],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: { pidgey: 40, rattata: 30 }, // espécies que não existem no species.js são ignoradas
+    },
+
+    {
+      id: 'rota_4',
+      name: 'Rota 4',
+      badge: '4', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [45, 6],
+        [45.5, 7.5],
+        [49, 7.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {
+        pidgey: 20,
+        rattata: 20,
+        spearow: 15,
+        nidoran_f: 15,
+        nidoran_m: 15,
+        jigglypuff: 15,
+      }, // espécies que não existem no species.js são ignoradas
+    },
+
+    {
+      id: 'rota_5',
+      name: 'Rota 5',
+      badge: '5', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [49, 7.5],
+        [49, 11.5],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_8',
+      name: 'Rota 8',
+      badge: '8', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [49, 11.5],
+        [53.5, 11.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_9',
+      name: 'Rota 9',
+      badge: '9', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [49, 7.5],
+        [53.5, 7.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_10',
+      name: 'Rota 10',
+      badge: '10', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [53.5, 7.5],
+        [53.5, 11.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_11',
+      name: 'Rota 11',
+      badge: '11',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [53.5, 15],
+        [49, 15],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_12',
+      name: 'Rota 12',
+      badge: '12',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [53.5, 11.5],
+        [53.5, 17.5],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_13',
+      name: 'Rota 13',
+      badge: '13',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [53.5, 17.5],
+        [51, 17.5],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_14',
+      name: 'Rota 14',
+      badge: '14',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [51, 17.5],
+        [51, 20],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_15',
+      name: 'Rota 15',
+      badge: '15',
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [51, 20],
+        [45, 20],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_16',
+      name: 'Rota 16',
+      badge: '16', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [45, 11.5],
+        [42, 11.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_17',
+      name: 'Rota 17',
+      badge: '17', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [42, 11.5],
+        [42, 20],
+      ],
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_18',
+      name: 'Rota 18',
+      badge: '18', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [45, 20],
+        [42, 20],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_20',
+      name: 'Rota 20',
+      badge: '20', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [38, 23],
+        [45, 23],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_19',
+      name: 'Rota 19',
+      badge: '19', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [45, 20],
+        [45, 23],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_6',
+      name: 'Rota 6',
+      badge: '6', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [49, 11.5],
+        [49, 15],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_7',
+      name: 'Rota 7',
+      badge: '7', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [45, 11.5],
+        [49, 11.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_24',
+      name: 'Rota 24',
+      badge: '24', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [49, 7.5],
+        [49, 3.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
+    },
+
+    {
+      id: 'rota_25',
+      name: 'Rota 25',
+      badge: '25', // selo com o número no meio do caminho
+      region: 'kanto',
+      kind: 'rota',
+      path: [
+        [49, 3.5],
+        [53.5, 3.5],
+      ], // vários pontos = várias curvas (rota deitada mostra o nome em cima)
+      unlock: 1,
+      levels: [4, 9],
+      pool: {},
     },
 
     // {
