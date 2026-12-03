@@ -30,11 +30,23 @@ $env:GLOBAL_AGENT_HTTPS_PROXY = "http://SEU_PROXY:PORTA"
 npm install
 ```
 
-### Gerar um .exe portátil (opcional)
+### Gerar o instalador e o .exe portátil
 
 ```bash
-npm run dist   # sai em dist/Taskmon x.y.z.exe, não precisa instalar
+npm run dist              # os dois (rode no Windows)
+npm run dist:instalador   # só o instalador: dist/Taskmon-Instalador-x.y.z.exe
+npm run dist:portatil     # só o portátil:   dist/Taskmon-Portatil-x.y.z.exe (não instala nada)
 ```
+
+O **instalador** é um assistente completo (NSIS Modern UI 2), em português e com a arte do jogo:
+boas-vindas, instalar só pra você ou pra todos os usuários, escolher a pasta, progresso e conclusão com
+"Abrir o Taskmon agora". Cria atalhos na área de trabalho e no Menu Iniciar e aparece em Adicionar/Remover
+Programas. O desinstalador avisa que o progresso fica guardado em `%APPDATA%\taskmon` (não apaga o save).
+
+- Textos das telas: `build/installer.nsh`. Imagens (barra da esquerda 164×314, faixa do topo 150×57 e
+  o `icon.ico`): `python tools/arte-instalador.py` refaz tudo a partir do `assets/icon.png` e das texturas.
+- A versão do instalador vem do `version` do `package.json`.
+- Gerar no Linux/macOS precisa do Wine (o electron-builder roda o instalador pra extrair o desinstalador).
 
 ## Como jogar
 

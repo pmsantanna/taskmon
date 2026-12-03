@@ -2,11 +2,14 @@
   "name": "taskmon",
   "version": "0.1.0",
   "description": "Joguinho idle de criaturas na barra de tarefas",
+  "author": "Taskmon",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable",
+    "dist": "electron-builder --win nsis portable",
+    "dist:instalador": "electron-builder --win nsis",
+    "dist:portatil": "electron-builder --win portable",
     "validar": "node tools/validar.js"
   },
   "devDependencies": {
@@ -24,11 +27,58 @@
       "assets/**"
     ],
     "win": {
-      "icon": "assets/icon.png"
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "asarUnpack": [
       "node_modules/koffi/**"
-    ]
+    ],
+    "copyright": "Taskmon",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Taskmon",
+      "uninstallDisplayName": "Taskmon",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "multiLanguageInstaller": false,
+      "include": "build/installer.nsh",
+      "artifactName": "Taskmon-Instalador-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Taskmon-Portatil-${version}.${ext}"
+    }
   },
   "dependencies": {
     "koffi": "^2.9.0"
