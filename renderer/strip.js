@@ -985,7 +985,7 @@
     const t = sim.anim, seed = e.roll || 0.5;
     // margem: terra com uns tufos de grama em cima, depois a borda molhada
     pixelEllipse(cx, cy, rx + 6, ry + 4, C.shore);
-    ctx.fillStyle = C.grass;
+    ctx.fillStyle = lava ? C.grass : (ZONE_PAL[G.biomeOf(state.zone)] || ZONE_PAL.campina).grama[2]; // tufos na cor do chão do lugar
     for (let k = 0; k < 5; k++) {
       const gx = snap(cx - rx + ((k * 37 + seed * 50) % (rx * 2)));
       ctx.fillRect(gx, cy - ry - 4, 4, 2); ctx.fillRect(gx + 2, cy - ry - 6, 2, 2);
@@ -1047,9 +1047,8 @@
         else if (ph < 0.8) { ctx.fillRect(bx - 2, by, 2, 2); ctx.fillRect(bx + 4, by, 2, 2); ctx.fillRect(bx + 2, by - 2, 2, 2); }
       }
       // calor: um brilho fraquinho em cima da poça
-      ctx.globalAlpha = 0.12 + 0.05 * Math.sin(t * 3);
-      ctx.fillStyle = '#f8a040';
-      ctx.fillRect(cx - rx, cy - ry - 8, rx * 2, 6);
+      ctx.globalAlpha = 0.1 + 0.04 * Math.sin(t * 3);
+      pixelEllipse(cx, cy - ry - 2, snap(rx * 0.8), 6, '#f8a040');
       ctx.globalAlpha = 1;
     }
   }
