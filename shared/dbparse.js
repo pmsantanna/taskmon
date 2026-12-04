@@ -6,6 +6,11 @@
 //   itens          JSON               { "items": [ { "english", "itemId", "price", "holdEffect", ... } ] }
 //   atributos      blocos             [SPECIES_X] = { .baseHP = 45, .baseAttack = 49, ... .type1 = TYPE_Y ... }
 //   efeitos        JSON               { "ITEM_X": { "heal": 20 }, ... }  (efeito de item escrito à mão)
+//   golpes         blocos             [MOVE_X] = { .effect = EFFECT_Y, .power = 40, .type = TYPE_Z, ... }
+//   nomes de golpe linhas             [MOVE_X] = _("NOME"),
+//   textos da Dex  blocos             const u8 gXPokedexText[] = _("..." "...");
+//   fichas da Dex  blocos             [NATIONAL_DEX_X] = { .categoryName = _("SEED"), .height = 7, .weight = 69, ... }
+//                                     (altura e peso em décimos: 7 = 0,7 m, 69 = 6,9 kg)
 //
 // As espécies são casadas pelo nome sem acento, espaço nem pontuação (SPECIES_NIDORAN_F -> nidoranf,
 // sMrMimeLevelUpLearnset -> mrmime), então batem com os ids e nomes do species.js.
@@ -23,6 +28,10 @@
     if (/^\s*\{[\s\S]*"items"\s*:\s*\[/.test(t)) return 'items';
     if (/^\s*\{\s*"ITEM_/.test(t)) return 'effects';
     if (/LevelUpLearnset\s*\[\s*\]/.test(t)) return 'learnsets';
+    if (/\.categoryName\s*=/.test(t)) return 'dexEntries';
+    if (/PokedexText\s*\[\s*\]\s*=/.test(t)) return 'dexTexts';
+    if (/\[\s*MOVE_\w+\s*\]\s*=\s*\{[\s\S]*?\.effect\s*=/.test(t)) return 'moves';
+    if (/\[\s*MOVE_\w+\s*\]\s*=\s*_\(\s*"/.test(t)) return 'moveNames';
     if (/\{\s*EVO_[A-Z_]+\s*,/.test(t)) return 'evolutions';
     if (/\.baseHP\s*=/.test(t)) return 'stats';
     return null;
@@ -76,7 +85,67 @@
       if (t1) types = [t1[1], t2 && t2[1]];
       else if (ts) types = [ts[1], ts[2]];
       types = [...new Set(types.filter(Boolean).map((t) => t.toLowerCase()))];
-      if (!out[key(m[1])]) out[key(m[1])] = { ...stats, types, catchRate: num(ch, 'catchRate'), expYield: num(ch, 'expYield') };
+      // sexo: PERCENT_FEMALE(12.5) -> 0.125; MON_FEMALE -> 1; MON_MALE -> 0; MON_GENDERLESS -> null
+      let female;
+      const g = ch.match(/\.genderRatio\s*=\s*([A-Z_]+)(?:\(\s*([\d.]+)\s*\))?/);
+      if (g) female = g[1] === 'PERCENT_FEMALE' ? Number(g[2]) / 100 : g[1] === 'MON_FEMALE' ? 1 : g[1] === 'MON_MALE' ? 0 : g[1] === 'MON_GENDERLESS' ? null : undefined;
+      const eg = ch.match(/\.eggGroups\s*=\s*\{([^}]*)\}/);
+      const eggs = eg ? [...new Set(eg[1].split(',').map((x) => x.trim().replace(/^EGG_GROUP_/, '').toLowerCase()).filter(Boolean))] : null;
+      if (!out[key(m[1])]) out[key(m[1])] = { ...stats, types, catchRate: num(ch, 'catchRate'), expYield: num(ch, 'expYield'), female, eggs, friendship: num(ch, 'friendship') };
+    }
+    return out;
+  }
+
+  /** { golpe: { effect, power, type, accuracy, pp, chance, priority, target } } */
+  function parseMoves(text) {
+    const out = {};
+    const chunks = String(text).split(/\[\s*MOVE_/).slice(1);
+    for (const ch of chunks) {
+      const m = ch.match(/^(\w+)\s*\]\s*=\s*\{/);
+      if (!m || m[1] === 'NONE') continue;
+      const body = ch.slice(0, ch.indexOf('}') + 1);
+      const f = (n, re = '(-?\\d+)') => { const x = body.match(new RegExp(`\\.${n}\\s*=\\s*${re}`)); return x ? x[1] : null; };
+      const id = m[1].toLowerCase();
+      if (out[id]) continue;
+      out[id] = {
+        effect: f('effect', '(EFFECT_\\w+)'), type: (f('type', 'TYPE_(\\w+)') || 'NORMAL').toLowerCase(),
+        power: Number(f('power')) || 0, accuracy: Number(f('accuracy')) || 0, pp: Number(f('pp')) || 0,
+        chance: Number(f('secondaryEffectChance')) || 0, priority: Number(f('priority')) || 0, target: f('target', '(MOVE_TARGET_\\w+)'),
+      };
+    }
+    return out;
+  }
+  const titleCase = (s) => String(s || '').toLowerCase().replace(/(^|[\s-])([a-zà-ú])/g, (a, b, c) => b + c.toUpperCase()).replace(/Poké/gi, 'Poké');
+  /** { golpe: 'Nome' } */
+  function parseMoveNames(text) {
+    const out = {};
+    const re = /\[\s*MOVE_(\w+)\s*\]\s*=\s*_\(\s*"([^"]*)"\s*\)/g;
+    let m;
+    while ((m = re.exec(String(text)))) if (m[1] !== 'NONE') out[m[1].toLowerCase()] = titleCase(m[2]);
+    return out;
+  }
+  /** { especie: 'texto' } (os textos "Unused" e o "Dummy" ficam de fora) */
+  function parseDexTexts(text) {
+    const out = {};
+    const re = /\bg(\w+?)PokedexText\s*\[\s*\]\s*=\s*_\(([\s\S]*?)\);/g;
+    let m;
+    while ((m = re.exec(String(text)))) {
+      if (/Unused$/.test(m[1]) || /^Dummy/.test(m[1])) continue;
+      const parts = [...m[2].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((x) => x[1]);
+      const t = parts.join('').replace(/\\n/g, ' ').replace(/\s+/g, ' ').replace(/POKéMON/g, 'Pokémon').trim();
+      if (t) out[key(m[1])] = t;
+    }
+    return out;
+  }
+  /** { especie: { cat, height (m), weight (kg), textKey } } */
+  function parseDexEntries(text) {
+    const out = {};
+    const chunks = String(text).split(/\[\s*NATIONAL_DEX_/).slice(1);
+    for (const ch of chunks) {
+      const m = ch.match(/^(\w+)\s*\]/);
+      if (!m || m[1] === 'NONE') continue;
+      const cat = ch.match(/\.categoryName\s*=\s*_\(\s*"([^"]*)"/), h = ch.match(/\.height\s*=\s*(\d+)/), w = ch.match(/\.weight\s*=\s*(\d+)/), d = ch.match(/\.description\s*=\s*g(\w+?)PokedexText\b/);
+      if (!out[key(m[1])]) out[key(m[1])] = { cat: cat ? titleCase(cat[1]) : null, height: h ? Number(h[1]) / 10 : null, weight: w ? Number(w[1]) / 10 : null, textKey: d ? key(d[1]) : null };
     }
     return out;
   }
@@ -101,7 +170,8 @@
 
   /** Lê vários arquivos { nome: texto } e junta tudo num só objeto (o que vai pro db-data.js). */
   function parseAll(files) {
-    const db = { species: {}, items: [], effects: {}, files: {} };
+    const db = { species: {}, items: [], effects: {}, moves: {}, moveNames: {}, files: {} };
+    const texts = {};
     const sp = (k) => (db.species[k] = db.species[k] || {});
     for (const [name, text] of Object.entries(files)) {
       const kind = detect(text);
@@ -112,14 +182,24 @@
         else if (kind === 'stats') for (const [k, v] of Object.entries(parseStats(text))) sp(k).stats = v;
         else if (kind === 'items') db.items = parseItems(text);
         else if (kind === 'effects') Object.assign(db.effects, JSON.parse(text));
+        else if (kind === 'moves') Object.assign(db.moves, parseMoves(text));
+        else if (kind === 'moveNames') Object.assign(db.moveNames, parseMoveNames(text));
+        else if (kind === 'dexTexts') Object.assign(texts, parseDexTexts(text));
+        else if (kind === 'dexEntries') for (const [k, v] of Object.entries(parseDexEntries(text))) sp(k).dex = { ...(sp(k).dex || {}), ...v };
       } catch (err) {
         db.files[name] = `erro: ${err.message}`;
       }
     }
+    // texto da Dex: pela ficha (description = gXPokedexText) ou pelo nome da espécie
+    for (const [k, v] of Object.entries(texts)) {
+      const owner = Object.keys(db.species).find((s) => db.species[s].dex && db.species[s].dex.textKey === k) || k;
+      sp(owner).dex = { ...(sp(owner).dex || {}), desc: v };
+    }
+    for (const s of Object.values(db.species)) if (s.dex) delete s.dex.textKey;
     return db;
   }
 
-  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseAll };
+  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseMoves, parseMoveNames, parseDexTexts, parseDexEntries, parseAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DBParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

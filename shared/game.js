@@ -204,6 +204,70 @@
     misterio: {},
   };
 
+  // ---------- Golpes do banco (db/) ----------
+  // Entram os que não existem no moves.js (os de lá têm nome e mecânica escritos à mão e vencem). Categoria
+  // como nos portáteis antigos: pelo tipo (fogo, água, planta, elétrico, psíquico, gelo, dragão, sombrio =
+  // mágico). O efeito do jogo original vira o efeito daqui quando existe um parecido; os outros ficam como
+  // golpe simples (o npm run validar lista quais).
+  const SPECIAL_TYPES = new Set(['fogo', 'agua', 'planta', 'eletrico', 'psiquico', 'gelo', 'dragao', 'sombrio']);
+  const STAT_EFFECT = { ATTACK: 'atk', DEFENSE: 'def', SPEED: 'spd', SPECIAL_ATTACK: 'mag', SPECIAL_DEFENSE: 'res', ACCURACY: 'acc', EVASION: 'eva' };
+  const MOVE_EFFECT_UNSUPPORTED = {};
+  const MOVE_TYPE_EN = { normal: 'normal', fire: 'fogo', water: 'agua', grass: 'planta', electric: 'eletrico', ice: 'gelo', fighting: 'lutador', poison: 'veneno', ground: 'terra', flying: 'voador', psychic: 'psiquico', bug: 'inseto', rock: 'pedra', ghost: 'fantasma', dragon: 'dragao', dark: 'sombrio', steel: 'aco', fairy: 'fada', mystery: 'misterio' };
+  function moveFromDb(id, d) {
+    const type = MOVE_TYPE_EN[d.type] || 'normal';
+    const m = { name: (DB.moveNames || {})[id] || id.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), type, cat: d.power > 0 ? (SPECIAL_TYPES.has(type) ? 'magico' : 'fisico') : 'status', power: d.power, acc: d.accuracy > 0 ? d.accuracy : null, pp: d.pp, db: true };
+    if (d.priority) m.priority = d.priority;
+    const ch = d.chance ? { chance: d.chance / 100 } : {};
+    const E = String(d.effect || 'EFFECT_HIT').replace(/^EFFECT_/, '');
+    const stat = E.match(/^(ATTACK|DEFENSE|SPEED|SPECIAL_ATTACK|SPECIAL_DEFENSE|ACCURACY|EVASION)_(UP|DOWN)(_2)?(_HIT)?$/);
+    const status = { POISON_HIT: 'veneno', POISON_FANG: 'veneno', TWINEEDLE: 'veneno', POISON_TAIL: 'veneno', BURN_HIT: 'queimadura', BLAZE_KICK: 'queimadura', PARALYZE_HIT: 'paralisia', THUNDER: 'paralisia', SLEEP: 'sono', YAWN: 'sono', POISON: 'veneno', TOXIC: 'veneno', PARALYZE: 'paralisia', WILL_O_WISP: 'queimadura' }[E];
+    const multi = { MULTI_HIT: 3, DOUBLE_HIT: 2, TWINEEDLE: 2, TRIPLE_KICK: 6 }[E]; // golpes de vários acertos: média
+    const fixed = { DRAGON_RAGE: 40, SONICBOOM: 20, LEVEL_DAMAGE: 'level', PSYWAVE: 'level', SUPER_FANG: 'half' }[E];
+    const self = (o) => ({ effect: { stat: o, target: 'self', ...ch } });
+    if (stat) {
+      const n = (stat[3] ? 2 : 1) * (stat[2] === 'UP' ? 1 : -1);
+      const target = stat[2] === 'UP' ? 'self' : 'foe'; // subir é em quem usa (até nos _HIT); baixar é no alvo
+      m.effect = { stat: { [STAT_EFFECT[stat[1]]]: n }, target, ...(stat[4] ? ch : {}) };
+    } else if (status) m.effect = { status, ...(m.cat === 'status' ? {} : ch) };
+    else switch (E) {
+      case 'HIT': case 'QUICK_ATTACK': case 'ALWAYS_HIT': break;
+      case 'HIGH_CRITICAL': m.crit = 1; break;
+      case 'SKY_ATTACK': m.crit = 1; m.charge = true; break;
+      case 'ALL_STATS_UP_HIT': Object.assign(m, self({ atk: 1, def: 1, mag: 1, res: 1, spd: 1 })); break;
+      case 'DEFENSE_CURL': Object.assign(m, self({ def: 1 })); break;
+      case 'MINIMIZE': Object.assign(m, self({ eva: 1 })); break;
+      case 'COSMIC_POWER': Object.assign(m, self({ def: 1, res: 1 })); break;
+      case 'BULK_UP': Object.assign(m, self({ atk: 1, def: 1 })); break;
+      case 'CALM_MIND': Object.assign(m, self({ mag: 1, res: 1 })); break;
+      case 'DRAGON_DANCE': Object.assign(m, self({ atk: 1, spd: 1 })); break;
+      case 'OVERHEAT': m.effect = { stat: { mag: -2 }, target: 'self' }; break;
+      case 'SUPERPOWER': m.effect = { stat: { atk: -1, def: -1 }, target: 'self' }; break;
+      case 'TICKLE': m.effect = { stat: { atk: -1, def: -1 }, target: 'foe' }; break;
+      case 'ABSORB': case 'DREAM_EATER': m.drain = 0.5; break;
+      case 'RECOIL': m.recoil = 1 / 4; break;
+      case 'DOUBLE_EDGE': m.recoil = 1 / 3; break;
+      case 'RESTORE_HP': case 'SOFTBOILED': case 'MORNING_SUN': case 'SYNTHESIS': case 'MOONLIGHT': m.heal = 0.5; break;
+      case 'REST': m.rest = true; break;
+      case 'PROTECT': m.protect = true; break;
+      case 'RECHARGE': m.recharge = true; break;
+      case 'SOLAR_BEAM': m.charge = true; m.chargeText = 'está absorvendo luz'; break;
+      case 'RAZOR_WIND': case 'SKULL_BASH': m.charge = true; break;
+      case 'SEMI_INVULNERABLE': m.charge = true; m.chargeText = 'se preparou pro ataque'; break;
+      case 'LEECH_SEED': m.seed = 1 / 8; break;
+      case 'FOCUS_ENERGY': m.effect = { crit: 2 }; break;
+      case 'EXPLOSION': m.selfKO = true; break;
+      case 'OHKO': m.ohko = true; break;
+      default:
+        if (multi || fixed) break;
+        (MOVE_EFFECT_UNSUPPORTED[E] = MOVE_EFFECT_UNSUPPORTED[E] || []).push(id);
+    }
+    if (multi) m.power *= multi;
+    if (fixed) m.fixed = fixed;
+    if (E === 'BLAZE_KICK' || E === 'POISON_TAIL') m.crit = 1;
+    return m;
+  }
+  for (const [id, d] of Object.entries(DB.moves || {})) if (!MOVES[id]) MOVES[id] = moveFromDb(id, d);
+
   // ---------- Espécies (dados em shared/species.js) ----------
   // atk/def = físico, mag/res = mágico (ataque e defesa especiais), spd = velocidade.
   const SPECIES = {};
@@ -253,8 +317,9 @@
       base,
       xp: d.xp ?? (st && st.expYield) ?? 50,
       catch: d.catch ?? (st && st.catchRate != null ? Math.min(0.9, st.catchRate / 255) : 0.3),
-      female: d.female === undefined ? 0.5 : d.female,
-      egg: d.egg || ['indefinido'],
+      female: st && st.female !== undefined ? st.female : d.female === undefined ? 0.5 : d.female,
+      egg: st && st.eggs ? st.eggs.map((g) => (g === 'undiscovered' ? 'indefinido' : g)) : d.egg || ['indefinido'],
+      friendship: st && st.friendship != null ? st.friendship : 70, // carinho com que nasce/é capturado
       legendary: !!d.legendary,
       evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).filter(Boolean),
     };
@@ -586,6 +651,10 @@
     const list = Object.entries(miss).sort((a, b) => b[1].size - a[1].size);
     if (list.length) SPECIES_WARNINGS.push(`db: ${list.length} golpe(s) dos golpes por nível não existem no moves.js (ignorados, do mais usado pro menos): ${list.map(([m, set]) => `${m} (${set.size})`).join(', ')}`);
   }
+  {
+    const list = Object.entries(MOVE_EFFECT_UNSUPPORTED).sort((a, b) => b[1].length - a[1].length);
+    if (list.length) SPECIES_WARNINGS.push(`db: ${list.reduce((n, [, v]) => n + v.length, 0)} golpe(s) do banco com efeito sem equivalente aqui (viram golpe simples): ${list.map(([e, v]) => `${e} (${v.join(', ')})`).join('; ')}`);
+  }
   if (SPECIES_WARNINGS.length && typeof console !== 'undefined')
     console.warn(`species.js: ${SPECIES_WARNINGS.length} aviso(s)\n- ${SPECIES_WARNINGS.join('\n- ')}`);
   const BALLS = Object.keys(SHOP).filter((id) => SHOP[id].ball); // na ordem da loja
@@ -749,7 +818,7 @@
     if (!c.met)
       c.met = { how: 'antigo', zone: null, level: c.level, at: Date.now() }; // saves antigos
     if (c.steps === undefined) c.steps = 0;
-    if (c.friendship === undefined) c.friendship = 70; // carinho (0–255): sobe subindo de nível e vencendo
+    if (c.friendship === undefined) c.friendship = SPECIES[c.species] ? SPECIES[c.species].friendship ?? 70 : 70; // carinho (0–255)
     return c;
   }
 
@@ -1016,6 +1085,10 @@
       item *= h.typeBoost.mult;
     if (h.superMult && mult > 1) item *= h.superMult;
     if (h.orb) item *= 1.3;
+    if (m.fixed || m.ohko) { // dano fixo (40, 20, o nível, metade do HP) ou nocaute em um golpe
+      const fx = m.ohko ? def.c.hp : m.fixed === 'level' ? att.c.level : m.fixed === 'half' ? Math.max(1, Math.floor(def.c.hp / 2)) : m.fixed;
+      return { amount: Math.max(1, fx), crit: false, mult: mult === 0 ? 0 : 1 };
+    }
     const base = (((2 * att.c.level) / 5 + 2) * m.power * A) / D / 50 + 2;
     const amount = Math.max(
       1,
@@ -1156,7 +1229,7 @@
       ev.push({ kind: 'protected', who: def.side });
       return ev;
     }
-    if (!selfTarget && rng() >= hitChance(att, def, m)) {
+    if (!selfTarget && (rng() >= hitChance(att, def, m) || (m.ohko && def.c.level > c.level))) {
       ev.push({ kind: 'miss', who: att.side });
       return ev;
     }
@@ -1272,6 +1345,10 @@
       }
     }
 
+    if (m.selfKO && m.cat !== 'status' && c.hp > 0) { // autodestruir: quem usa desmaia
+      ev.push({ kind: 'recoil', who: att.side, amount: c.hp });
+      c.hp = 0;
+    }
     if (def.c.hp <= 0) ev.push({ kind: 'faint', who: def.side });
     if (c.hp <= 0) ev.push({ kind: 'faint', who: att.side });
     return ev;
@@ -1358,6 +1435,9 @@
         if (m.priority && foe.c.hp / maxHp(foe.c) < 0.2) score *= 1.6;
         if (m.recharge) score *= 0.7;
         if (m.charge) score *= 0.6;
+        if (m.selfKO) score = hpR < 0.25 ? score : score * 0.1; // só no fim
+        if (m.ohko) score = foe.c.level <= c.level ? 60 * ((m.acc ?? 100) / 100) : 0;
+        if (m.fixed) score = 40;
       } else if (m.seed) {
         score = foe.seeded || typesOf(foe.c).includes('planta') ? 0 : 50;
       } else if (m.heal) {
@@ -2409,6 +2489,7 @@
     rareCandy,
     revertTemporary,
     BALLS,
+    dexOf: (id) => ({ ...((SD.SPECIES[id] && SD.SPECIES[id].dex) || {}), ...(((dbOf(id) || {}).dex) || {}) }),
     useItem,
     medText,
     medUseful,
