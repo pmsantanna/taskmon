@@ -812,6 +812,7 @@
         </div>` : '';
     return `<div class="inset scroll" style="flex:1;min-height:0">
         <div class="setrow"><span class="t"><b>Captura</b><small>Quando lançar cápsulas sozinho (AUTO na faixa)</small></span><select id="catchMode">${Object.entries(G.CATCH_MODES).map(([id, l]) => opt(id, l, s.catchMode)).join('')}</select></div>
+        <div class="setrow"><span class="t"><b>Luta</b><small>Automática ou por turnos (botão AUTO/TURNO na faixa)</small></span><select id="battleMode">${Object.entries(G.BATTLE_MODES).map(([id, l]) => opt(id, l, s.battleMode || 'auto')).join('')}</select></div>
         <div class="setrow"><span class="t"><b>Comprar cápsulas sozinho</b><small>Compra 5 quando acabam</small></span>${tg('autoBuy', s.autoBuy)}</div>
         <div class="setrow"><span class="t"><b>Aprender golpes sozinho</b><small>Troca o mais fraco por um melhor</small></span>${tg('autoMoves', s.autoMoves !== false)}</div>
         <div class="setrow"><span class="t"><b>Som</b><small>Grito dos bichos na Dex</small></span>${tg('mute', !store.get('taskmon-mute', false))}</div>
@@ -972,6 +973,8 @@
     if (cl) cl.scrollTop = cl.scrollHeight;
     const cm = $('catchMode');
     if (cm) cm.addEventListener('change', (e) => send({ type: 'catchMode', value: e.target.value }));
+    const bm = $('battleMode');
+    if (bm) bm.addEventListener('change', (e) => send({ type: 'battleMode', value: e.target.value }));
     const xm = $('xpMult');
     if (xm) xm.addEventListener('change', (e) => send({ type: 'evoSettings', xpMult: Number(e.target.value) }));
   }

@@ -2472,6 +2472,25 @@
     return true;
   }
 
+  // ---------- Modo de luta ----------
+  // 'auto' = o líder escolhe os golpes sozinho | 'turno' = a luta para na sua vez e você escolhe
+  const BATTLE_MODES = { auto: 'Automática (o líder escolhe os golpes)', turno: 'Por turnos (você escolhe cada ação)' };
+  function toggleBattle(state) {
+    const st = ensureSettings(state);
+    st.battleMode = st.battleMode === 'turno' ? 'auto' : 'turno';
+    return st.battleMode;
+  }
+  const isTurnBased = (state) => ensureSettings(state).battleMode === 'turno';
+  /**
+   * Chance de fugir de um selvagem (como nos portáteis da 3ª geração): mais rápido foge sempre; senão
+   * (velocidade do líder × 128 / velocidade do selvagem + 30 por tentativa anterior) / 256.
+   */
+  function fleeChance(bl, bw, tries = 0) {
+    const a = effStat(bl, 'spd'), b = effStat(bw, 'spd');
+    if (a >= b || b <= 0) return 1;
+    return clamp((Math.floor((a * 128) / b) + 30 * tries) / 256, 0, 1);
+  }
+
   // ---------- Captura automática ----------
   const CATCH_MODES = {
     new: 'Espécies novas e brilhantes',
@@ -2488,6 +2507,7 @@
     delete st.autoCatch;
     if (st.autoBuy === undefined) st.autoBuy = false;
     if (st.autoMoves === undefined) st.autoMoves = true;
+    if (!BATTLE_MODES[st.battleMode]) st.battleMode = 'auto';
     if (!['azul', 'vermelho', 'verde', 'noite'].includes(st.palette))
       st.palette = 'azul'; // tema da moldura (Assets.PALETTES)
     // faixa (Layout B): recolhida, card da direita fechado e qual card mostra
@@ -2695,6 +2715,10 @@
     ensureSettings,
     toggleAuto,
     isAuto,
+    BATTLE_MODES,
+    toggleBattle,
+    isTurnBased,
+    fleeChance,
     today,
     wantsCatch,
     autoBuyCapsules,

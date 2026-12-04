@@ -483,27 +483,6 @@
         desc: 'Ele vive em campos e florestas. Ele voa em bando e se alimenta de sementes.',
       },
     },
-    pidgeot: {
-      name: 'Pidgeot',
-      types: ['normal', 'voador'],
-      base: { hp: 83, atk: 80, def: 75, mag: 70, res: 70, spd: 101 },
-      xp: 216,
-      catch: 0.15,
-      female: 0.5,
-      egg: ['voador'],
-      learnset: {
-        1: ['tackle', 'sand_attack'],
-        7: ['gust'],
-      },
-      dex: {
-        cat: 'Pássaro',
-        height: 1.5,
-        weight: 39.5,
-        habitat: 'Campos e florestas',
-        likes: 'Áreas abertas',
-        desc: 'Ele vive em campos e florestas. Ele voa em bando e se alimenta de sementes.',
-      },
-    },
     rattata: {
       name: 'Rattata',
       types: ['normal'],
@@ -1202,18 +1181,6 @@
         desc: 'Ele vive em florestas. Ele se alimenta de frutas e insetos.',
       },
     },
-    dugtrio: {
-      name: 'Dugtrio',
-      types: ['terra'],
-      base: { hp: 35, atk: 80, def: 50, mag: 70, res: 90, spd: 120 },
-      xp: 149,
-      catch: 0.2,
-      female: 0.5,
-      egg: ['terra'],
-      learnset: {
-        1: ['scratch', 'sand_attack'],
-      },
-    },
     meowth: {
       name: 'Meowth',
       types: ['normal'],
@@ -1499,26 +1466,6 @@
         habitat: 'Cidades e áreas urbanas',
         likes: 'Áreas iluminadas',
         desc: 'Ele vive em cidades e áreas urbanas. Ele se alimenta de pequenos animais.',
-      },
-    },
-    machop: {
-      name: 'Machop',
-      types: ['luta'],
-      base: { hp: 70, atk: 80, def: 50, mag: 35, res: 35, spd: 35 },
-      xp: 61,
-      catch: 0.45,
-      female: 0.25,
-      egg: ['luta'],
-      learnset: {
-        1: ['karate chop'],
-      },
-      dex: {
-        cat: 'Gato',
-        height: 0.8,
-        weight: 19.5,
-        habitat: 'Montanhas e áreas rurais',
-        likes: 'Áreas com vegetação densa',
-        desc: 'Ele vive em montanhas e áreas rurais. Ele se alimenta de frutas e insetos.',
       },
     },
     machop: {

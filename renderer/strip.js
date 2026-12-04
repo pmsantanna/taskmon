@@ -202,6 +202,11 @@
     sim.catchTries = 0;
     sim.prompt = null;
     sim.queue = [];
+    sim.choosing = null;
+    sim.fleeTries = 0;
+    sim.ranAway = false;
+    sim.lastReward = null;
+    sim.fought = new Set();
     sim.log = [`Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
     setPhase('appear');
     sim.alertT = 1.6;
@@ -218,6 +223,9 @@
   function endBattle() {
     const lead = G.getLead(state);
     if (lead) G.afterBattle(lead);
+    for (const c of state.team) if (sim.fought && sim.fought.has(c.uid)) G.afterBattle(c); // quem entrou trocando
+    sim.choosing = null;
+    sim.fought = new Set();
     // megas (evolução temporária) voltam ao normal quando a luta acaba
     const back = G.revertTemporary(state);
     for (const r of back) toast(`${G.SPECIES[r.from].name} voltou a ser ${G.SPECIES[r.to].name}`, 3);
@@ -254,12 +262,108 @@
   const TYPE_B = Object.fromEntries(Object.entries(TYPE_EN).map(([t, [, c]]) => [t, shade(c, -0.35)]));
   const TYPE_TXT = Object.fromEntries(Object.entries(TYPE_EN).map(([t, [, c]]) => [t, shade(c, 0.45)]));
 
-  /** Monta a rodada: os dois escolhem golpe e a ordem sai por prioridade/velocidade. */
-  function startRound() {
-    const am = G.chooseMove(sim.bl, sim.bw), bm = G.chooseMove(sim.bw, sim.bl);
+  /** Monta a rodada: os dois escolhem golpe (o líder pode vir escolhido) e a ordem sai por prioridade/velocidade. */
+  function startRound(am = G.chooseMove(sim.bl, sim.bw)) {
+    const bm = G.chooseMove(sim.bw, sim.bl);
     const a = { who: 'lead', move: am }, b = { who: 'wild', move: bm };
     sim.queue = G.firstToAct(sim.bl, am, sim.bw, bm) ? [a, b] : [b, a];
     sim.queue.push({ end: true });
+  }
+
+  // ---------- Luta por turnos ----------
+  // No modo 'turno' a luta para na vez do líder e mostra o menu: os golpes, CÁPSULA, ITEM, TROCAR e FUGIR.
+  // sim.choosing = 'moves' | 'item' | 'swap' | 'faint' (desmaiou: escolher quem entra) | null
+  /** Precisa perguntar? (carregando um golpe ou recarregando, o turno sai sozinho) */
+  const needsChoice = () => G.isTurnBased(state) && sim.bl && !sim.bl.charging && !sim.bl.mustRecharge && sim.bl.c.hp > 0;
+  function openChoice(kind) {
+    sim.choosing = kind;
+    if (state.settings.collapsed) state.settings.collapsed = false; // recolhida: abre pra escolher
+    sync();
+  }
+  /** Só o selvagem age nesta rodada (o líder gastou a vez com item, troca, cápsula ou fuga que falhou). */
+  function wildOnlyRound() {
+    sim.queue = [{ who: 'wild', move: G.chooseMove(sim.bw, sim.bl) }, { end: true }];
+    sim.turnT = 0.5;
+  }
+  const aliveMates = () => state.team.filter((c) => c.uid !== state.lead && c.hp > 0);
+  function chooseAction(hit) {
+    if (sim.phase !== 'fight' || !sim.choosing) return;
+    const lead = G.getLead(state);
+    const [kind, arg] = [hit.slice(3).split(':')[0], hit.slice(3).split(':').slice(1).join(':')];
+    switch (kind) {
+      case 'mv': { // golpe
+        const usable = lead.moves.filter((m) => (lead.pp[m] ?? 0) > 0);
+        if (arg !== 'debater' && !usable.includes(arg)) return;
+        if (arg === 'debater' && usable.length) return;
+        sim.choosing = null;
+        startRound(arg);
+        sim.turnT = 0.1;
+        break;
+      }
+      case 'item': case 'swap': case 'back':
+        sim.choosing = kind === 'back' ? (sim.choosing === 'faint' ? 'faint' : 'moves') : kind;
+        break;
+      case 'it': { // usar remédio no líder
+        const it = G.SHOP[arg];
+        const res = it && G.useItem(state, lead, arg);
+        if (!res) { toast('Não teria efeito agora'); return; }
+        sim.choosing = null;
+        log(`Você usou ${it.name} em ${name(lead)}!`);
+        bubble('lead', it.name.toUpperCase(), { accent: '#8ac25a', color: '#c8e8a8', life: 1.2 });
+        sim.glow = { who: 'lead', t: 0, color: '#8ac25a' };
+        handleXpEvents(res.events || [], lead);
+        wildOnlyRound();
+        save();
+        break;
+      }
+      case 'sw': { // trocar o líder no meio da luta
+        const next = state.team.find((c) => c.uid === arg && c.hp > 0);
+        if (!next || next.uid === lead.uid) return;
+        const forced = sim.choosing === 'faint';
+        sim.choosing = null;
+        sim.fought.add(lead.uid);
+        log(forced ? `Vai, ${name(next)}!` : `${name(lead)}, volte! Vai, ${name(next)}!`);
+        state.lead = next.uid;
+        sim.bl = G.battler(next, 'lead');
+        sim.fought.add(next.uid);
+        bubble('lead', `VAI, ${G.SPECIES[next.species].name.toUpperCase()}!`, { accent: '#e0a040', color: '#f2ecd8', life: 1.3 });
+        sim.flash = 0.5;
+        if (forced) { sim.queue = []; sim.turnT = 0.6; } // entrou no lugar do desmaiado: sem ataque de graça
+        else wildOnlyRound();
+        save();
+        break;
+      }
+      case 'ball': { // cápsula no meio da luta (o mesmo que clicar no selvagem)
+        const item = pickCapsule(sim.wild);
+        if (!item) { toast('Sem cápsulas! Compre no painel.'); return; }
+        sim.choosing = null;
+        throwCapsule(item);
+        break;
+      }
+      case 'run': { // fugir
+        if (sim.choosing === 'faint') { // desistir: o desmaiado descansa
+          sim.choosing = null;
+          faint(true);
+          break;
+        }
+        sim.choosing = null;
+        if (Math.random() < G.fleeChance(sim.bl, sim.bw, sim.fleeTries)) {
+          log('Fugiu sem problemas!');
+          bubble('lead', 'FUGIU!', { accent: '#6a6f66', color: '#c8ccc4', life: 1.3 });
+          sim.lastReward = null;
+          sim.ranAway = true;
+          state.stats.battles++;
+          setPhase('win');
+        } else {
+          sim.fleeTries++;
+          log('Não conseguiu fugir!');
+          bubble('lead', 'NÃO DEU!', { accent: '#c0402e', color: '#e06a52', life: 1.2 });
+          wildOnlyRound();
+        }
+        break;
+      }
+    }
+    sync();
   }
 
   function showEvents(events) {
@@ -389,7 +493,10 @@
 
   /** Executa a próxima ação da fila. Devolve o tempo até a próxima. */
   function nextAction() {
-    if (!sim.queue.length) startRound();
+    if (!sim.queue.length) {
+      if (needsChoice()) { openChoice('moves'); return 0.1; }
+      startRound();
+    }
     const act = sim.queue.shift();
     let events;
     if (act.end) {
@@ -489,7 +596,13 @@
     }
   }
 
-  function faint() {
+  function faint(gaveUp = false) {
+    if (!gaveUp && G.isTurnBased(state) && aliveMates().length) { // por turnos: escolhe quem entra
+      sim.queue = [];
+      log(`${name(G.getLead(state))} desmaiou! Quem vai agora?`);
+      openChoice('faint');
+      return;
+    }
     toast(`${name(G.getLead(state))} desmaiou… descansando`);
     sim.queue = [];
     state.stats.battles++;
@@ -513,6 +626,7 @@
   }
 
   function throwCapsule(item) {
+    sim.choosing = null; // por turnos: a cápsula gasta a vez
     state.items[item]--;
     const sure = sim.wild.forceCatch || state.settings.debugCatch; // console: spawn / catch on
     sim.capsule = { item, success: sure || Math.random() < G.catchChance(sim.wild, item, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[sim.wild.species], leadLevel: (G.getLead(state) || {}).level }) };
@@ -627,7 +741,7 @@
         sim.walkT += dt;
         lead.steps = (lead.steps || 0) + dt * 2; // ~2 passos por segundo andando
         sim.scroll += dt * 32; // 4 px a cada quadro de 8 fps, como no design
-        lead.hp = Math.min(max, lead.hp + max * 0.15 * dt); // cura entre batalhas
+        for (const c of state.team) c.hp = Math.min(G.maxHp(c), c.hp + G.maxHp(c) * 0.15 * dt); // cura entre batalhas (a equipe toda)
         if ((sim.ppT += dt) > 2.5) { // PP volta aos poucos andando
           sim.ppT = 0;
           state.team.forEach((c) => G.restorePp(c, 1));
@@ -660,6 +774,7 @@
 
       case 'fight':
         sim.fightT = (sim.fightT || 0) + dt;
+        if (sim.choosing) break; // por turnos: esperando você escolher
         sim.turnT -= dt;
         if (sim.turnT <= 0) {
           sim.turnT = nextAction();
@@ -1759,17 +1874,50 @@
     const gold = '#e0a040', gray = '#a8b0a8', red = '#e06a52';
     switch (sim.phase) {
       case 'appear': return { text: `! ${nm} NV${w.level}`, color: red, alert: Math.floor(sim.t * 4) % 2 === 0 };
-      case 'fight': return { text: `LUTANDO · ${nm}`, color: gray };
+      case 'fight': return sim.choosing ? { text: `SUA VEZ · ${nm}`, color: red, alert: Math.floor(sim.t * 4) % 2 === 0 } : { text: `LUTANDO · ${nm}`, color: gray };
       case 'down': case 'prompt': return { text: `? ${nm} NV${w.level}`, color: red, alert: Math.floor(sim.t * 4) % 2 === 0 };
       case 'throw': case 'shake': case 'retry': return { text: 'CÁPSULA · · ·', color: gold };
       case 'caught': return { text: 'PEGOU!', color: gold };
       case 'win':
         if (sim.fled) return { text: `${nm} FUGIU`, color: gray };
+        if (sim.ranAway) return { text: 'FUGIU DA LUTA', color: gray };
         return sim.lastReward ? { text: `${nm} · +${sim.lastReward.xp} EXP`, color: gold } : { text: nm, color: gray };
       case 'rest': return { text: 'DESCANSANDO…', color: gray };
     }
     if (sim.toast) return { text: sim.toast.text.toUpperCase(), color: sim.toast.kind === 'success' ? gold : gray };
     return { text: zoneTxt, color: gray };
+  }
+
+  /** Menu da luta por turnos (camada HTML): o que mostrar em cada tela. */
+  function battleMenu(lead, fxp) {
+    const x = Math.round(fxp((leadX + sim.wildX) / 2 + BOX / 2));
+    const m = { x, y: 6, kind: sim.choosing, buttons: [], actions: [] };
+    if (sim.choosing === 'moves') {
+      const moves = lead.moves.filter((id) => G.MOVES[id]);
+      const usable = moves.filter((id) => (lead.pp[id] ?? 0) > 0);
+      m.title = 'O QUE FAZER?';
+      m.buttons = (usable.length ? moves : ['debater']).map((id) => {
+        const mv = G.MOVES[id];
+        const pp = id === 'debater' ? null : lead.pp[id] ?? 0;
+        return { hit: `bt:mv:${id}`, name: mv.name, chip: typeChip(mv.type), right: pp == null ? '—' : `PP ${pp}/${mv.pp}`, off: pp === 0, hint: `${mv.name} · ${mv.cat === 'status' ? 'status' : `poder ${mv.power}`} · precisão ${mv.acc ?? '—'}` };
+      });
+      m.actions = [['ball', 'CÁPSULA'], ['item', 'ITEM'], ['swap', 'TROCAR'], ['run', 'FUGIR']].map(([k, t]) => ({ hit: `bt:${k}`, text: t, off: k === 'swap' && !aliveMates().length }));
+    } else if (sim.choosing === 'item') {
+      const meds = Object.entries(G.SHOP).filter(([id, it]) => it.med && (state.items[id] || 0) > 0 && G.medUseful(lead, it.med));
+      m.title = 'MOCHILA';
+      m.buttons = meds.slice(0, 8).map(([id, it]) => ({ hit: `bt:it:${id}`, name: it.name, sub: G.medText(it.med), right: `×${state.items[id]}`, hint: G.medText(it.med) }));
+      m.empty = meds.length ? null : 'Nenhum remédio que ajude agora.';
+      m.actions = [{ hit: 'bt:back', text: 'VOLTAR' }];
+    } else { // swap / faint
+      m.title = sim.choosing === 'faint' ? 'QUEM VAI AGORA?' : 'TROCAR POR';
+      m.buttons = state.team.filter((c) => c.uid !== lead.uid).map((c) => {
+        const r = G.clamp(c.hp / G.maxHp(c), 0, 1);
+        return { hit: `bt:sw:${c.uid}`, name: `${G.SPECIES[c.species].name}${c.shiny ? ' ✦' : ''}`, sub: `NV${c.level}`, hp: r, right: c.hp > 0 ? `${Math.ceil(c.hp)}/${G.maxHp(c)}` : 'DESMAIADO', off: c.hp <= 0 };
+      });
+      m.actions = sim.choosing === 'faint' ? [{ hit: 'bt:run', text: 'DESISTIR' }] : [{ hit: 'bt:back', text: 'VOLTAR' }];
+    }
+    m.who = `${G.SPECIES[lead.species].name.toUpperCase()} NV${lead.level}`;
+    return m;
   }
 
   /** O que a camada HTML mostra agora. */
@@ -1779,8 +1927,8 @@
     const over = cursor && hitTest(cursor.x, cursor.y);
     const v = {
       width: W, height: 200 * k, starter: !state.starterChosen || !lead, collapsed: st.collapsed, cardClosed: st.cardClosed,
-      card: st.card, fieldW, caps, auto: G.isAuto(state), ball: st.ball, ballIcon: ballIconUrl(st.ball),
-      balls: sim.ballsOpen ? G.BALLS.filter((id) => (state.items[id] || 0) > 0 || id === st.ball).map((id) => ({ id, name: G.SHOP[id].name, qty: state.items[id] || 0, icon: ballIconUrl(id), on: id === st.ball, hint: G.ballText(id) })) : null, hot: over && !['lead', 'wild', 'drag'].includes(over) && !over.startsWith('mon:') ? over : null,
+      card: st.card, fieldW, caps, auto: G.isAuto(state), turn: G.isTurnBased(state), menu: null, ball: st.ball, ballIcon: ballIconUrl(st.ball),
+      balls: sim.ballsOpen ? G.BALLS.filter((id) => (state.items[id] || 0) > 0 || id === st.ball).map((id) => ({ id, name: G.SHOP[id].name, qty: state.items[id] || 0, icon: ballIconUrl(id), on: id === st.ball, hint: G.ballText(id) })) : null, hot: over && !['lead', 'wild', 'drag', 'none'].includes(over) && !over.startsWith('mon:') ? over : null,
       tag: null, bubbles: [], prompt: null, toast: null, mirror, fieldX0: mirror ? fieldX0 : 0,
     };
     // x lógico da cena -> x dentro da parte visível do chão (camada HTML, que nunca espelha)
@@ -1831,7 +1979,8 @@
       const x = who === 'lead' ? leadX + 24 : who === 'cap' ? (cp ? cp.x + 12 : wildTargetX + BOX / 2) : sim.wildX + 28;
       v.bubbles.push({ id: who, text: b.text, accent: b.accent, color: b.color, x: fxp(x), y: (b.y ?? BUBBLE_Y[who]) + SCENE_DY });
     }
-    if (sim.phase === 'prompt' && w) {
+    if (sim.phase === 'fight' && sim.choosing && w) v.menu = battleMenu(lead, fxp);
+    if (v.menu) { /* o menu fica no lugar do aviso */ } else if (sim.phase === 'prompt' && w) {
       v.prompt = {
         x: fxp(sim.wildX + 28), y: 12 + SCENE_DY,
         q: sim.prompt === 'retry' ? 'Tentar outra?' : 'Capturar?',
@@ -1949,14 +2098,20 @@
     if (hit === 'card:close' || hit === 'card:open') st.cardClosed = hit === 'card:close';
     if (hit === 'card:next') st.card = { bichos: 'ovo', ovo: 'hoje', hoje: 'bichos' }[st.card] || 'bichos';
     if (hit === 'auto') G.toggleAuto(state);
+    if (hit === 'battle') {
+      G.toggleBattle(state);
+      toast(G.isTurnBased(state) ? 'Luta por turnos: você escolhe cada ação' : 'Luta automática', 2.5);
+      if (!G.isTurnBased(state) && sim.choosing) { sim.choosing = null; sim.turnT = 0.2; } // desligou no meio: segue sozinho
+    }
+    if (hit.startsWith('bt:')) chooseAction(hit);
     // seletor de cápsula: clicar no ícone abre a lista; escolher define a principal
     if (hit === 'balls') sim.ballsOpen = !sim.ballsOpen;
     else if (hit.startsWith('ball:')) { st.ball = hit.slice(5); sim.ballsOpen = false; sim.ballWarned = null; }
     else if (sim.ballsOpen) sim.ballsOpen = false;
-    if (['collapse', 'expand', 'card:close', 'card:open', 'card:next', 'auto'].includes(hit) || hit.startsWith('ball:')) { save(); sync(); }
+    if (['collapse', 'expand', 'card:close', 'card:open', 'card:next', 'auto', 'battle'].includes(hit) || hit.startsWith('ball:')) { save(); sync(); }
     if (hit === 'askYes') answerCatch(true);
     if (hit === 'askNo') answerCatch(false);
-    if (hit === 'wild') {
+    if (hit === 'wild' && sim.choosing !== 'faint') {
       const item = pickCapsule(sim.wild);
       if (!item) toast('Sem cápsulas! Compre no painel.');
       else if (sim.phase === 'down') autoThrow();
@@ -2187,6 +2342,10 @@
         break;
       case 'catchMode':
         if (G.CATCH_MODES[cmd.value]) state.settings.catchMode = cmd.value;
+        break;
+      case 'battleMode':
+        if (G.BATTLE_MODES[cmd.value]) state.settings.battleMode = cmd.value;
+        if (cmd.value === 'auto' && sim.choosing) { sim.choosing = null; sim.turnT = 0.2; }
         break;
       case 'palette':
         if (A.PALETTES[cmd.value]) { state.settings.palette = cmd.value; A.setPalette(cmd.value); }

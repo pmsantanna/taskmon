@@ -17,6 +17,7 @@
     right: svg([6, 10], '0 0 3 5', 'M0 0h1v1h1v1h1v1H2v1H1v1H0z'),
     left: svg([6, 10], '0 0 3 5', 'M2 0h1v5H2V4H1V3H0V2h1V1h1z'),
     dex: svg([16, 16], '0 0 10 10', 'M0 1h10v8H0zM1 2h3v6H1zM6 2h3v6H6z', 'style="color:#ead9b0"'),
+    sword: svg([12, 12], '0 0 8 8', 'M6 0h2v2H7v1H6v1H5v1H4V4H3V3h1V2h1V1h1zM1 4h1v1h1v1h1v1H3v1H2V7H1v1H0V7h1V6H0V5h1z'),
     clock: svg([16, 16], '0 0 8 8', 'M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1zM2 1v1H1v4h1v1h4V6h1V2H6V1zM3 2h1v2h2v1H3z', 'style="color:#ead9b0"'),
   };
   const EGG = '../assets/b/ovo.png';
@@ -44,7 +45,9 @@
             <span class="tail" id="p-tail"></span>
           </div>
         </div>
+        <div id="bmenu" class="hide" role="group" aria-label="Sua vez na luta"></div>
         <div id="tools">
+          <div class="tool lmode ss" data-hit="battle" id="t-battle" title="Modo de luta: automática ou por turnos"></div>
           <div class="tool" data-hit="collapse" title="Recolher">${ICON.down}</div>
           <div class="tool" data-hit="menu:panels" title="Painéis">${ICON.grid}</div>
           <div class="tool" data-hit="menu:bag" title="Mochila">${ICON.bag}</div>
@@ -191,6 +194,11 @@
           <img class="px" src="${b.icon}" width="16" height="16" style="object-fit:contain" alt=""><span class="nm">${esc(b.name)}</span><span class="qt ss">${fmt(b.qty)}</span></div>`).join('');
       });
     }
+    set('t-battle', 'tbattle', v.turn, (el, on) => {
+      el.innerHTML = `${ICON.sword}<span>${on ? 'TURNO' : 'AUTO'}</span>`;
+      el.className = `tool lmode ss ${on ? 'turn' : 'auto'}`;
+      el.title = on ? 'Luta por turnos (clique pra luta automática)' : 'Luta automática (clique pra luta por turnos)';
+    });
     set('c-auto', 'cauto', v.auto, (el, on) => { el.textContent = on ? 'AUTO ON' : 'AUTO OFF'; el.className = `auto ss ${on ? 'on' : 'off'}`; });
     set('cm-auto', 'cmauto', v.auto, (el, on) => { el.style.background = on ? '#6f9a4a' : '#262c32'; el.title = on ? 'AUTO ON' : 'AUTO OFF'; });
     text('cm-caps', 'cmcaps', fmt(v.caps));
@@ -295,7 +303,9 @@
       set('p-tm', 'ptm', Math.round(P.frac * 100), (el, x) => { el.style.width = `${x}%`; });
     }
 
-    show('toast', 'tos', v.toast && !v.prompt);
+    battleMenu(v.menu, v.fieldW, !!v.mirror);
+
+    show('toast', 'tos', v.toast && !v.prompt && !v.menu);
     if (v.toast) {
       const T = v.toast;
       text('ts-t', 'tst', T.text);
@@ -308,6 +318,36 @@
       set('toast', 'tspos', `${w}:${v.fieldW}:${T.x}`, () => { el.style.left = `${Math.round(Math.max(4, Math.min(v.fieldW - w - 4, T.x - w / 2)))}px`; el.style.top = '6px'; });
     }
     hot(v.hot);
+  }
+
+  /**
+   * Menu da luta por turnos. M = { x, y, kind, title, who, buttons: [{ hit, name, sub, chip?, hp?, off?, hint? }],
+   * actions: [{ hit, text, off? }], empty? }. Golpes em grade (2 ou 4 por linha) e as ações embaixo.
+   */
+  function battleMenu(M, fieldW, mirror) {
+    show('bmenu', 'bms', M);
+    if (!M) return;
+    const el = els.bmenu;
+    set('bmenu', 'bmhtml', JSON.stringify([M.kind, M.title, M.who, M.buttons, M.actions, M.empty]), () => {
+      const btn = (b) => `<div class="bbtn${b.off ? ' off' : ''}" data-hit="${b.off ? 'none' : esc(b.hit)}" title="${esc(b.hint || b.name)}"${b.chip ? ` style="--b:${b.chip.base};--l:${b.chip.light};--d:${b.chip.dark}"` : ''}>
+          <span class="nm">${esc(b.name)}</span>
+          <span class="sub ss">${b.chip ? `<span class="tchip">${esc(b.chip.label)}</span>` : ''}${esc(b.sub || '')}${b.hp != null ? `<span class="hpb"><i style="width:${(b.hp * 100).toFixed(0)}%;background:${hpColor(b.hp)}"></i></span>` : ''}${b.right ? `<span class="tx">${esc(b.right)}</span>` : ''}</span>
+        </div>`;
+      el.className = `k-${M.kind}${fieldW < 480 ? ' narrow' : ''}`;
+      el.innerHTML = `<div class="hd"><span class="q">${esc(M.title)}</span><span class="who ss">${esc(M.who)}</span></div>
+        <div class="body"><div class="grid" style="--n:${Math.max(1, Math.min(3, M.buttons.length))}">${M.buttons.map(btn).join('')}${M.empty ? `<div class="empty">${esc(M.empty)}</div>` : ''}</div>
+        <div class="acts">${M.actions.map((a) => `<div class="bact ss${a.off ? ' off' : ''}${a.hit === 'bt:run' ? ' run' : ''}" data-hit="${a.off ? 'none' : esc(a.hit)}">${esc(a.text)}</div>`).join('')}</div></div>`;
+      last.bmpos = null;
+    });
+    set('bmenu', 'bmmax', fieldW, (e, w) => { e.style.maxWidth = `${w - 8}px`; e.classList.toggle('narrow', w < 480); });
+    const w = el.offsetWidth || 300;
+    // os botões de cima (luta, recolher, painéis, mochila) passam um pouco do card pra dentro do campo
+    const tools = (els.tools.offsetWidth || 180) + 4 - (els.card.offsetWidth || els['card-mini'].offsetWidth || 0) + 12;
+    const lo = mirror ? Math.max(4, tools) : 4, hi = fieldW - w - (mirror ? 4 : Math.max(4, tools));
+    set('bmenu', 'bmpos', `${w}:${fieldW}:${M.x}:${M.y}:${mirror}:${tools}`, () => {
+      el.style.left = `${Math.round(Math.max(lo, Math.min(hi, M.x - w / 2)))}px`;
+      el.style.top = `${M.y}px`;
+    });
   }
 
   function hot(h) {
