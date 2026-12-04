@@ -86,7 +86,9 @@
     fieldX0 = Math.round(DW - fieldW);                  // início (lógico) da parte visível do chão
     enterX = DW + 10;                                   // o selvagem entra pela borda aberta
     // largura mínima pra caber a fila inteira (a largura normal vem da bandeja)
-    const need = 24 + GAP * (n - 1) + TAG_GAP + BOX + 60 + CARD;
+    let need = 24 + GAP * (n - 1) + TAG_GAP + BOX + 60 + CARD;
+    // luta por turnos: o painel de golpes (Turno H) fica no lado aberto e não pode cobrir o selvagem
+    if (state.settings.battleMode === 'turno') need = Math.max(need, leadX + TAG_GAP + BOX + 14 + 192 + 12);
     if (need !== layout.need) { layout.need = need; if (bridge.stripWidth) bridge.stripWidth(need); }
     if (sim && sim.wild && FIGHTING.includes(sim.phase)) sim.wildX = wildTargetX;
   }
@@ -1904,25 +1906,31 @@
   const ppColors = (r) => (r <= 0.25 ? ['#e06a52', '#e06a52'] : ['#6f9a4a', '#a8b0a8']); // [barra, texto]
 
   /**
-   * Menu da luta por turnos (Turno B: barra única com dica flutuante). Golpes numerados com barra de PP,
-   * separador e as ações em ícones; a dica em cima mostra o golpe (ou a ação) sob o mouse.
+   * Menu da luta por turnos (Turno H): painel GOLPES no lado aberto do campo (linhas com barra de PP e,
+   * embaixo, o golpe apontado com tipo e efetividade) e as ações em botões com nome embaixo, ao lado dele.
    */
   function battleMenu(lead, fxp, over) {
     const w = sim.wild;
-    const m = { x: Math.round(fxp((leadX + sim.wildX) / 2 + BOX / 2)), y: 56, kind: sim.choosing, buttons: [], icons: [] };
+    // lado aberto (longe do card, onde não tem bicho): com a cena espelhada o líder fica à direita
+    const side = sceneFlip ? 'left' : 'right';
+    const wildL = Math.min(fxp(sim.wildX), fxp(sim.wildX + BOX)), wildR = Math.max(fxp(sim.wildX), fxp(sim.wildX + BOX));
+    const free = side === 'left' ? wildL : fieldW - wildR; // espaço livre até o selvagem
+    const m = { side, actsAt: free >= 430 ? 'bottom' : 'top', rows: [], acts: [], info: null };
+    const backAct = { hit: 'bt:back', icon: 'back', label: 'VOLTAR', tip: { title: 'VOLTAR', stats: 'ESCOLHER OUTRA AÇÃO' } };
     if (sim.choosing === 'moves') {
-      m.label = ['TURNO', String(sim.round || 1)];
+      m.title = 'GOLPES';
+      m.turn = `TURNO ${sim.round || 1}`;
       const moves = lead.moves.filter((id) => G.MOVES[id]);
       const usable = moves.filter((id) => (lead.pp[id] ?? 0) > 0);
-      m.buttons = (usable.length ? moves : ['debater']).map((id, i) => {
+      m.rows = (usable.length ? moves : ['debater']).map((id, i) => {
         const mv = G.MOVES[id], chip = typeChip(mv.type);
         const pp = id === 'debater' ? null : lead.pp[id] ?? 0, r = pp == null ? 1 : pp / mv.pp, [fill, ppc] = ppColors(r);
         const [eff, effColor] = effLine(mv, w);
-        const pow = mv.cat === 'status' ? 'STATUS' : mv.fixed ? 'DANO FIXO' : mv.power > 1 ? `POD ${mv.power}` : 'POD VARIÁVEL';
+        const pow = mv.cat === 'status' ? '' : mv.fixed ? 'DANO FIXO · ' : mv.power > 1 ? `POD ${mv.power} · ` : 'POD VARIÁVEL · ';
         return {
           hit: `bt:mv:${id}`, n: i + 1, name: mv.name, color: chip.base, off: pp === 0,
           bar: { pct: Math.round(r * 100), fill }, right: pp == null ? '—' : `${pp}/${mv.pp}`, rightColor: ppc,
-          tip: { title: mv.name.toUpperCase(), chip, stats: `${pow} · ${mv.acc == null ? 'NUNCA ERRA' : `PREC ${mv.acc}%`}${pp == null ? '' : ` · PP ${pp}/${mv.pp}`}`, eff, effColor },
+          info: { title: mv.name.toUpperCase(), chip, eff: mv.cat === 'status' ? eff : `${pow}${eff}`, effColor },
         };
       });
       const meds = Object.entries(G.SHOP).filter(([id, it]) => it.med && (state.items[id] || 0) > 0 && G.medUseful(lead, it.med));
@@ -1930,44 +1938,44 @@
       const ball = (state.items[state.settings.ball] || 0) > 0 ? state.settings.ball : pickCapsuleQuiet();
       const chance = ball ? Math.round(100 * G.catchChance(w, ball, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[w.species], leadLevel: lead.level })) : 0;
       const flee = Math.round(100 * G.fleeChance(sim.bl, sim.bw, sim.fleeTries));
-      m.icons = [
-        { hit: 'bt:ball', icon: 'ball', label: 'Cápsula', off: !ball, tip: { title: 'CÁPSULA', eff: ball ? `${G.ballCount(state)} CÁPSULAS · CHANCE ~${chance}%` : 'SEM CÁPSULAS', effColor: '#e0a040', desc: 'Chance maior com o HP do alvo baixo.' } },
-        { hit: 'bt:item', icon: 'bag', label: 'Item', tip: { title: 'ITEM', eff: meds.length ? meds.slice(0, 2).map(([id, it]) => `${it.name.toUpperCase()} ×${state.items[id]}`).join(' · ') : 'NADA QUE AJUDE AGORA', effColor: '#a8b0a8', desc: 'Remédio no líder. Gasta o turno.' } },
-        { hit: 'bt:swap', icon: 'swap', label: 'Trocar', off: !mates.length, tip: { title: 'TROCAR', eff: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', effColor: '#a8b0a8', desc: `${G.SPECIES[w.species].name} ataca quem entrar.` } },
-        { hit: 'bt:run', icon: 'run', label: 'Fugir', tip: { title: 'FUGIR', eff: `CHANCE ~${flee}% · SEM EXP`, effColor: '#e06a52', desc: 'Sai da luta e volta a andar.' } },
+      m.acts = [
+        { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: !ball, tip: { title: 'CÁPSULA', stats: ball ? `${G.ballCount(state)} CÁPSULAS · CHANCE ~${chance}%` : 'SEM CÁPSULAS', desc: 'Joga uma cápsula. A chance sobe com o HP do alvo baixo.' } },
+        { hit: 'bt:item', icon: 'bag', label: 'ITEM', tip: { title: 'ITEM', stats: meds.length ? meds.slice(0, 2).map(([id, it]) => `${it.name.toUpperCase()} ×${state.items[id]}`).join(' · ') : 'NADA QUE AJUDE AGORA', desc: 'Usa um remédio da mochila. Gasta o turno.' } },
+        { hit: 'bt:swap', icon: 'swap', label: 'TROCAR', off: !mates.length, tip: { title: 'TROCAR', stats: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', desc: `Chama outro bicho. ${G.SPECIES[w.species].name} ataca quem entrar.` } },
+        { hit: 'bt:run', icon: 'run', label: 'FUGIR', tip: { title: 'FUGIR', stats: `CHANCE ~${flee}% · SEM EXP`, desc: 'Sai da luta e volta a andar.' } },
       ];
     } else if (sim.choosing === 'item') {
-      m.label = ['ITEM', ''];
+      m.title = 'MOCHILA';
+      m.turn = `TURNO ${sim.round || 1}`;
       const meds = Object.entries(G.SHOP).filter(([id, it]) => it.med && (state.items[id] || 0) > 0 && G.medUseful(lead, it.med));
-      m.buttons = meds.slice(0, 5).map(([id, it], i) => ({
+      m.rows = meds.slice(0, 5).map(([id, it], i) => ({
         hit: `bt:it:${id}`, n: i + 1, name: it.name, color: '#8ac25a', sub: G.medText(it.med).toUpperCase(), right: `×${state.items[id]}`, rightColor: '#a8b0a8',
-        tip: { title: it.name.toUpperCase(), stats: `TEM ${state.items[id]} · EM ${G.SPECIES[lead.species].name.toUpperCase()}`, eff: G.medText(it.med).toUpperCase(), effColor: '#8ac86a' },
       }));
       if (!meds.length) m.empty = 'Nenhum remédio que ajude agora.';
-      m.icons = [{ hit: 'bt:back', icon: 'back', label: 'Voltar', tip: { title: 'VOLTAR', eff: 'ESCOLHER OUTRA AÇÃO', effColor: '#a8b0a8' } }];
+      m.acts = [backAct];
     } else { // swap / faint
       const faint = sim.choosing === 'faint';
-      m.label = faint ? ['QUEM', 'VAI?'] : ['TROCAR', ''];
-      m.buttons = state.team.filter((c) => c.uid !== lead.uid).slice(0, 5).map((c, i) => {
-        const r = G.clamp(c.hp / G.maxHp(c), 0, 1), chip = typeChip(G.typesOf(c)[0]);
-        const st = c.status && G.STATUS[c.status];
+      m.title = faint ? 'QUEM VAI?' : 'TROCAR POR';
+      m.turn = faint ? `${G.SPECIES[lead.species].name.toUpperCase()} K.O.` : `TURNO ${sim.round || 1}`;
+      m.rows = state.team.filter((c) => c.uid !== lead.uid).slice(0, 5).map((c, i) => {
+        const r = G.clamp(c.hp / G.maxHp(c), 0, 1);
         return {
-          hit: `bt:sw:${c.uid}`, n: i + 1, name: G.SPECIES[c.species].name + (c.shiny ? ' ✦' : ''), color: chip.base, off: c.hp <= 0,
-          bar: { pct: Math.round(r * 100), fill: r < 0.25 ? '#c0402e' : r < 0.5 ? '#e0a040' : '#4cb848' }, right: c.hp > 0 ? `NV${c.level}` : 'K.O.', rightColor: c.hp > 0 ? '#e0a040' : '#e06a52',
-          tip: { title: G.SPECIES[c.species].name.toUpperCase(), chip, stats: `NV ${c.level} · HP ${Math.ceil(c.hp)}/${G.maxHp(c)}`, eff: c.hp <= 0 ? 'DESMAIADO' : st ? st.label.toUpperCase() : 'PRONTO PRA LUTAR', effColor: c.hp <= 0 ? '#e06a52' : st ? st.color : '#8ac86a' },
+          hit: `bt:sw:${c.uid}`, n: i + 1, name: G.SPECIES[c.species].name + (c.shiny ? ' ✦' : ''), color: typeChip(G.typesOf(c)[0]).base, off: c.hp <= 0,
+          bar: { pct: Math.round(r * 100), fill: r < 0.25 ? '#c0402e' : r < 0.5 ? '#e0a040' : '#4cb848' },
+          right: c.hp > 0 ? `NV${c.level} · ${Math.ceil(c.hp)}/${G.maxHp(c)}` : 'K.O.', rightColor: c.hp > 0 ? '#a8b0a8' : '#e06a52',
         };
       });
-      m.icons = faint
-        ? [{ hit: 'bt:run', icon: 'run', label: 'Desistir', tip: { title: 'DESISTIR', eff: 'O LÍDER DESCANSA', effColor: '#e06a52', desc: 'O desmaiado descansa até se recuperar.' } }]
-        : [{ hit: 'bt:back', icon: 'back', label: 'Voltar', tip: { title: 'VOLTAR', eff: 'ESCOLHER OUTRA AÇÃO', effColor: '#a8b0a8' } }];
+      m.acts = faint
+        ? [{ hit: 'bt:run', icon: 'run', label: 'DESISTIR', tip: { title: 'DESISTIR', stats: 'O LÍDER DESCANSA', desc: 'Sai da luta. O desmaiado descansa até se recuperar.' } }]
+        : [backAct];
     }
-    // botão escolhido: o do mouse (golpe ou ação); sem mouse, o último golpe apontado
-    const all = [...m.buttons, ...m.icons];
-    const hov = over && all.find((b) => b.hit === over);
-    const sel = m.buttons.find((b) => b.hit === sim.selHit) || m.buttons.find((b) => !b.off) || m.buttons[0];
-    const cur = hov || sel;
-    for (const b of m.buttons) b.sel = b === sel && (!hov || hov === sel);
-    if (cur) { m.tip = cur.tip; m.tipHit = cur.hit; m.tipIcon = !!cur.icon; }
+    // linha escolhida: a do mouse; sem mouse, a última apontada. Ação sob o mouse: dica em cima dos botões
+    const hovRow = over && m.rows.find((r) => r.hit === over);
+    const sel = hovRow || m.rows.find((r) => r.hit === sim.selHit) || m.rows.find((r) => !r.off) || m.rows[0];
+    for (const r of m.rows) r.sel = r === sel;
+    if (sel && sel.info) m.info = sel.info;
+    const hovAct = over && m.acts.find((a) => a.hit === over);
+    m.tip = hovAct ? hovAct.tip : null;
     m.ballIcon = ballIconUrl(state.settings.ball);
     return m;
   }

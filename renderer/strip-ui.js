@@ -48,9 +48,10 @@
             <div class="tm"><i id="p-tm"></i></div>
             <span class="tail" id="p-tail"></span>
           </div>
+          <section id="bmenu" class="hide" aria-label="Golpes"></section>
+          <div id="bacts" class="hide" role="group" aria-label="Ações"></div>
+          <div id="btip" class="hide" role="tooltip"><span class="ti ss"></span><span class="st ss"></span><span class="ds"></span></div>
         </div>
-        <div id="btip" class="hide" role="tooltip"><div class="hd"><span class="ti ss"></span><span class="tchip flat"></span></div><span class="st ss"></span><span class="ef ss"></span><span class="ds"></span><span class="tail"></span></div>
-        <section id="bmenu" class="hide" aria-label="Sua vez na luta"></section>
         <div id="tools">
           <div class="tool lmode ss" data-hit="battle" id="t-battle" title="Modo de luta: automática ou por turnos"></div>
           <div class="tool" data-hit="collapse" title="Recolher">${ICON.down}</div>
@@ -308,7 +309,7 @@
       set('p-tm', 'ptm', Math.round(P.frac * 100), (el, x) => { el.style.width = `${x}%`; });
     }
 
-    battleMenu(v.menu, v.fieldW, !!v.mirror);
+    battleMenu(v.menu, v.fieldW);
 
     show('toast', 'tos', v.toast && !v.prompt && !v.menu);
     if (v.toast) {
@@ -326,70 +327,69 @@
   }
 
   /**
-   * Menu da luta por turnos (Turno B: barra única com dica flutuante).
-   * M = { x, y, kind, label: [linha1, linha2], buttons: [{ hit, n, name, color, off, sel, bar?: { pct, fill }, sub?, right, rightColor }],
-   *       icons: [{ hit, icon, label, off }], tip: { title, chip?, stats?, eff, effColor, desc? }, tipHit, ballIcon, empty? }
+   * Menu da luta por turnos (Turno H): painel GOLPES num lado do campo e as ações em botões embaixo, ao lado.
+   * M = { side: 'left'|'right', actsAt: 'bottom'|'top', title, turn, rows: [{ hit, n, name, color, off, sel, bar?, sub?, right, rightColor }],
+   *       info: { title, chip, eff, effColor } | null, empty?, acts: [{ hit, icon, label, off }], tip: { title, stats, desc? } | null, ballIcon }
    */
-  function battleMenu(M, fieldW, mirror) {
+  function battleMenu(M, fieldW) {
     show('bmenu', 'bms', M);
+    show('bacts', 'bas', M);
     show('btip', 'bts', M && M.tip);
     if (!M) return;
-    const el = els.bmenu;
-    const iconHtml = (b) => (b.icon === 'ball' ? `<img class="px" src="${M.ballIcon}" width="14" height="14" style="object-fit:contain" alt="">` : ICON[b.icon === 'bag' ? 'bag2' : b.icon] || '');
-    set('bmenu', 'bmhtml', JSON.stringify([M.kind, M.label, M.buttons.map((b) => [b.hit, b.name, b.off, b.bar, b.sub, b.right, b.rightColor, b.color]), M.icons.map((i) => [i.hit, i.off]), M.empty, M.ballIcon.length]), () => {
-      const btn = (b) => `<div class="bbtn${b.off ? ' off' : ''}${b.sel ? ' sel' : ''}" data-hit="${b.off ? 'none' : esc(b.hit)}" style="--c:${b.color}" aria-label="${esc(`${b.n}, ${b.name}, ${b.right}`)}">
-          <span class="l1"><span class="n ss">${b.n}</span><span class="nm">${esc(b.name)}</span></span>
-          <span class="l2">${b.bar ? `<span class="pp"><i style="width:${b.bar.pct}%;background:${b.bar.fill}"></i></span>` : `<span class="sb ss">${esc(b.sub || '')}</span>`}<span class="rt ss" style="color:${b.rightColor}">${esc(b.right)}</span></span>
+    const el = els.bmenu, ac = els.bacts;
+    set('bmenu', 'bmhtml', JSON.stringify([M.title, M.turn, M.rows.map((r) => [r.hit, r.n, r.name, r.off, r.bar, r.sub, r.right, r.rightColor, r.color]), M.empty, !!M.info]), () => {
+      const row = (r) => `<div class="brow${r.off ? ' off' : ''}" data-hit="${r.off ? 'none' : esc(r.hit)}" style="--c:${r.color}" aria-label="${esc(`${r.n}, ${r.name}, ${r.right}`)}">
+          <span class="l1"><span class="n ss">${r.n}</span><span class="nm">${esc(r.name)}</span><span class="rt ss" style="color:${r.rightColor}">${esc(r.right)}</span></span>
+          ${r.bar ? `<span class="pp"><i style="width:${r.bar.pct}%;background:${r.bar.fill}"></i></span>` : `<span class="sb ss">${esc(r.sub || '')}</span>`}
         </div>`;
-      el.className = `k-${M.kind}`;
-      el.innerHTML = `<span class="lb ss">${esc(M.label[0])}${M.label[1] ? `<br>${esc(M.label[1])}` : ''}</span>
-        ${M.buttons.map(btn).join('')}${M.empty ? `<span class="empty">${esc(M.empty)}</span>` : ''}
-        <span class="sep" aria-hidden="true"></span>
-        ${M.icons.map((b) => `<div class="bico${b.off ? ' off' : ''}" data-hit="${b.off ? 'none' : esc(b.hit)}" aria-label="${esc(b.label)}">${iconHtml(b)}</div>`).join('')}`;
-      last.bmpos = last.btpos = last.bmsel = null;
-      last.hot = undefined; // o botão sob o mouse foi refeito
+      el.innerHTML = `<div class="hd"><span class="tt ss">${esc(M.title)}</span><span class="tn ss">${esc(M.turn || '')}</span></div>
+        <div class="rows">${M.rows.map(row).join('')}${M.empty ? `<span class="empty">${esc(M.empty)}</span>` : ''}</div>
+        ${M.info ? '<div class="info"><div class="ih"><span class="it ss"></span><span class="tchip flat"></span></div><span class="ie ss"></span></div>' : ''}`;
+      last.bmsel = last.bminfo = last.bmpos = null;
+      last.hot = undefined; // as linhas foram refeitas
     });
-    // escolhido (borda dourada) sem refazer o HTML
-    set('bmenu', 'bmsel', M.buttons.map((b) => (b.sel ? 1 : 0)).join(''), () => {
-      el.querySelectorAll('.bbtn').forEach((b, i) => b.classList.toggle('sel', !!(M.buttons[i] && M.buttons[i].sel)));
+    set('bmenu', 'bmsel', M.rows.map((r) => (r.sel ? 1 : 0)).join(''), () => {
+      el.querySelectorAll('.brow').forEach((b, i) => b.classList.toggle('sel', !!(M.rows[i] && M.rows[i].sel)));
     });
-    set('bmenu', 'bmmax', fieldW, (e, w) => { e.style.maxWidth = `${w - 8}px`; e.classList.toggle('narrow', w < 600); });
-    const w = el.offsetWidth || 640;
-    const bx = Math.round(Math.max(4, Math.min(fieldW - w - 4, M.x - w / 2)));
-    set('bmenu', 'bmpos', `${w}:${fieldW}:${bx}:${M.y}`, () => { el.style.left = `${bx}px`; el.style.top = `${M.y}px`; });
-
-    // dica flutuante em cima do botão apontado (a ponta aponta pro meio dele)
+    if (M.info) {
+      const I = M.info;
+      set('bmenu', 'bminfo', `${I.title}|${I.chip.label}|${I.eff}|${I.effColor}`, () => {
+        el.querySelector('.it').textContent = I.title;
+        const ch = el.querySelector('.info .tchip');
+        ch.textContent = I.chip.label; ch.style.background = I.chip.base;
+        const ie = el.querySelector('.ie');
+        ie.textContent = I.eff; ie.style.color = I.effColor;
+      });
+    }
+    // ações: botões com ícone e nome
+    const iconHtml = (b) => (b.icon === 'ball' ? `<img class="px" src="${M.ballIcon}" width="18" height="18" style="object-fit:contain" alt="">` : ICON[b.icon === 'bag' ? 'bag2' : b.icon] || '');
+    set('bacts', 'bahtml', JSON.stringify([M.acts.map((a) => [a.hit, a.label, a.off]), M.ballIcon.length]), () => {
+      ac.innerHTML = M.acts.map((b) => `<div class="btool${b.off ? ' off' : ''}" data-hit="${b.off ? 'none' : esc(b.hit)}" aria-label="${esc(b.label)}"><span class="ic">${iconHtml(b)}</span><span class="lb ss">${esc(b.label)}</span></div>`).join('');
+      last.bapos = null;
+      last.hot = undefined;
+    });
+    // posições: painel colado no lado aberto; ações ao lado dele, embaixo (ou em cima, se o selvagem estiver perto)
+    const pw = el.offsetWidth || 192, aw = ac.offsetWidth || 204, ah = ac.offsetHeight || 42;
+    const px = M.side === 'left' ? 14 : fieldW - pw - 14;
+    const ax = M.side === 'left' ? px + pw + 10 : px - aw - 10;
+    const ay = M.actsAt === 'bottom' ? 200 - 12 - ah : 14;
+    set('bmenu', 'bmpos', `${px}:${pw}`, () => { el.style.left = `${px}px`; el.style.top = '14px'; });
+    set('bacts', 'bapos', `${ax}:${ay}`, () => { ac.style.left = `${ax}px`; ac.style.top = `${ay}px`; });
     const T = M.tip;
     if (!T) return;
     const tip = els.btip;
-    set('btip', 'btc', `${M.tipIcon ? 1 : 0}|${T.title}|${T.chip ? T.chip.label : ''}|${T.stats || ''}|${T.eff}|${T.effColor}|${T.desc || ''}`, () => {
+    set('btip', 'btc', `${T.title}|${T.stats}|${T.desc || ''}|${M.side}`, () => {
       tip.querySelector('.ti').textContent = T.title;
-      const ch = tip.querySelector('.tchip');
-      ch.classList.toggle('hide', !T.chip);
-      if (T.chip) { ch.textContent = T.chip.label; ch.style.background = T.chip.base; }
-      const st = tip.querySelector('.st');
-      st.textContent = T.stats || ''; st.classList.toggle('hide', !T.stats);
-      const ef = tip.querySelector('.ef');
-      ef.textContent = T.eff; ef.style.color = T.effColor;
+      tip.querySelector('.st').textContent = T.stats || '';
       const ds = tip.querySelector('.ds');
       ds.textContent = T.desc || ''; ds.classList.toggle('hide', !T.desc);
-      tip.style.setProperty('--acc', T.chip ? T.chip.base : T.effColor);
-      tip.classList.toggle('act', !!M.tipIcon);
+      tip.classList.toggle('right', M.side === 'left'); // alinhado pela borda de fora dos botões
       last.btpos = null;
     });
-    const anchor = el.querySelector(`[data-hit="${CSS.escape(M.tipHit)}"]`);
-    if (!anchor) return;
-    const cx = bx + 2 + anchor.offsetLeft + anchor.offsetWidth / 2; // meio do botão, em px do campo
-    const tw = tip.offsetWidth || 210, th = tip.offsetHeight || 46;
-    // os botões de cima (luta, recolher, painéis, mochila) passam do card pra dentro do campo: a dica desvia
-    const tools = (els.tools.offsetWidth || 180) + 4 - (els.card.offsetWidth || els['card-mini'].offsetWidth || 0) + 8;
-    const lo = mirror ? Math.max(4, tools) : 4, hi = fieldW - tw - (mirror ? 4 : Math.max(4, tools));
-    const tx = Math.round(Math.max(lo, Math.min(hi, cx - 48)));
-    const ty = Math.max(0, M.y - th - 5); // a janela acaba em y=0: nunca passa disso
-    set('btip', 'btpos', `${tx}:${ty}:${cx}:${tw}`, () => {
-      tip.style.left = `${tx}px`; tip.style.top = `${ty}px`;
-      tip.querySelector('.tail').style.left = `${Math.round(Math.max(6, Math.min(tw - 16, cx - tx - 5)))}px`;
-    });
+    const tw = tip.offsetWidth || 186, th = tip.offsetHeight || 50;
+    const tx = M.side === 'left' ? ax + aw - tw : ax;
+    const ty = M.actsAt === 'bottom' ? ay - th - 6 : ay + ah + 6;
+    set('btip', 'btpos', `${tx}:${ty}`, () => { tip.style.left = `${Math.max(4, tx)}px`; tip.style.top = `${ty}px`; });
   }
 
   function hot(h) {
