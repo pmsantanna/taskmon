@@ -284,11 +284,11 @@
   const ITEM_ALIAS = { fire_stone: 'pedra_fogo', water_stone: 'pedra_agua', leaf_stone: 'pedra_folha', thunder_stone: 'pedra_trovao', moon_stone: 'pedra_lua' };
   const SPECIES_WARNINGS = [];
   const warnSp = (id, msg) => SPECIES_WARNINGS.push(`${id}: ${msg}`);
-  const fixType = (id, t) => {
+  const fixType = (id, t, quiet = false) => {
     const k = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const v = TYPE_LABEL[k] ? k : TYPE_ALIAS[k];
     if (!v) { warnSp(id, `tipo "${t}" não existe (vira ???)`); return 'misterio'; }
-    if (v !== t) warnSp(id, `tipo "${t}" lido como "${v}"`);
+    if (v !== t && !quiet) warnSp(id, `tipo "${t}" lido como "${v}"`);
     return v;
   };
   // Banco (db/): atributos, tipos, golpes por nível e evoluções vêm de lá quando existem pra espécie (casada
@@ -300,7 +300,7 @@
     const dbe = dbOf(id);
     const st = dbe && dbe.stats;
     const srcTypes = st && st.types && st.types.length ? st.types : d.types;
-    const types = (Array.isArray(srcTypes) && srcTypes.length ? srcTypes : ['normal']).slice(0, 2).map((t) => fixType(id, t));
+    const types = (Array.isArray(srcTypes) && srcTypes.length ? srcTypes : ['normal']).slice(0, 2).map((t) => fixType(id, t, srcTypes !== d.types)); // do banco: em inglês de propósito
     if (!Array.isArray(srcTypes) || !srcTypes.length) warnSp(id, 'sem types (vira normal)');
     const base = st ? { hp: st.hp, atk: st.atk, def: st.def, mag: st.mag, res: st.res, spd: st.spd } : { hp: 40, atk: 40, def: 40, mag: 40, res: 40, spd: 40, ...(d.base || {}) };
     if (!st) for (const k of ['hp', 'atk', 'def', 'mag', 'res', 'spd']) if (!d.base || typeof d.base[k] !== 'number') warnSp(id, `base.${k} faltando (vira 40)`);
