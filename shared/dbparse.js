@@ -11,6 +11,8 @@
 //   textos da Dex  blocos             const u8 gXPokedexText[] = _("..." "...");
 //   fichas da Dex  blocos             [NATIONAL_DEX_X] = { .categoryName = _("SEED"), .height = 7, .weight = 69, ... }
 //                                     (altura e peso em décimos: 7 = 0,7 m, 69 = 6,9 kg)
+//   MTs e MOs      tabela             [SPECIES_X] = TMHM_LEARNSET(TMHM(TM06_TOXIC) | TMHM(HM01_CUT) ...)
+//   encontros      JSON               { "wild_encounter_groups": [ { "fields": [...], "encounters": [...] } ] }
 //
 // As espécies são casadas pelo nome sem acento, espaço nem pontuação (SPECIES_NIDORAN_F -> nidoranf,
 // sMrMimeLevelUpLearnset -> mrmime), então batem com os ids e nomes do species.js.
@@ -27,6 +29,8 @@
     const t = String(text || '');
     if (/^\s*\{[\s\S]*"items"\s*:\s*\[/.test(t)) return 'items';
     if (/^\s*\{\s*"ITEM_/.test(t)) return 'effects';
+    if (/"wild_encounter_groups"\s*:/.test(t)) return 'encounters';
+    if (/TMHM_LEARNSET\s*\(/.test(t)) return 'tmhm';
     if (/LevelUpLearnset\s*\[\s*\]/.test(t)) return 'learnsets';
     if (/\.categoryName\s*=/.test(t)) return 'dexEntries';
     if (/PokedexText\s*\[\s*\]\s*=/.test(t)) return 'dexTexts';
@@ -150,6 +154,40 @@
     return out;
   }
 
+  /** { especie: ['TM06_TOXIC', 'HM01_CUT', ...] } */
+  function parseTmhm(text) {
+    const out = {};
+    const chunks = String(text).split(/\[\s*SPECIES_/).slice(1);
+    for (const ch of chunks) {
+      const m = ch.match(/^(\w+)\s*\]\s*=\s*TMHM_LEARNSET\s*\(([\s\S]*?)\)\s*,?\s*(?:\n\s*\n|$)/);
+      if (!m) continue;
+      const list = [...m[2].matchAll(/TMHM\s*\(\s*((?:TM|HM)\d+_\w+)\s*\)/g)].map((x) => x[1]);
+      if (!out[key(m[1])]) out[key(m[1])] = list;
+    }
+    return out;
+  }
+
+  /**
+   * Encontros por mapa: { chave do mapa (sem MAP_): { versao: { land, water, fishing } } }, cada lista com
+   * { species, min, max, rate } (rate = chance do slot em %). versao = FireRed, LeafGreen ou default.
+   */
+  function parseEncounters(text) {
+    const data = typeof text === 'string' ? JSON.parse(text) : text;
+    const out = {};
+    for (const g of data.wild_encounter_groups || []) {
+      const rates = {};
+      for (const f of g.fields || []) rates[f.type] = f.encounter_rates || [];
+      for (const e of g.encounters || []) {
+        if (!e.map) continue;
+        const mk = key(String(e.map).replace(/^MAP_/, ''));
+        const ver = /FireRed/i.test(e.base_label || '') ? 'FireRed' : /LeafGreen/i.test(e.base_label || '') ? 'LeafGreen' : 'default';
+        const slots = (type) => ((e[type] && e[type].mons) || []).map((mon, i) => ({ species: key(String(mon.species).replace(/^SPECIES_/, '')), min: mon.min_level, max: mon.max_level, rate: (rates[type] || [])[i] || 1 }));
+        (out[mk] = out[mk] || {})[ver] = { land: slots('land_mons'), water: slots('water_mons'), fishing: slots('fishing_mons') };
+      }
+    }
+    return out;
+  }
+
   /** Lista de itens: { id, name, price, desc, pocket, holdEffect, holdParam, fieldUse, battleUse } */
   function parseItems(text) {
     const data = typeof text === 'string' ? JSON.parse(text) : text;
@@ -170,7 +208,7 @@
 
   /** Lê vários arquivos { nome: texto } e junta tudo num só objeto (o que vai pro db-data.js). */
   function parseAll(files) {
-    const db = { species: {}, items: [], effects: {}, moves: {}, moveNames: {}, files: {} };
+    const db = { species: {}, items: [], effects: {}, moves: {}, moveNames: {}, encounters: {}, files: {} };
     const texts = {};
     const sp = (k) => (db.species[k] = db.species[k] || {});
     for (const [name, text] of Object.entries(files)) {
@@ -183,6 +221,8 @@
         else if (kind === 'items') db.items = parseItems(text);
         else if (kind === 'effects') Object.assign(db.effects, JSON.parse(text));
         else if (kind === 'moves') Object.assign(db.moves, parseMoves(text));
+        else if (kind === 'tmhm') for (const [k, v] of Object.entries(parseTmhm(text))) sp(k).tmhm = v;
+        else if (kind === 'encounters') Object.assign(db.encounters, parseEncounters(text));
         else if (kind === 'moveNames') Object.assign(db.moveNames, parseMoveNames(text));
         else if (kind === 'dexTexts') Object.assign(texts, parseDexTexts(text));
         else if (kind === 'dexEntries') for (const [k, v] of Object.entries(parseDexEntries(text))) sp(k).dex = { ...(sp(k).dex || {}), ...v };
@@ -199,7 +239,7 @@
     return db;
   }
 
-  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseMoves, parseMoveNames, parseDexTexts, parseDexEntries, parseAll };
+  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseMoves, parseMoveNames, parseDexTexts, parseDexEntries, parseTmhm, parseEncounters, parseAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DBParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -12,6 +12,8 @@ Extensões lidas: `.txt`, `.h`, `.c`, `.inc` e `.json`.
 | Nomes de golpe (opcional) | `[MOVE_X] = _("NOME"),` | Nome dos golpes do banco (sem ele, vem do id: `quick_attack` = Quick Attack) |
 | Fichas da Dex | `[NATIONAL_DEX_X] = { .categoryName = _("SEED"), .height = 7, .weight = 69, .description = gXPokedexText }` | Categoria, altura e peso (os dois em décimos: 7 = 0,7 m, 69 = 6,9 kg) |
 | Textos da Dex | `const u8 gXPokedexText[] = _("..." "...");` | Descrição da Dex |
+| MTs e MOs | `[SPECIES_X] = TMHM_LEARNSET(TMHM(TM06_TOXIC) \| TMHM(HM01_CUT) ...)` | Quem aprende cada MT/MO |
+| Encontros | JSON `{ "wild_encounter_groups": [ { "fields": [...], "encounters": [ { "map": "MAP_ROUTE1", "land_mons": {...} } ] } ] }` | Bichos selvagens de cada lugar, com chance e nível |
 | Itens | JSON `{ "items": [ { "english", "itemId", "price", "holdEffect", ... } ] }` | Remédios, pedras e itens de segurar |
 | Efeitos (opcional) | JSON `{ "ITEM_POTION": { "heal": 20 }, ... }` | Efeito de item escrito à mão (vence o da descrição) |
 
@@ -25,7 +27,26 @@ sozinhos). Ele gera `shared/db-data.js`, que o jogo carrega. Sem arquivos aqui, 
   dragão e sombrio = mágico). Os efeitos viram os daqui: status (com a chance), subir/baixar atributo, dreno,
   recuo, cura, descanso, proteger, recarga, carga (Raio Solar, Voar...), semente, crítico alto, prioridade,
   vários acertos (vira poder médio), dano fixo, nocaute (só em quem tem nível menor ou igual) e autodestruir.
-  Os outros (confusão, recuar, prender, congelar...) ficam como golpe simples; o `npm run validar` lista quais.
+  Também: congelar (não age; 20% de descongelar por turno; golpe de fogo descongela; tipo gelo não congela),
+  confusão (2 a 5 turnos, metade das vezes se machuca; Swagger/Flatter/Teeter Dance/Thrash), recuar (Bite,
+  Headbutt, Fake Out só no primeiro turno, Snore só dormindo), prender (Wrap, Fire Spin: 1/16 do HP por 2 a 5
+  turnos; Rapid Spin solta), Tri Attack, Jump Kick (errou, se machuca), poder pela vida (Flail, Eruption), pelo
+  carinho (Return, Frustration), Facade, False Swipe (deixa com 1 de HP), Magnitude, Present, Endeavor,
+  Reflect/Light Screen (metade do dano por 5 turnos), Haze, Belly Drum, Pain Split, Endure, Memento, Metronome,
+  Splash e Dream Eater (só em quem dorme). O que ainda não tem mecânica fica como golpe simples; o
+  `npm run validar` lista quais.
+- MTs e MOs: as do banco substituem as do jogo. `TM06_TOXIC` vira a `mt06` (Toxic) e `HM01_CUT` a `mo01`; quem
+  aprende é a lista do arquivo; preço = preço do item `ITEM_TM06` no arquivo de itens / 10. Sem preço, ela não
+  vai pra loja e cai em qualquer lugar. Golpe que não existe (nem no `moves.js` nem no banco) fica de fora.
+- Encontros: cada lugar do `regions.js` é casado com os mapas do arquivo pelo id ou pelo nome (`rota_1` =
+  `MAP_ROUTE1`; `mt_moon` junta `MAP_MT_MOON_1F`, `_B1F`, `_B2F`; sufixos `NORTH`, `SOUTH`, `EAST`, `WEST`,
+  `CENTER` também juntam). Pra escolher na mão, ponha `encounters: 'MAP_X'` (ou uma lista) no lugar. Grama/caverna
+  usa `land_mons`; lugar de água (ou sem grama) usa `water_mons`; `fishing_mons` vira a pesca do lugar. A versão
+  sai de `version` da região (`'FireRed'` se não tiver; mapas sem versão valem pra todas).
+  **Tudo soma**: a chance de cada slot (em %, ex. 20) + o `pool` do lugar no `regions.js` + o `zones` das
+  espécies. Ex.: o banco dá `pidgey: 50, rattata: 50` e o `pool` tem `{ pidgey: 20, pikachu: 5 }` → pidgey 70,
+  rattata 50, pikachu 5 (de 125). O nível de cada bicho vem do slot (min-max); quem só está no `pool` usa o
+  `levels` do lugar.
 - Dex: categoria, altura, peso e texto vêm do banco; habitat e do que gosta continuam no `species.js`.
 
 - As espécies continuam sendo as do `shared/species.js` (nome, Dex, captura, sprites...). O banco só preenche
@@ -55,6 +76,6 @@ sozinhos). Ele gera `shared/db-data.js`, que o jogo carrega. Sem arquivos aqui, 
 }
 ```
 
-Campos: `heal` (número ou `"full"`), `cure` (`"all"`, `"veneno"`, `"paralisia"`, `"queimadura"`, `"sono"`),
+Campos: `heal` (número ou `"full"`), `cure` (`"all"`, `"veneno"`, `"paralisia"`, `"queimadura"`, `"sono"`, `"congelado"`),
 `revive` (fração do HP), `all` (todos da equipe), `pp` (número ou `"full"`), `ppAll`, `level`, `effort`
 (`hp`, `atk`, `def`, `mag`, `res`, `spd`).

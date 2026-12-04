@@ -305,7 +305,7 @@ posição, monitor) em `%APPDATA%\taskmon\config.json`. Apague os dois pra come�
 
 ## Banco de dados (pasta `db/`)
 
-Os golpes por nível, as evoluções, os atributos e os itens podem vir de arquivos na pasta `db/` (formatos e
+Os golpes por nível, as evoluções, os atributos, os itens, as MTs/MOs e os encontros selvagens podem vir de arquivos na pasta `db/` (formatos e
 regras no [`db/LEIA-ME.md`](db/LEIA-ME.md)). `npm run db` gera o `shared/db-data.js` (roda sozinho antes do
 `npm start`, do `npm run dist` e do `npm run validar`). O banco vence o `species.js` nesses campos; as espécies,
 nomes e fichas continuam no `species.js`.
@@ -314,7 +314,9 @@ Mecânicas que vieram junto: **remédios** usados pela mochila da EQUIPE (HP, st
 vitaminas), **carinho** (sobe subindo de nível e vencendo; aparece em corações na EQUIPE; evolução com
 `friendship: 220`), evolução **por troca** com o **Cabo de Ligação** (`trade: true`, e `held` se precisar de
 item), por **atributos** (`stat: 'atk>def'`) e por **personalidade** (`split: 0` ou `1`), e bagas que curam
-HP fixo ou um status só.
+HP fixo ou um status só. Nas lutas: **congelado**, **confusão**, **recuar**, **prender**, barreiras
+(Reflect/Light Screen), Metronome, Belly Drum, Pain Split e outros (lista no `db/LEIA-ME.md`). Os encontros do
+banco **somam** com o `pool` do `regions.js` (a chance de cada slot + o peso do pool).
 
 ## Validando os arquivos de dados
 

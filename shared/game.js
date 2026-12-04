@@ -204,6 +204,9 @@
     misterio: {},
   };
 
+  // Congelado: status a mais, sem mexer no moves.js (não age; 20% de descongelar por turno; fogo descongela).
+  if (MV.STATUS && !MV.STATUS.congelado) MV.STATUS.congelado = { label: 'Congelado', short: 'CON', color: '#67e8f9' };
+
   // ---------- Golpes do banco (db/) ----------
   // Entram os que não existem no moves.js (os de lá têm nome e mecânica escritos à mão e vencem). Categoria
   // como nos portáteis antigos: pelo tipo (fogo, água, planta, elétrico, psíquico, gelo, dragão, sombrio =
@@ -220,7 +223,8 @@
     const ch = d.chance ? { chance: d.chance / 100 } : {};
     const E = String(d.effect || 'EFFECT_HIT').replace(/^EFFECT_/, '');
     const stat = E.match(/^(ATTACK|DEFENSE|SPEED|SPECIAL_ATTACK|SPECIAL_DEFENSE|ACCURACY|EVASION)_(UP|DOWN)(_2)?(_HIT)?$/);
-    const status = { POISON_HIT: 'veneno', POISON_FANG: 'veneno', TWINEEDLE: 'veneno', POISON_TAIL: 'veneno', BURN_HIT: 'queimadura', BLAZE_KICK: 'queimadura', PARALYZE_HIT: 'paralisia', THUNDER: 'paralisia', SLEEP: 'sono', YAWN: 'sono', POISON: 'veneno', TOXIC: 'veneno', PARALYZE: 'paralisia', WILL_O_WISP: 'queimadura' }[E];
+    const status = { POISON_HIT: 'veneno', POISON_FANG: 'veneno', TWINEEDLE: 'veneno', POISON_TAIL: 'veneno', BURN_HIT: 'queimadura', BLAZE_KICK: 'queimadura', THAW_HIT: 'queimadura', PARALYZE_HIT: 'paralisia', THUNDER: 'paralisia', SECRET_POWER: 'paralisia', SLEEP: 'sono', YAWN: 'sono', POISON: 'veneno', TOXIC: 'veneno', PARALYZE: 'paralisia', WILL_O_WISP: 'queimadura', FREEZE_HIT: 'congelado' }[E];
+    if (E === 'THAW_HIT') m.thawUser = true; // descongela quem usa
     const multi = { MULTI_HIT: 3, DOUBLE_HIT: 2, TWINEEDLE: 2, TRIPLE_KICK: 6 }[E]; // golpes de vários acertos: média
     const fixed = { DRAGON_RAGE: 40, SONICBOOM: 20, LEVEL_DAMAGE: 'level', PSYWAVE: 'level', SUPER_FANG: 'half' }[E];
     const self = (o) => ({ effect: { stat: o, target: 'self', ...ch } });
@@ -230,7 +234,43 @@
       m.effect = { stat: { [STAT_EFFECT[stat[1]]]: n }, target, ...(stat[4] ? ch : {}) };
     } else if (status) m.effect = { status, ...(m.cat === 'status' ? {} : ch) };
     else switch (E) {
-      case 'HIT': case 'QUICK_ATTACK': case 'ALWAYS_HIT': break;
+      case 'HIT': case 'QUICK_ATTACK': case 'ALWAYS_HIT': case 'GUST': case 'EARTHQUAKE': case 'PURSUIT': case 'VITAL_THROW':
+      case 'SKY_UPPERCUT': case 'BRICK_BREAK': case 'KNOCK_OFF': case 'THIEF': case 'WEATHER_BALL': case 'REVENGE': break;
+      case 'HIDDEN_POWER': m.power = 60; break;
+      case 'LOW_KICK': m.power = 60; break;
+      // confusão: confuse (golpe de status sempre; de dano com a chance do golpe)
+      case 'CONFUSE': case 'TEETER_DANCE': m.effect = { confuse: true }; break;
+      case 'CONFUSE_HIT': m.effect = { confuse: true, ...ch }; break;
+      case 'SWAGGER': m.effect = { stat: { atk: 2 }, target: 'foe', confuse: true }; break;
+      case 'FLATTER': m.effect = { stat: { mag: 1 }, target: 'foe', confuse: true }; break;
+      case 'RAMPAGE': m.selfConfuse = true; break; // Thrash/Outrage: depois de usar, às vezes fica confuso
+      // recuar (flinch): quem ainda não agiu perde a vez
+      case 'FLINCH_HIT': case 'FLINCH_MINIMIZE_HIT': case 'TWISTER': case 'SNORE': m.effect = { flinch: true, ...ch }; if (E === 'SNORE') m.needsSleep = true; break;
+      case 'FAKE_OUT': m.effect = { flinch: true }; m.firstTurn = true; break;
+      case 'TRAP': m.trap = true; break; // prende: perde 1/16 do HP no fim de cada turno, de 2 a 5 turnos
+      case 'TRI_ATTACK': m.triAttack = d.chance ? d.chance / 100 : 0.2; break;
+      case 'RECOIL_IF_MISS': m.recoilIfMiss = true; break;
+      case 'ERUPTION': m.power = d.power || 150; m.byHp = 'high'; break;
+      case 'FLAIL': m.power = 1; m.byHp = 'low'; break;
+      case 'RETURN': m.power = 1; m.byFriendship = 'high'; break;
+      case 'FRUSTRATION': m.power = 1; m.byFriendship = 'low'; break;
+      case 'FACADE': m.facade = true; break;
+      case 'SMELLINGSALT': m.smellingSalt = true; break;
+      case 'FALSE_SWIPE': m.falseSwipe = true; break;
+      case 'MAGNITUDE': m.power = 1; m.magnitude = true; break;
+      case 'PRESENT': m.power = 1; m.present = true; break;
+      case 'ENDEAVOR': m.fixed = 'endeavor'; break;
+      case 'RAPID_SPIN': m.rapidSpin = true; break;
+      case 'HAZE': m.haze = true; break;
+      case 'BELLY_DRUM': m.bellyDrum = true; break;
+      case 'CURSE': m.effect = { stat: { atk: 1, def: 1, spd: -1 }, target: 'self' }; break;
+      case 'MEMENTO': m.effect = { stat: { atk: -2, mag: -2 }, target: 'foe' }; m.selfKO = true; break;
+      case 'ENDURE': m.endure = true; break;
+      case 'REFLECT': m.screen = 'reflect'; break;
+      case 'LIGHT_SCREEN': m.screen = 'lightScreen'; break;
+      case 'PAIN_SPLIT': m.painSplit = true; break;
+      case 'SPLASH': m.splash = true; break;
+      case 'METRONOME': m.metronome = true; break;
       case 'HIGH_CRITICAL': m.crit = 1; break;
       case 'SKY_ATTACK': m.crit = 1; m.charge = true; break;
       case 'ALL_STATS_UP_HIT': Object.assign(m, self({ atk: 1, def: 1, mag: 1, res: 1, spd: 1 })); break;
@@ -243,7 +283,8 @@
       case 'OVERHEAT': m.effect = { stat: { mag: -2 }, target: 'self' }; break;
       case 'SUPERPOWER': m.effect = { stat: { atk: -1, def: -1 }, target: 'self' }; break;
       case 'TICKLE': m.effect = { stat: { atk: -1, def: -1 }, target: 'foe' }; break;
-      case 'ABSORB': case 'DREAM_EATER': m.drain = 0.5; break;
+      case 'ABSORB': m.drain = 0.5; break;
+      case 'DREAM_EATER': m.drain = 0.5; m.needsTargetSleep = true; break;
       case 'RECOIL': m.recoil = 1 / 4; break;
       case 'DOUBLE_EDGE': m.recoil = 1 / 3; break;
       case 'RESTORE_HP': case 'SOFTBOILED': case 'MORNING_SUN': case 'SYNTHESIS': case 'MOONLIGHT': m.heal = 0.5; break;
@@ -324,10 +365,12 @@
       evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).filter(Boolean),
     };
   }
+  // chave do banco (nome sem acento/espaço) -> id da espécie no species.js
+  const ID_BY_KEY = {};
+  for (const [id, d] of Object.entries(SD.SPECIES)) { ID_BY_KEY[dbKey(d.name)] = ID_BY_KEY[dbKey(d.name)] || id; ID_BY_KEY[dbKey(id)] = id; }
   // evoluções do banco (segunda passada: precisa saber todos os ids). Métodos do formato do jogo -> campos daqui.
   {
-    const idByKey = {};
-    for (const [id, d] of Object.entries(SD.SPECIES)) { idByKey[dbKey(d.name)] = idByKey[dbKey(d.name)] || id; idByKey[dbKey(id)] = id; }
+    const idByKey = ID_BY_KEY;
     const itemId = (p) => String(p).replace(/^ITEM_/, '').toLowerCase();
     for (const id of Object.keys(SPECIES)) {
       const dbe = dbOf(id);
@@ -437,17 +480,55 @@
   /** O id do lugar bate com `key` (id do lugar ou nome de bioma)? Usado em zones/fishing/evoluções/MTs. */
   const zoneMatches = (zoneId, key) => !!key && (key === zoneId || key === biomeOf(zoneId));
 
+  /**
+   * Encontros do banco pra um lugar: campo encounters do regions.js ('MAP_ROUTE1' ou lista) ou, sem ele, pelo
+   * nome (rota -> route; os andares e partes do mesmo lugar somam: MT_MOON_1F, _B1F... ROUTE21_NORTH/_SOUTH).
+   * Versão: version da região (padrão FireRed). Devolve { land, water, fishing, maps } ou null.
+   */
+  function encountersFor(z) {
+    const E = DB.encounters || {};
+    const keys = Object.keys(E);
+    if (!keys.length) return null;
+    let maps;
+    if (z.encounters) maps = [].concat(z.encounters).map((m) => dbKey(String(m).replace(/^MAP_/, ''))).filter((k) => E[k]);
+    else {
+      const bases = [...new Set([dbKey(z.id), dbKey(z.name)].map((k) => k.replace(/^rota/, 'route')))].filter(Boolean);
+      maps = keys.filter((k) => bases.some((b) => k === b || (k.startsWith(b) && /^(b?\d+f|north|south|east|west|center)$/.test(k.slice(b.length)))));
+    }
+    if (!maps.length) return null;
+    const ver = (REGIONS.find((r) => r.id === z.region) || {}).version || 'FireRed';
+    const out = { land: [], water: [], fishing: [], maps };
+    for (const k of maps) {
+      const v = E[k][ver] || E[k].FireRed || E[k].default || Object.values(E[k])[0];
+      out.land.push(...v.land); out.water.push(...v.water); out.fishing.push(...v.fishing);
+    }
+    return out;
+  }
   for (const z of ZONES) {
     if (!hasWild(z)) {
       z.pool = {};
       continue;
     }
+    // tudo soma: encontros do banco (chance de cada slot, em %) + pool do regions.js + zones das espécies
     const pool = {};
-    for (const [id, w] of Object.entries(z.pool)) if (SPECIES[id]) pool[id] = w;
+    const add = (id, w) => { if (SPECIES[id] && w > 0) pool[id] = (pool[id] || 0) + w; };
+    const enc = encountersFor(z);
+    if (enc) {
+      z.wildLevels = {};
+      z.fishPool = {};
+      z.fishLevels = {};
+      const land = z.kind === 'agua' || !enc.land.length ? enc.water : enc.land; // lugar de água: surfando
+      const lv = (obj, id, a, b) => { const o = obj[id]; obj[id] = o ? [Math.min(o[0], a), Math.max(o[1], b)] : [a, b]; };
+      for (const sl of land) { const id = ID_BY_KEY[sl.species]; if (!SPECIES[id]) continue; add(id, sl.rate); lv(z.wildLevels, id, sl.min, sl.max); }
+      for (const sl of enc.fishing) { const id = ID_BY_KEY[sl.species]; if (!SPECIES[id]) continue; z.fishPool[id] = (z.fishPool[id] || 0) + sl.rate; lv(z.fishLevels, id, sl.min, sl.max); }
+      const all = Object.values(z.wildLevels);
+      if (all.length) z.levels = [Math.min(...all.map((x) => x[0])), Math.max(...all.map((x) => x[1]))];
+      z.encounterMaps = enc.maps;
+    }
+    for (const [id, w] of Object.entries(z.pool)) add(id, w);
     for (const [id, d] of Object.entries(SD.SPECIES)) {
       if (!d.zones) continue;
-      const w = d.zones[z.id] ?? d.zones[z.biome];
-      if (w > 0) pool[id] = w;
+      add(id, d.zones[z.id] ?? d.zones[z.biome]);
     }
     if (!Object.keys(pool).length) {
       for (const id of SPECIES_ORDER)
@@ -571,6 +652,7 @@
     else if (/poison/.test(d)) fx.cure = 'veneno';
     else if (/paraly/.test(d)) fx.cure = 'paralisia';
     else if (/burn/.test(d)) fx.cure = 'queimadura';
+    else if (/froz|thaw|defrost/.test(d)) fx.cure = 'congelado';
     else if (/awaken|wake up|sleep/.test(d)) fx.cure = 'sono';
     return fx;
   }
@@ -585,6 +667,8 @@
       case 'CURE_SLP': return { berryCure: 'sono' };
       case 'CURE_PSN': return { berryCure: 'veneno' };
       case 'CURE_BRN': return { berryCure: 'queimadura' };
+      case 'CURE_FRZ': return { berryCure: 'congelado' };
+      case 'CURE_CONFUSION': return { berryCure: 'confusao' };
       case 'CURE_STATUS': return { berryCure: true };
       case 'LEFTOVERS': return { leftovers: true };
       case 'SCOPE_LENS': return { crit: 1 };
@@ -616,6 +700,31 @@
       used = true;
     }
     if (used) DB_ITEMS.push(it.id);
+  }
+  // ---------- MTs e MOs do banco (db/) ----------
+  // Com a tabela de MTs/MOs, elas substituem as MTs do moves.js: mt06 = MT06 (Toxic), mo01 = MO01 (Cut).
+  // Quem aprende = a tabela (por espécie). MT com preço no arquivo de itens: à venda (preço / 10); sem preço
+  // (as MOs): cai de batalha em qualquer lugar, como as exclusivas.
+  {
+    const found = {};
+    for (const dbe of Object.values(DB.species || {})) for (const t of dbe.tmhm || []) {
+      const m = String(t).match(/^(TM|HM)(\d+)_(\w+)$/);
+      if (m) found[(m[1] === 'TM' ? 'mt' : 'mo') + m[2]] = { move: m[3].toLowerCase(), item: `ITEM_${m[1]}${m[2]}`, compat: [] };
+    }
+    for (const [k, dbe] of Object.entries(DB.species || {})) for (const t of dbe.tmhm || []) {
+      const m = String(t).match(/^(TM|HM)(\d+)_/);
+      const id = ID_BY_KEY[k];
+      if (m && id) found[(m[1] === 'TM' ? 'mt' : 'mo') + m[2]].compat.push(id);
+    }
+    if (Object.keys(found).length) {
+      for (const k of Object.keys(TMS)) delete TMS[k];
+      for (const [tmId, t] of Object.entries(found).sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+        if (!MOVES[t.move]) { SPECIES_WARNINGS.push(`db: ${tmId.toUpperCase()} ensina "${t.move}", que não existe no moves.js nem no banco (ficou de fora)`); continue; }
+        const it = (DB.items || []).find((i) => i.itemId === t.item);
+        const price = it && it.price > 0 ? Math.max(1, Math.round(it.price / 10)) : null;
+        TMS[tmId] = { move: t.move, price, compat: t.compat, ...(price == null ? { drop: ['*'] } : {}), db: true };
+      }
+    }
   }
   // Pedras do banco com o mesmo papel das pedras daqui: as daqui saem da loja e viram a do banco.
   const ITEM_SAME = { pedra_fogo: 'fire_stone', pedra_agua: 'water_stone', pedra_folha: 'leaf_stone', pedra_trovao: 'thunder_stone', pedra_lua: 'moon_stone' };
@@ -1039,6 +1148,12 @@
       mustRecharge: false,
       seeded: 0, // golpe com seed: fração do HP que a semente suga no fim de cada turno (0 = sem semente)
       charging: null, // golpe com charge: id do golpe que está carregando (sai no próximo turno)
+      confused: 0, // turnos de confusão
+      flinch: false, // recuou neste turno (perde a vez se ainda não agiu)
+      trapped: null, // { turns, name } preso (Wrap, Fire Spin...)
+      reflect: 0, lightScreen: 0, // turnos de barreira (metade do dano físico / mágico)
+      enduring: false, // Endure neste turno
+      turns: 0, // quantas vezes já agiu (Fake Out só no primeiro)
     };
   }
 
@@ -1063,8 +1178,23 @@
     if (status === 'paralisia' && t.includes('eletrico')) return true;
     if (status === 'veneno' && (t.includes('veneno') || t.includes('aco')))
       return true;
+    if (status === 'congelado' && t.includes('gelo')) return true;
     if (move && move.powder && t.includes('planta')) return true;
     return false;
+  }
+
+  /** Poder do golpe na hora: os que dependem de HP, carinho, status ou sorte. */
+  function movePower(att, def, m, rng = Math.random) {
+    let p = m.power;
+    const hpR = att.c.hp / maxHp(att.c);
+    if (m.byHp === 'high') p = Math.max(1, Math.floor(m.power * hpR)); // Eruption: mais forte com HP cheio
+    if (m.byHp === 'low') p = hpR > 0.688 ? 20 : hpR > 0.354 ? 40 : hpR > 0.208 ? 80 : hpR > 0.104 ? 100 : hpR > 0.042 ? 150 : 200; // Flail
+    if (m.byFriendship) { const f = att.c.friendship ?? 70; p = Math.max(1, Math.floor((m.byFriendship === 'high' ? f : 255 - f) / 2.5)); }
+    if (m.facade && att.c.status) p *= 2;
+    if (m.smellingSalt && def.c.status === 'paralisia') p *= 2;
+    if (m.magnitude) { const r = rng(); p = r < 0.05 ? 10 : r < 0.15 ? 30 : r < 0.35 ? 50 : r < 0.65 ? 70 : r < 0.85 ? 90 : r < 0.95 ? 110 : 150; }
+    if (m.present) p = [40, 80, 120][Math.floor(rng() * 3)];
+    return p;
   }
 
   /** Cálculo de dano do original: ((2N/5+2)·Poder·A/D)/50+2, × mesmo tipo × tipo × crítico × aleatório × queimadura. */
@@ -1085,11 +1215,12 @@
       item *= h.typeBoost.mult;
     if (h.superMult && mult > 1) item *= h.superMult;
     if (h.orb) item *= 1.3;
-    if (m.fixed || m.ohko) { // dano fixo (40, 20, o nível, metade do HP) ou nocaute em um golpe
-      const fx = m.ohko ? def.c.hp : m.fixed === 'level' ? att.c.level : m.fixed === 'half' ? Math.max(1, Math.floor(def.c.hp / 2)) : m.fixed;
-      return { amount: Math.max(1, fx), crit: false, mult: mult === 0 ? 0 : 1 };
+    if (m.fixed || m.ohko) { // dano fixo (40, 20, o nível, metade do HP, igualar o HP) ou nocaute em um golpe
+      const fx = m.ohko ? def.c.hp : m.fixed === 'level' ? att.c.level : m.fixed === 'half' ? Math.max(1, Math.floor(def.c.hp / 2)) : m.fixed === 'endeavor' ? def.c.hp - att.c.hp : m.fixed;
+      if (fx <= 0) return { amount: 0, crit: false, mult: 0 };
+      return { amount: fx, crit: false, mult: mult === 0 ? 0 : 1 };
     }
-    const base = (((2 * att.c.level) / 5 + 2) * m.power * A) / D / 50 + 2;
+    const base = (((2 * att.c.level) / 5 + 2) * movePower(att, def, m, rng) * A) / D / 50 + 2;
     const amount = Math.max(
       1,
       Math.floor(
@@ -1099,6 +1230,7 @@
           (crit ? 1.5 : 1) *
           burn *
           item *
+          ((physical ? def.reflect : def.lightScreen) && !crit ? 0.5 : 1) * // Reflect / Light Screen
           rand(rng, 0.85, 1),
       ),
     );
@@ -1132,6 +1264,7 @@
     target.c.status = status;
     if (status === 'sono')
       target.c.sleep = 1 + Math.floor(rand(Math.random, 0, 3)); // 1 a 3 turnos
+    if (status === 'congelado') target.frozenTurns = 0;
     ev.push({ kind: 'status', who: target.side, status });
     const cureWhat = heldOf(target).berryCure;
     if (canUseOnce(target, 'berryCure') && (cureWhat === true || cureWhat === status)) {
@@ -1154,9 +1287,28 @@
    * Executa a ação de `att` contra `def` com o golpe `id`. Mexe no HP/PP/status e devolve
    * a lista de eventos (pra animar e escrever o log).
    */
-  function useMove(att, def, id, rng = Math.random) {
+  /** Confusão: 2 a 5 turnos. quiet = não avisa quando falha (efeito secundário). */
+  function confuse(target, ev, quiet = false) {
+    if (target.confused > 0 || target.c.hp <= 0) { if (!quiet) ev.push({ kind: 'fail', who: target.side }); return false; }
+    target.confused = 2 + Math.floor(Math.random() * 4);
+    ev.push({ kind: 'confused', who: target.side });
+    const cureWhat = heldOf(target).berryCure; // baga que cura confusão (ou qualquer coisa) age na hora
+    if (canUseOnce(target, 'berryCure') && (cureWhat === true || cureWhat === 'confusao')) {
+      target.used[target.c.held] = true;
+      target.confused = 0;
+      ev.push({ kind: 'item', who: target.side, item: target.c.held, what: 'cure', status: 'confusao' });
+    }
+    return true;
+  }
+  /** Dano de se machucar na confusão: golpe de poder 40, sem tipo, com o próprio Ataque contra a própria Defesa. */
+  const confusionDamage = (b) => Math.max(1, Math.floor((((2 * b.c.level) / 5 + 2) * 40 * effStat(b, 'atk')) / effStat(b, 'def') / 50 + 2));
+
+  // free = golpe chamado por outro (Metronome): sem as checagens de antes de agir e sem gastar PP.
+  function useMove(att, def, id, rng = Math.random, free = false) {
     const ev = [];
     const c = att.c;
+    if (!free) {
+    att.turns = (att.turns || 0) + 1;
 
     if (att.mustRecharge) {
       // turno perdido depois de um golpe com recarga
@@ -1168,24 +1320,57 @@
     // Status que impedem de agir
     if (c.status === 'sono') {
       c.sleep = (c.sleep || 1) - 1;
-      if (c.sleep > 0) {
+      if (c.sleep > 0 && !(MOVES[id] && MOVES[id].needsSleep)) { // Snore: o único que sai dormindo
         ev.push({ kind: 'cant', who: att.side, why: 'sono' });
         return ev;
       }
-      c.status = null;
-      ev.push({ kind: 'wake', who: att.side });
+      if (c.sleep <= 0) {
+        c.status = null;
+        ev.push({ kind: 'wake', who: att.side });
+      }
     }
     if (c.status === 'paralisia' && rng() < 0.25) {
       ev.push({ kind: 'cant', who: att.side, why: 'paralisia' });
       return ev;
     }
+    // recuou (golpe que faz recuar, de quem agiu antes neste turno)
+    if (att.flinch) {
+      att.flinch = false;
+      ev.push({ kind: 'cant', who: att.side, why: 'recuo' });
+      return ev;
+    }
+    // congelado: não age; 20% de descongelar por turno (ou na hora, com golpe que descongela quem usa)
+    if (c.status === 'congelado') {
+      if (!(MOVES[id] && MOVES[id].thawUser) && rng() >= 0.2) {
+        ev.push({ kind: 'cant', who: att.side, why: 'congelado' });
+        return ev;
+      }
+      c.status = null;
+      ev.push({ kind: 'thaw', who: att.side });
+    }
+    // confusão: metade das vezes se machuca em vez de agir
+    if (att.confused > 0) {
+      att.confused--;
+      if (att.confused === 0) ev.push({ kind: 'unconfused', who: att.side });
+      else {
+        ev.push({ kind: 'confusedTurn', who: att.side });
+        if (rng() < 0.5) {
+          const dmg = Math.min(c.hp, confusionDamage(att));
+          c.hp -= dmg;
+          ev.push({ kind: 'hurtSelf', who: att.side, amount: dmg });
+          if (c.hp <= 0) ev.push({ kind: 'faint', who: att.side });
+          return ev;
+        }
+      }
+    }
+    } // fim das checagens de antes de agir
 
     // golpe carregado no turno anterior: sai agora, sem gastar PP de novo
     const fromCharge = !!att.charging && att.charging === id && !!MOVES[id];
     att.charging = null;
-    if (!fromCharge && (!MOVES[id] || (id !== 'debater' && !(c.pp[id] > 0)))) id = 'debater';
+    if (!fromCharge && !free && (!MOVES[id] || (id !== 'debater' && !(c.pp[id] > 0)))) id = 'debater';
     const m = MOVES[id];
-    if (id !== 'debater' && !fromCharge) c.pp[id]--;
+    if (id !== 'debater' && !fromCharge && !free) c.pp[id]--;
     // charge (ex.: um raio de sol): primeiro turno só prepara, o golpe sai no turno seguinte
     if (m.charge && !fromCharge) {
       att.charging = id;
@@ -1193,6 +1378,45 @@
       return ev;
     }
     ev.push({ kind: 'use', who: att.side, move: id });
+
+    // ---- golpes especiais (sem dano direto) ----
+    const failNow = () => { ev.push({ kind: 'fail', who: att.side }); return ev; };
+    if (m.firstTurn && att.turns > 1) return failNow(); // Fake Out: só no primeiro turno
+    if (m.needsSleep && c.status !== 'sono') return failNow(); // Snore: só dormindo
+    if (m.metronome) { // sorteia um golpe de dano qualquer e usa
+      const pool = Object.keys(MOVES).filter((k) => MOVES[k].power > 0 && !MOVES[k].charge && !MOVES[k].metronome && !MOVES[k].needsSleep && !MOVES[k].firstTurn && !MOVES[k].needsTargetSleep && k !== 'debater');
+      const pick = pool[Math.floor(rng() * pool.length)];
+      ev.push({ kind: 'metronome', who: att.side, move: pick });
+      return ev.concat(useMove(att, def, pick, rng, true));
+    }
+    if (m.splash) { ev.push({ kind: 'nothing', who: att.side }); return ev; }
+    if (m.endure) { att.enduring = true; ev.push({ kind: 'endure', who: att.side }); return ev; }
+    if (m.screen) {
+      if (att[m.screen] > 0) return failNow();
+      att[m.screen] = 5;
+      ev.push({ kind: 'screen', who: att.side, screen: m.screen });
+      return ev;
+    }
+    if (m.haze) {
+      for (const b of [att, def]) for (const k of STAGES) b.stages[k] = 0;
+      ev.push({ kind: 'haze', who: att.side });
+      return ev;
+    }
+    if (m.bellyDrum) {
+      if (c.hp <= maxHp(c) / 2 || att.stages.atk >= 6) return failNow();
+      const cost = Math.floor(maxHp(c) / 2);
+      c.hp -= cost;
+      att.stages.atk = 6;
+      ev.push({ kind: 'bellyDrum', who: att.side, amount: cost });
+      return ev;
+    }
+    if (m.painSplit) {
+      const avg = Math.floor((c.hp + def.c.hp) / 2);
+      c.hp = Math.min(maxHp(c), avg);
+      def.c.hp = Math.min(maxHp(def.c), avg);
+      ev.push({ kind: 'painSplit', who: att.side });
+      return ev;
+    }
 
     // Proteger: chance cai pra 1/3 a cada uso seguido
     if (m.protect) {
@@ -1229,8 +1453,15 @@
       ev.push({ kind: 'protected', who: def.side });
       return ev;
     }
+    if (m.needsTargetSleep && def.c.status !== 'sono') return failNow(); // Dream Eater: só em quem dorme
     if (!selfTarget && (rng() >= hitChance(att, def, m) || (m.ohko && def.c.level > c.level))) {
       ev.push({ kind: 'miss', who: att.side });
+      if (m.recoilIfMiss && c.hp > 0) { // Jump Kick: errou, se machucou
+        const rc = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) / 8)));
+        c.hp -= rc;
+        ev.push({ kind: 'recoil', who: att.side, amount: rc });
+        if (c.hp <= 0) ev.push({ kind: 'faint', who: att.side });
+      }
       return ev;
     }
 
@@ -1242,6 +1473,8 @@
         return ev;
       }
       let dealt = Math.min(def.c.hp, r.amount);
+      let held1 = false; // False Swipe / Endure: segura com 1 de HP
+      if ((m.falseSwipe || def.enduring) && dealt >= def.c.hp) { dealt = Math.max(0, def.c.hp - 1); held1 = true; }
       // Fita de Foco: com HP cheio, segura com 1
       if (
         dealt >= def.c.hp &&
@@ -1275,10 +1508,11 @@
         ev.push({
           kind: 'damage',
           who: def.side,
-          amount: r.amount,
+          amount: held1 ? dealt : r.amount,
           crit: r.crit,
           mult: r.mult,
         });
+        if (held1 && def.enduring) ev.push({ kind: 'endured', who: def.side });
       }
       checkBerry(def, ev);
       if (m.recharge) att.mustRecharge = true;
@@ -1315,7 +1549,14 @@
       if (e && def.c.hp > 0 && rng() < (e.chance ?? 1)) {
         if (e.status) applyStatus(def, e.status, m, ev, true);
         if (e.stat) applyStages(e.target === 'self' ? att : def, e.stat, ev);
+        if (e.confuse) confuse(def, ev, true);
+        if (e.flinch) def.flinch = true; // só faz efeito se o alvo ainda não agiu neste turno
       }
+      if (def.c.status === 'congelado' && m.type === 'fogo' && dealt > 0 && def.c.hp > 0) { def.c.status = null; ev.push({ kind: 'thaw', who: def.side }); }
+      if (m.trap && def.c.hp > 0 && !def.trapped) { def.trapped = { turns: 2 + Math.floor(rng() * 4), name: m.name }; ev.push({ kind: 'trap', who: def.side, move: id }); }
+      if (m.triAttack && def.c.hp > 0 && rng() < m.triAttack) applyStatus(def, ['queimadura', 'congelado', 'paralisia'][Math.floor(rng() * 3)], m, ev, true);
+      if (m.rapidSpin && (att.trapped || att.seeded)) { att.trapped = null; att.seeded = 0; ev.push({ kind: 'spin', who: att.side }); }
+      if (m.selfConfuse && !att.confused && c.hp > 0 && rng() < 0.5) confuse(att, ev, true);
     } else {
       if (m.seed) { // semente: o alvo perde um pouco de HP no fim de cada turno e quem usou recupera
         if (def.seeded || typesOf(def.c).includes('planta')) ev.push({ kind: 'fail', who: def.side });
@@ -1334,6 +1575,7 @@
       const e = m.effect;
       if (e && e.status) applyStatus(def, e.status, m, ev);
       if (e && e.stat) applyStages(e.target === 'self' ? att : def, e.stat, ev);
+      if (e && e.confuse) confuse(def, ev, !!e.stat);
       if (e && e.crit) {
         const before = att.critStage;
         att.critStage = Math.min(3, before + e.crit);
@@ -1345,7 +1587,7 @@
       }
     }
 
-    if (m.selfKO && m.cat !== 'status' && c.hp > 0) { // autodestruir: quem usa desmaia
+    if (m.selfKO && c.hp > 0) { // autodestruir (Explosion, Memento): quem usa desmaia
       ev.push({ kind: 'recoil', who: att.side, amount: c.hp });
       c.hp = 0;
     }
@@ -1359,7 +1601,17 @@
     const ev = [];
     const c = b.c;
     b.protecting = false;
+    b.flinch = false;
+    b.enduring = false;
+    for (const sc of ['reflect', 'lightScreen']) if (b[sc] > 0 && --b[sc] === 0) ev.push({ kind: 'screenEnd', who: b.side, screen: sc });
     if (c.hp <= 0) return ev;
+    if (b.trapped) { // preso: perde 1/16 do HP por turno
+      const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) / 16)));
+      c.hp -= amount;
+      ev.push({ kind: 'trapDamage', who: b.side, amount, name: b.trapped.name });
+      if (--b.trapped.turns <= 0) { ev.push({ kind: 'trapEnd', who: b.side, name: b.trapped.name }); b.trapped = null; }
+      if (c.hp <= 0) { ev.push({ kind: 'faint', who: b.side }); return ev; }
+    }
     if (b.seeded && foe && foe.c.hp > 0) { // semente suga quem foi semeado e cura quem semeou
       const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) * b.seeded)));
       c.hp -= amount;
@@ -1438,6 +1690,23 @@
         if (m.selfKO) score = hpR < 0.25 ? score : score * 0.1; // só no fim
         if (m.ohko) score = foe.c.level <= c.level ? 60 * ((m.acc ?? 100) / 100) : 0;
         if (m.fixed) score = 40;
+        if ((m.needsSleep && self.c.status !== 'sono') || (m.firstTurn && self.turns > 0) || (m.needsTargetSleep && foe.c.status !== 'sono')) score = 0;
+        if (m.trap && !foe.trapped) score *= 1.1;
+        if (m.falseSwipe) score *= 0.8;
+      } else if (m.effect?.confuse) {
+        score = foe.confused ? 0 : 40 * ((m.acc ?? 100) / 100);
+      } else if (m.screen) {
+        score = self[m.screen] ? 0 : 30;
+      } else if (m.haze) {
+        score = Object.values(foe.stages).some((v) => v > 0) ? 40 : 2;
+      } else if (m.bellyDrum) {
+        score = hpR > 0.7 && self.stages.atk < 6 ? 45 : 0;
+      } else if (m.metronome) {
+        score = 35;
+      } else if (m.painSplit) {
+        score = hpR < 0.4 && foe.c.hp / maxHp(foe.c) > 0.6 ? 70 : 0;
+      } else if (m.endure || m.splash) {
+        score = 1;
       } else if (m.seed) {
         score = foe.seeded || typesOf(foe.c).includes('planta') ? 0 : 50;
       } else if (m.heal) {
@@ -1626,7 +1895,7 @@
     if (fx.effort) p.push(`+1 de esforço em ${fx.effort.toUpperCase()}`);
     return p.join(' · ') || 'sem efeito';
   }
-  const STATUS_LABEL_PT = { veneno: 'veneno', paralisia: 'paralisia', queimadura: 'queimadura', sono: 'sono' };
+  const STATUS_LABEL_PT = { veneno: 'veneno', paralisia: 'paralisia', queimadura: 'queimadura', sono: 'sono', congelado: 'congelamento' };
   /** Esse item de uso faz alguma coisa nesse bicho agora? */
   function medUseful(c, fx) {
     if (!c || !fx) return false;
@@ -1873,11 +2142,8 @@
     let zone = zoneById(state.zone) || FIRST_WILD;
     if (!hasWild(zone)) zone = FIRST_WILD; // cidade: quem chama já não deveria pedir selvagem aqui
     const species = weighted(rng, zone.pool);
-    const wild = createCreature(
-      species,
-      randInt(rng, zone.levels[0], zone.levels[1]),
-      rng,
-    );
+    const lv = (zone.wildLevels && zone.wildLevels[species]) || zone.levels; // nível do encontro (banco) ou do lugar
+    const wild = createCreature(species, randInt(rng, lv[0], lv[1]), rng);
     state.dex.seenAt = state.dex.seenAt || {};
     if (!state.dex.seenAt[species]) state.dex.seenAt[species] = zone.id; // onde viu pela 1ª vez
     if (rng() < 0.08)
@@ -1901,9 +2167,10 @@
   function rollFish(state, liquid = 'agua', rng = Math.random) {
     const zone = zoneById(state.zone) || FIRST_WILD;
     let pool = {};
+    if (liquid !== 'lava' && zone.fishPool) for (const [id, w] of Object.entries(zone.fishPool)) pool[id] = w; // pesca do banco
     for (const [id, d] of Object.entries(SD.SPECIES)) {
       const w = d.fishing && (d.fishing[zone.id] ?? d.fishing[zone.biome]);
-      if (w > 0) pool[id] = w;
+      if (w > 0) pool[id] = (pool[id] || 0) + w;
     }
     if (!Object.keys(pool).length) {
       const t = liquid === 'lava' ? 'fogo' : 'agua';
@@ -1918,11 +2185,8 @@
     if (!Object.keys(pool).length)
       pool = Object.keys(zone.pool).length ? zone.pool : FIRST_WILD.pool;
     const species = weighted(rng, pool);
-    const wild = createCreature(
-      species,
-      randInt(rng, zone.levels[0], zone.levels[1]),
-      rng,
-    );
+    const flv = (zone.fishLevels && zone.fishLevels[species]) || (zone.wildLevels && zone.wildLevels[species]) || zone.levels;
+    const wild = createCreature(species, randInt(rng, flv[0], flv[1]), rng);
     wild.fished = liquid; // Lure/Dive Ball
     state.dex.seen[species] = true;
     state.dex.seenAt = state.dex.seenAt || {};
@@ -2047,7 +2311,7 @@
     const pool = Object.keys(TMS).filter(
       (id) =>
         TMS[id].drop &&
-        TMS[id].drop.some((k) => zoneMatches(state.zone, k)) &&
+        TMS[id].drop.some((k) => k === '*' || zoneMatches(state.zone, k)) &&
         !hasTm(state, id),
     );
     if (!pool.length || rng() >= TM_DROP_CHANCE) return null;
@@ -2489,6 +2753,7 @@
     rareCandy,
     revertTemporary,
     BALLS,
+    encountersFor,
     dexOf: (id) => ({ ...((SD.SPECIES[id] && SD.SPECIES[id].dex) || {}), ...(((dbOf(id) || {}).dex) || {}) }),
     useItem,
     medText,

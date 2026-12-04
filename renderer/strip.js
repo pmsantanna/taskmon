@@ -337,9 +337,34 @@
             log(`${who} precisa recarregar!`);
             break;
           }
+          if (e.why === 'recuo') { floater('RECUOU', x, ty, '#a8b0a8', 1.1, 11); log(`${who} recuou e não conseguiu agir!`); break; }
+          if (e.why === 'congelado') { floater('CON', x, ty, G.STATUS.congelado.color, 1.1, 11); sim.glow = { who: e.who, t: 0, color: '#67e8f9' }; log(`${who} está congelado!`); break; }
           floater(e.why === 'sono' ? 'ZZZ' : 'PAR', x, ty, G.STATUS[e.why].color, 1.1, 11);
           log(e.why === 'sono' ? `${who} está dormindo.` : `${who} está paralisado e não consegue se mexer!`);
           break;
+        case 'thaw': floater('DESCONGELOU', x, ty, '#67e8f9', 1.1, 11); log(`${who} descongelou!`); break;
+        case 'confused': floater('CONFUSO', x, ty, '#d8a0e8', 1.1, 11); sim.glow = { who: e.who, t: 0, color: '#d8a0e8' }; log(`${who} ficou confuso!`); break;
+        case 'confusedTurn': floater('???', x, ty, '#d8a0e8', 0.9, 11); log(`${who} está confuso…`); break;
+        case 'unconfused': log(`${who} não está mais confuso!`); break;
+        case 'hurtSelf': floater(`-${e.amount}`, x, y, '#d8a0e8'); sim.hit = { who: e.who, t: 0 }; log(`${who} se machucou na confusão!`); break;
+        case 'trap': floater('PRESO', x, ty, '#e0a040', 1.1, 11); log(`${who} ficou preso pelo ${G.MOVES[e.move].name}!`); break;
+        case 'trapDamage': floater(`-${e.amount}`, x, y, '#e0a040'); log(`${who} sofre com o ${e.name}!`); break;
+        case 'trapEnd': log(`${who} se soltou do ${e.name}!`); break;
+        case 'spin': log(`${who} se livrou do que o prendia!`); break;
+        case 'screen': {
+          const nm = e.screen === 'reflect' ? 'Reflect' : 'Light Screen';
+          floater(nm.toUpperCase(), x, ty, '#f8e080', 1.1, 11); sim.glow = { who: e.who, t: 0, color: '#f8e080' };
+          log(`${nm} deixou ${who} mais resistente a golpes ${e.screen === 'reflect' ? 'físicos' : 'mágicos'}!`);
+          break;
+        }
+        case 'screenEnd': log(`O ${e.screen === 'reflect' ? 'Reflect' : 'Light Screen'} de ${who} acabou!`); break;
+        case 'haze': floater('NÉVOA', x, ty, '#c8ccc4', 1.1, 11); log('Todas as mudanças de atributos foram desfeitas!'); break;
+        case 'bellyDrum': floater(`-${e.amount}`, x, y, '#e06a52'); floater('ATQ MÁX', x, ty, '#8ac25a', 1.1, 11); statFx(e.who, true); log(`${who} gastou HP e maximizou o Ataque!`); break;
+        case 'painSplit': floater('DIVIDIU', x, ty, '#c8ccc4', 1.1, 11); log('Os dois dividiram a dor!'); break;
+        case 'metronome': log(`O dedo balançou… saiu ${G.MOVES[e.move].name}!`); break;
+        case 'nothing': floater('…', x, ty, '#a8b0a8', 1.1, 11); log('Mas nada aconteceu!'); break;
+        case 'endure': floater('AGUENTAR', x, ty, '#e0a040', 1.1, 11); sim.glow = { who: e.who, t: 0, color: '#e0a040' }; log(`${who} se preparou pra aguentar!`); break;
+        case 'endured': floater('AGUENTOU', x, ty, '#e0a040', 1.1, 11); log(`${who} aguentou o golpe!`); break;
         case 'protect': floater('PROTEGER', x, ty, '#8ab8e8', 1.1, 11); sim.glow = { who: e.who, t: 0, color: '#7dd3fc' }; log(`${who} se protegeu!`); break;
         case 'protected': floater('BLOQUEOU', x, ty, '#8ab8e8', 1.1, 11); log(`${who} se protegeu do ataque!`); break;
         case 'wake': log(`${who} acordou!`); break;

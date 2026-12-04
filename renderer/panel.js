@@ -719,7 +719,7 @@
         const tm = G.TMS[t], m = G.MOVES[tm.move], have = G.hasTm(state, t);
         return `<button class="mv tm${have ? ' have' : ''}" style="--t:${TYPE_B[m.type]}" data-cmd="tmInfo" data-id="${t}">
           <span class="ss gold" style="font-size:10px">${t.toUpperCase()}${have ? ' ✓' : ''}</span><span style="font-size:15px;font-weight:600;line-height:1.1">${esc(m.name)}</span>
-          <span style="font-size:11px;color:#a8b0a8;line-height:1.1">${have ? 'Você tem' : tm.price != null ? `${fmt(tm.price)} moedas` : `Exclusiva · ${esc(tm.drop.map((z) => zoneOf(z).name).join(', '))}`}</span></button>`;
+          <span style="font-size:11px;color:#a8b0a8;line-height:1.1">${have ? 'Você tem' : tm.price != null ? `${fmt(tm.price)} moedas` : `Exclusiva · ${tm.drop.includes('*') ? 'cai em qualquer lugar' : esc(tm.drop.map((z) => zoneOf(z).name).join(', '))}`}</span></button>`;
       }).join('')}</div></div>
       <span class="muted" style="font-size:13px;flex-shrink:0">MTs não se gastam: compre uma vez, ensine pra todos.</span>`;
     }
@@ -908,7 +908,7 @@
       const have = G.hasTm(state, t);
       const fits = all().filter((c) => G.canLearnTm(c, t));
       html = `<div class="md-head"><span class="ss gold" style="font-size:14px">${t.toUpperCase()}</span>
-          ${have ? '<span class="pk sm on" style="display:inline-flex;align-items:center">VOCÊ TEM</span>' : tm.price != null ? `<button class="pk sm green" data-cmd="buyTm" data-id="${t}" ${state.coins < tm.price ? 'disabled' : ''}>COMPRAR · ${fmt(tm.price)}</button>` : `<span class="ss muted" style="font-size:10px">EXCLUSIVA · ${esc(tm.drop.map((z) => zoneOf(z).name.toUpperCase()).join(', '))}</span>`}</div>
+          ${have ? '<span class="pk sm on" style="display:inline-flex;align-items:center">VOCÊ TEM</span>' : tm.price != null ? `<button class="pk sm green" data-cmd="buyTm" data-id="${t}" ${state.coins < tm.price ? 'disabled' : ''}>COMPRAR · ${fmt(tm.price)}</button>` : `<span class="ss muted" style="font-size:10px">EXCLUSIVA · ${tm.drop.includes('*') ? 'CAI EM QUALQUER LUGAR' : esc(tm.drop.map((z) => zoneOf(z).name.toUpperCase()).join(', '))}</span>`}</div>
         <div class="scroll" style="display:flex;flex-direction:column;gap:10px">${moveDetails(tm.move)}
           <span class="lbl">QUEM PODE APRENDER</span>
           ${fits.length ? fits.map((c) => {
