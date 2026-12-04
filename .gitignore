@@ -1,6 +1,9 @@
 # Dependências
 node_modules/
 
+# Gerado da pasta db/ (npm run db)
+shared/db-data.js
+
 # Build do electron-builder
 dist/
 out/

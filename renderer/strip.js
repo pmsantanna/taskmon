@@ -1093,9 +1093,10 @@
       state.coins += coins;
       return `${coins} moedas`;
     }
-    state.items[id] = (state.items[id] || 0) + 1;
+    const real = G.itemAlias(id); // pedra daqui -> a do banco (db/), quando o banco tem
+    state.items[real] = (state.items[real] || 0) + 1;
     G.today(state).items++;
-    return (G.SHOP[id] || G.HELD[id]).name;
+    return (G.SHOP[real] || G.HELD[real]).name;
   }
 
   // ---------- Eventos do caminho ----------
@@ -2271,6 +2272,16 @@
         const evs = c && G.evolveWithItem(state, c, cmd.item);
         if (evs) handleXpEvents(evs, c);
         else toast('Esse item não serve pra esse bicho');
+        break;
+      }
+      case 'useItem': { // remédio, éter, doce, vitamina (mochila da EQUIPE)
+        const c = [...state.team, ...state.box].find((x) => x.uid === cmd.uid);
+        if (c && inBattle() && c === G.getLead(state)) { toast('Não dá pra usar no líder durante a luta'); break; }
+        const r = c && G.useItem(state, c, cmd.item);
+        if (!r) { toast('Esse item não faz nada nesse bicho agora'); break; }
+        toast(`${G.SHOP[cmd.item].name} em ${G.SPECIES[c.species].name}: ${r.text}`, 3);
+        if (r.events.length) handleXpEvents(r.events, c);
+        save(); sync();
         break;
       }
       case 'setMoves': {

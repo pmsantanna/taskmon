@@ -303,6 +303,19 @@ posição, monitor) em `%APPDATA%\taskmon\config.json`. Apague os dois pra come�
 
 `node_modules/` e `dist/` ficam fora do git (veja o `.gitignore`).
 
+## Banco de dados (pasta `db/`)
+
+Os golpes por nível, as evoluções, os atributos e os itens podem vir de arquivos na pasta `db/` (formatos e
+regras no [`db/LEIA-ME.md`](db/LEIA-ME.md)). `npm run db` gera o `shared/db-data.js` (roda sozinho antes do
+`npm start`, do `npm run dist` e do `npm run validar`). O banco vence o `species.js` nesses campos; as espécies,
+nomes e fichas continuam no `species.js`.
+
+Mecânicas que vieram junto: **remédios** usados pela mochila da EQUIPE (HP, status, reviver, PP, Doce Raro,
+vitaminas), **carinho** (sobe subindo de nível e vencendo; aparece em corações na EQUIPE; evolução com
+`friendship: 220`), evolução **por troca** com o **Cabo de Ligação** (`trade: true`, e `held` se precisar de
+item), por **atributos** (`stat: 'atk>def'`) e por **personalidade** (`split: 0` ou `1`), e bagas que curam
+HP fixo ou um status só.
+
 ## Validando os arquivos de dados
 
 `npm run validar` confere o `species.js`, o `moves.js` e o `regions.js` sem abrir o jogo: erro de sintaxe

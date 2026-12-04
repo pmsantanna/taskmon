@@ -14,6 +14,13 @@
       'O arquivo shared/species.js não carregou (ou está sem espécies). Veja o erro logo acima: normalmente é texto sem aspas, vírgula ou chave faltando.',
     );
   }
+  // shared/db-data.js: gerado da pasta db/ (tools/importar-db.js). Opcional: sem ele, vale só o species.js.
+  const DB = (() => {
+    if (root.DBData) return root.DBData;
+    if (typeof require !== 'function') return null;
+    try { return require('./db-data.js'); } catch { return null; }
+  })() || { species: {}, items: [], effects: {} };
+  const dbKey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/♀/g, 'f').replace(/♂/g, 'm').replace(/[^a-z0-9]/g, '');
   const IT = root.Items || require('./items.js');
   const { NATURES, HELD, WILD_HELD } = IT;
   const NATURE_IDS = Object.keys(NATURES);
@@ -207,7 +214,7 @@
     normal: 'normal', fire: 'fogo', water: 'agua', grass: 'planta', electric: 'eletrico', ice: 'gelo',
     fighting: 'lutador', poison: 'veneno', ground: 'terra', flying: 'voador', psychic: 'psiquico',
     bug: 'inseto', rock: 'pedra', ghost: 'fantasma', dark: 'sombrio', steel: 'aco', fairy: 'fada',
-    grama: 'planta', metal: 'aco', fada: 'fada',
+    grama: 'planta', metal: 'aco', fada: 'fada', mystery: 'misterio',
   };
   // Itens de evolução com nome em inglês -> id do SHOP.
   const ITEM_ALIAS = { fire_stone: 'pedra_fogo', water_stone: 'pedra_agua', leaf_stone: 'pedra_folha', thunder_stone: 'pedra_trovao', moon_stone: 'pedra_lua' };
@@ -220,23 +227,69 @@
     if (v !== t) warnSp(id, `tipo "${t}" lido como "${v}"`);
     return v;
   };
+  // Banco (db/): atributos, tipos, golpes por nível e evoluções vêm de lá quando existem pra espécie (casada
+  // pelo id ou pelo nome); o resto (nome, Dex, captura...) continua no species.js.
+  const dbOf = (id) => (DB.species || {})[dbKey(id)] || (DB.species || {})[dbKey(SD.SPECIES[id].name)] || null;
+  const RAW_LEARNSET = {}; // id -> { nível: [golpes] } (do banco ou do species.js)
+  const FROM_DB = {}; // id -> { learnset, evolutions, stats } (o que veio do banco)
   for (const [id, d] of Object.entries(SD.SPECIES)) {
-    const types = (Array.isArray(d.types) && d.types.length ? d.types : ['normal']).slice(0, 2).map((t) => fixType(id, t));
-    if (!Array.isArray(d.types) || !d.types.length) warnSp(id, 'sem types (vira normal)');
-    const base = { hp: 40, atk: 40, def: 40, mag: 40, res: 40, spd: 40, ...(d.base || {}) };
-    for (const k of ['hp', 'atk', 'def', 'mag', 'res', 'spd']) if (!d.base || typeof d.base[k] !== 'number') warnSp(id, `base.${k} faltando (vira 40)`);
+    const dbe = dbOf(id);
+    const st = dbe && dbe.stats;
+    const srcTypes = st && st.types && st.types.length ? st.types : d.types;
+    const types = (Array.isArray(srcTypes) && srcTypes.length ? srcTypes : ['normal']).slice(0, 2).map((t) => fixType(id, t));
+    if (!Array.isArray(srcTypes) || !srcTypes.length) warnSp(id, 'sem types (vira normal)');
+    const base = st ? { hp: st.hp, atk: st.atk, def: st.def, mag: st.mag, res: st.res, spd: st.spd } : { hp: 40, atk: 40, def: 40, mag: 40, res: 40, spd: 40, ...(d.base || {}) };
+    if (!st) for (const k of ['hp', 'atk', 'def', 'mag', 'res', 'spd']) if (!d.base || typeof d.base[k] !== 'number') warnSp(id, `base.${k} faltando (vira 40)`);
+    FROM_DB[id] = { stats: !!st, learnset: !!(dbe && dbe.learnset), evolutions: !!(dbe && dbe.evolutions) };
+    if (dbe && dbe.learnset) {
+      const ls = {};
+      for (const [lv, mv] of dbe.learnset) (ls[lv] = ls[lv] || []).includes(mv) || ls[lv].push(mv);
+      RAW_LEARNSET[id] = ls;
+    } else RAW_LEARNSET[id] = d.learnset || {};
     SPECIES[id] = {
       name: d.name || id,
       types,
       type: types[0],
       base,
-      xp: d.xp,
-      catch: d.catch,
+      xp: d.xp ?? (st && st.expYield) ?? 50,
+      catch: d.catch ?? (st && st.catchRate != null ? Math.min(0.9, st.catchRate / 255) : 0.3),
       female: d.female === undefined ? 0.5 : d.female,
       egg: d.egg || ['indefinido'],
       legendary: !!d.legendary,
-      evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).map((e) => (e && ITEM_ALIAS[e.item] ? { ...e, item: ITEM_ALIAS[e.item] } : e)).filter(Boolean),
+      evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).filter(Boolean),
     };
+  }
+  // evoluções do banco (segunda passada: precisa saber todos os ids). Métodos do formato do jogo -> campos daqui.
+  {
+    const idByKey = {};
+    for (const [id, d] of Object.entries(SD.SPECIES)) { idByKey[dbKey(d.name)] = idByKey[dbKey(d.name)] || id; idByKey[dbKey(id)] = id; }
+    const itemId = (p) => String(p).replace(/^ITEM_/, '').toLowerCase();
+    for (const id of Object.keys(SPECIES)) {
+      const dbe = dbOf(id);
+      if (!dbe || !dbe.evolutions) continue;
+      const out = [];
+      for (const ev of dbe.evolutions) {
+        const to = idByKey[ev.to];
+        if (!to) continue; // evolui pra uma espécie que ainda não está no species.js
+        const p = ev.param;
+        switch (ev.method) {
+          case 'EVO_LEVEL': case 'EVO_LEVEL_NINJASK': out.push({ to, level: p }); break;
+          case 'EVO_ITEM': out.push({ to, item: itemId(p) }); break;
+          case 'EVO_FRIENDSHIP': out.push({ to, friendship: 220 }); break;
+          case 'EVO_FRIENDSHIP_DAY': out.push({ to, friendship: 220, time: 'dia' }); break;
+          case 'EVO_FRIENDSHIP_NIGHT': out.push({ to, friendship: 220, time: 'noite' }); break;
+          case 'EVO_TRADE': out.push({ to, trade: true }); break;
+          case 'EVO_TRADE_ITEM': out.push({ to, trade: true, held: itemId(p) }); break;
+          case 'EVO_LEVEL_ATK_GT_DEF': out.push({ to, level: p, stat: 'atk>def' }); break;
+          case 'EVO_LEVEL_ATK_LT_DEF': out.push({ to, level: p, stat: 'atk<def' }); break;
+          case 'EVO_LEVEL_ATK_EQ_DEF': out.push({ to, level: p, stat: 'atk=def' }); break;
+          case 'EVO_LEVEL_SILCOON': out.push({ to, level: p, split: 0 }); break;
+          case 'EVO_LEVEL_CASCOON': out.push({ to, level: p, split: 1 }); break;
+          default: warnSp(id, `evolução "${ev.method}" pra ${to} ainda não é suportada (ignorada)`);
+        }
+      }
+      SPECIES[id].evolutions = out;
+    }
   }
   /** Tipos de uma espécie ou criatura (1 ou 2). */
   const typesOf = (x) => SPECIES[typeof x === 'string' ? x : x.species].types;
@@ -251,8 +304,8 @@
   const LEARNSETS = {};
   function buildLearnset(id, guard = 0) {
     if (LEARNSETS[id]) return LEARNSETS[id];
-    const prev = guard < 8 ? prevOf(id) : null;
-    const own = SD.SPECIES[id].learnset || {};
+    const prev = guard < 8 && !FROM_DB[id].learnset ? prevOf(id) : null; // do banco: lista completa, sem herança
+    const own = RAW_LEARNSET[id] || {};
     const merged = { ...(prev ? buildLearnset(prev, guard + 1) : {}) };
     for (const [lv, list] of Object.entries(own))
       merged[lv] = list.filter((m) => MOVES[m]);
@@ -422,8 +475,94 @@
     pedra_folha: { name: 'Pedra da Folha', price: 1500, evo: true },
     pedra_trovao: { name: 'Pedra do Trovão', price: 1500, evo: true },
     pedra_lua: { name: 'Pedra da Lua', price: 1500, evo: true },
+    // Faz o papel da troca: quem evolui "por troca" (trade: true no species.js) evolui ao usar este item.
+    cabo_ligacao: { name: 'Cabo de Ligação', price: 800, evo: true, trade: true },
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
+
+  // ---------- Itens do banco (db/) ----------
+  // Remédios e outros de uso (med): efeito lido da descrição ("by 20 points", "fully restores"...) ou do
+  // db/efeitos.json. Pedras (evo). Itens com efeito de segurar viram itens de segurar (HELD). Cápsulas,
+  // MTs, itens-chave e cartas ficam de fora (o jogo tem os próprios). Preço = preço do arquivo / 10.
+  const STAT_WORD = { hp: 'hp', attack: 'atk', defense: 'def', speed: 'spd', 'sp. atk': 'mag', 'sp. def': 'res' };
+  function medFromDb(it) {
+    const d = it.desc.toLowerCase();
+    const fx = {};
+    if (it.fieldUse === 'FieldUseFunc_RareCandy') fx.level = 1;
+    const vit = d.match(/raises the base (hp|attack|defense|speed|sp\. atk|sp\. def)/);
+    if (vit) fx.effort = STAT_WORD[vit[1]];
+    if (/revive/.test(d)) fx.revive = /fully/.test(d) ? 1 : 0.5;
+    if (/revives all/.test(d)) fx.all = true;
+    if (!fx.revive) {
+      if (/fully restores (the )?hp/.test(d)) fx.heal = 'full';
+      else { const m = d.match(/(?:hp[^.]*?by|restore) (\d+) (?:points|hp)/); if (m) fx.heal = Number(m[1]); }
+    }
+    if (/\bpp\b/.test(d) && !/maximum pp|pp of a selected move to its maximum/.test(d)) {
+      const m = d.match(/(\d+) (?:points|pp)/);
+      fx.pp = /fully restores/.test(d) || !m ? 'full' : Number(m[1]);
+      fx.ppAll = /all moves/.test(d);
+    }
+    if (/any status|all the status|any problem/.test(d)) fx.cure = 'all';
+    else if (/poison/.test(d)) fx.cure = 'veneno';
+    else if (/paraly/.test(d)) fx.cure = 'paralisia';
+    else if (/burn/.test(d)) fx.cure = 'queimadura';
+    else if (/awaken|wake up|sleep/.test(d)) fx.cure = 'sono';
+    return fx;
+  }
+  const POWER_TYPE = { BUG: 'inseto', STEEL: 'aco', GROUND: 'terra', ROCK: 'pedra', GRASS: 'planta', DARK: 'sombrio', FIGHTING: 'lutador', ELECTRIC: 'eletrico', WATER: 'agua', FLYING: 'voador', POISON: 'veneno', ICE: 'gelo', GHOST: 'fantasma', PSYCHIC: 'psiquico', FIRE: 'fogo', DRAGON: 'dragao', NORMAL: 'normal' };
+  function heldFromDb(it) {
+    const h = it.holdEffect.replace(/^HOLD_EFFECT_/, ''), p = it.holdParam;
+    const pw = h.match(/^(\w+)_POWER$/);
+    if (pw && POWER_TYPE[pw[1]]) return { typeBoost: { type: POWER_TYPE[pw[1]], mult: 1 + (p || 10) / 100 } };
+    switch (h) {
+      case 'RESTORE_HP': return { berryHealHp: p || 10 };
+      case 'CURE_PAR': return { berryCure: 'paralisia' };
+      case 'CURE_SLP': return { berryCure: 'sono' };
+      case 'CURE_PSN': return { berryCure: 'veneno' };
+      case 'CURE_BRN': return { berryCure: 'queimadura' };
+      case 'CURE_STATUS': return { berryCure: true };
+      case 'LEFTOVERS': return { leftovers: true };
+      case 'SCOPE_LENS': return { crit: 1 };
+      case 'LUCKY_EGG': return { xpMult: 1.5 };
+      case 'DOUBLE_PRIZE': return { coinMult: 2 };
+      case 'FRIENDSHIP_UP': return { friendMult: 1.5 };
+      case 'EVASION_UP': return { evaMult: 1 - (p || 10) / 100 };
+      case 'CHOICE_BAND': return { catBoost: { cat: 'fisico', mult: 1.5 } };
+      case 'FOCUS_BAND': return { focusChance: (p || 10) / 100 };
+      default: return null; // sem efeito no jogo (ainda dá pra segurar: serve de item pra evolução por troca)
+    }
+  }
+  const DB_ITEMS = [];
+  for (const it of DB.items || []) {
+    if (/POKE_BALLS|TM_CASE|KEY_ITEMS/.test(it.pocket) || it.fieldUse === 'FieldUseFunc_Mail') continue;
+    if (SHOP[it.id] || HELD[it.id]) continue; // não troca o que o jogo já tem
+    const price = it.price > 0 ? Math.max(1, Math.round(it.price / 10)) : null;
+    const over = (DB.effects || {})[it.itemId] || (DB.effects || {})[it.id];
+    const hue = [...it.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
+    let used = false;
+    if (it.fieldUse === 'FieldUseFunc_EvoItem') { SHOP[it.id] = { name: it.name, price, evo: true, desc: it.desc, db: true }; used = true; }
+    else if (/Medicine|Ether|SacredAsh|RareCandy/.test(it.fieldUse) || over) {
+      const fx = { ...medFromDb(it), ...(over || {}) };
+      if (Object.keys(fx).length) { SHOP[it.id] = { name: it.name, price, med: fx, desc: it.desc, db: true }; used = true; }
+    }
+    if (it.holdEffect !== 'HOLD_EFFECT_NONE' || /trade/i.test(it.desc)) {
+      const fx = heldFromDb(it);
+      HELD[it.id] = { name: it.name, desc: it.desc + (fx ? '' : ' (sem efeito de segurar no jogo)'), price, hue, db: true, ...(fx || {}) };
+      used = true;
+    }
+    if (used) DB_ITEMS.push(it.id);
+  }
+  // Pedras do banco com o mesmo papel das pedras daqui: as daqui saem da loja e viram a do banco.
+  const ITEM_SAME = { pedra_fogo: 'fire_stone', pedra_agua: 'water_stone', pedra_folha: 'leaf_stone', pedra_trovao: 'thunder_stone', pedra_lua: 'moon_stone' };
+  for (const [pt, eng] of Object.entries(ITEM_SAME)) if (SHOP[eng] && SHOP[eng].db && SHOP[pt]) Object.assign(SHOP[pt], { hidden: true, alias: eng });
+  /** Id "de verdade" de um item (pedra daqui -> a do banco, quando o banco tem). */
+  const itemAlias = (id) => (SHOP[id] && SHOP[id].alias) || id;
+  // Evoluções por item: nome em inglês sem item no banco -> pedra daqui; pedra daqui com banco -> a do banco.
+  for (const sp of Object.values(SPECIES)) for (const e of sp.evolutions) {
+    if (!e.item) continue;
+    if (!SHOP[e.item] && ITEM_ALIAS[e.item] && SHOP[ITEM_ALIAS[e.item]]) e.item = ITEM_ALIAS[e.item];
+    e.item = itemAlias(e.item);
+  }
 
   // Avisos do species.js (não quebram o jogo, mas algo não vai funcionar como esperado).
   for (const [id, d] of Object.entries(SD.SPECIES)) {
@@ -433,11 +572,19 @@
     for (const e of SPECIES[id].evolutions) {
       if (!SPECIES[e.to]) warnSp(id, `evolui pra "${e.to}", que não existe`);
       if (e.item && !SHOP[e.item]) warnSp(id, `item de evolução "${e.item}" não existe na loja (SHOP)`);
-      if (!e.item && e.level == null && !e.temporary) warnSp(id, `evolução pra "${e.to}" sem level nem item (nunca acontece)`);
+      if (!e.item && e.level == null && !e.temporary && !e.friendship && !e.trade) warnSp(id, `evolução pra "${e.to}" sem level, item, carinho ou troca (nunca acontece)`);
+      if (e.held && !HELD[e.held] && !SHOP[e.held]) warnSp(id, `item segurado "${e.held}" da evolução não existe`);
     }
+    if (FROM_DB[id].learnset) continue; // golpes do banco: avisados juntos logo abaixo
     const missing = new Set();
-    for (const list of Object.values(d.learnset || {})) for (const m of list || []) if (!MOVES[m]) missing.add(m);
+    for (const list of Object.values(RAW_LEARNSET[id] || {})) for (const m of list || []) if (!MOVES[m]) missing.add(m);
     if (missing.size) warnSp(id, `golpes que não existem no moves.js (ignorados): ${[...missing].join(', ')}`);
+  }
+  {
+    const miss = {};
+    for (const id of Object.keys(SPECIES)) if (FROM_DB[id].learnset) for (const list of Object.values(RAW_LEARNSET[id])) for (const m of list) if (!MOVES[m]) (miss[m] = miss[m] || new Set()).add(id);
+    const list = Object.entries(miss).sort((a, b) => b[1].size - a[1].size);
+    if (list.length) SPECIES_WARNINGS.push(`db: ${list.length} golpe(s) dos golpes por nível não existem no moves.js (ignorados, do mais usado pro menos): ${list.map(([m, set]) => `${m} (${set.size})`).join(', ')}`);
   }
   if (SPECIES_WARNINGS.length && typeof console !== 'undefined')
     console.warn(`species.js: ${SPECIES_WARNINGS.length} aviso(s)\n- ${SPECIES_WARNINGS.join('\n- ')}`);
@@ -602,6 +749,7 @@
     if (!c.met)
       c.met = { how: 'antigo', zone: null, level: c.level, at: Date.now() }; // saves antigos
     if (c.steps === undefined) c.steps = 0;
+    if (c.friendship === undefined) c.friendship = 70; // carinho (0–255): sobe subindo de nível e vencendo
     return c;
   }
 
@@ -786,11 +934,12 @@
   /** Baga da Vida: abaixo da metade do HP, recupera uma parte (1× por luta). */
   function checkBerry(b, ev) {
     const c = b.c;
-    if (c.hp > 0 && c.hp <= maxHp(c) / 2 && canUseOnce(b, 'berryHeal')) {
+    if (c.hp > 0 && c.hp <= maxHp(c) / 2 && (canUseOnce(b, 'berryHeal') || canUseOnce(b, 'berryHealHp'))) {
       b.used[c.held] = true;
+      const H = heldOf(b);
       const h = Math.min(
         maxHp(c) - c.hp,
-        Math.floor(maxHp(c) * heldOf(b).berryHeal),
+        H.berryHealHp ? H.berryHealHp : Math.floor(maxHp(c) * H.berryHeal),
       );
       c.hp += h;
       ev.push({
@@ -911,8 +1060,9 @@
     if (status === 'sono')
       target.c.sleep = 1 + Math.floor(rand(Math.random, 0, 3)); // 1 a 3 turnos
     ev.push({ kind: 'status', who: target.side, status });
-    if (canUseOnce(target, 'berryCure')) {
-      // Baga Curativa age na hora
+    const cureWhat = heldOf(target).berryCure;
+    if (canUseOnce(target, 'berryCure') && (cureWhat === true || cureWhat === status)) {
+      // Baga Curativa age na hora (berryCure: true = qualquer status; ou o nome de um só)
       target.used[target.c.held] = true;
       target.c.status = null;
       target.c.sleep = 0;
@@ -1041,6 +1191,12 @@
           item: def.c.held,
           what: 'sash',
         });
+      } else if (dealt >= def.c.hp && heldOf(def).focusChance && rng() < heldOf(def).focusChance) {
+        // Faixa de foco (focusChance): às vezes aguenta com 1 de HP
+        dealt = def.c.hp - 1;
+        def.c.hp = 1;
+        ev.push({ kind: 'damage', who: def.side, amount: dealt, crit: r.crit, mult: r.mult });
+        ev.push({ kind: 'item', who: def.side, item: def.c.held, what: 'sash' });
       } else {
         def.c.hp -= dealt;
         ev.push({
@@ -1260,20 +1416,28 @@
     if (e.held && c.held !== e.held) return false;
     if (e.zone && !zoneMatches(ctx.zone, e.zone)) return false;
     if (e.time && (e.time === 'noite') !== isNight(ctx.now)) return false;
+    if (e.friendship && (c.friendship || 0) < e.friendship) return false; // carinho
+    if (e.stat) { // comparação de atributos: 'atk>def', 'atk<def', 'atk=def'
+      const m = String(e.stat).match(/^(\w+)\s*([<>=])\s*(\w+)$/);
+      if (m) {
+        const st = stats(c), a = st[m[1]], b = st[m[3]];
+        if (!(m[2] === '>' ? a > b : m[2] === '<' ? a < b : a === b)) return false;
+      }
+    }
+    if (e.split != null) { // "personalidade": metade dos bichos vai pra um lado, metade pro outro
+      const h = [...String(c.uid)].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) >>> 0, 7);
+      if (h % 2 !== Number(e.split)) return false;
+    }
     return true;
   }
+  /** Evolução que acontece subindo de nível: por nível, ou por carinho (sem item, sem troca). */
+  const isLevelEvo = (c, e) => !e.item && !e.trade && !e.temporary && ((e.level != null && c.level >= e.level) || (e.level == null && e.friendship));
 
   /** Evolução por nível que vale agora (ou null). */
   function levelEvolution(c, ctx) {
     return (
       SPECIES[c.species].evolutions.find(
-        (e) =>
-          !e.item &&
-          !e.temporary &&
-          e.level != null &&
-          c.level >= e.level &&
-          SPECIES[e.to] &&
-          evoConditions(c, e, ctx),
+        (e) => isLevelEvo(c, e) && SPECIES[e.to] && evoConditions(c, e, ctx),
       ) || null
     );
   }
@@ -1283,7 +1447,7 @@
     return (
       SPECIES[c.species].evolutions.find(
         (e) =>
-          e.item === item &&
+          (e.item === item || (e.trade && SHOP[item] && SHOP[item].trade)) && // Cabo de Ligação = troca
           (e.level == null || c.level >= e.level) &&
           SPECIES[e.to] &&
           evoConditions(c, e, ctx),
@@ -1324,11 +1488,8 @@
   function availableEvolutions(c, ctx = {}) {
     return SPECIES[c.species].evolutions.filter(
       (e) =>
-        !e.item &&
-        e.level != null &&
-        c.level >= e.level &&
+        (e.temporary ? !e.item && e.level != null && c.level >= e.level && ctx.inBattle : isLevelEvo(c, e)) &&
         SPECIES[e.to] &&
-        (!e.temporary || ctx.inBattle) &&
         evoConditions(c, e, ctx),
     );
   }
@@ -1374,6 +1535,54 @@
     return events;
   }
 
+  /** Texto curto do efeito de um item de uso (med). */
+  function medText(fx) {
+    const p = [];
+    if (fx.revive) p.push(`revive com ${fx.revive >= 1 ? 'todo o' : 'metade do'} HP${fx.all ? ' (todos)' : ''}`);
+    if (fx.heal) p.push(fx.heal === 'full' ? 'cura todo o HP' : `cura ${fx.heal} de HP`);
+    if (fx.cure) p.push(fx.cure === 'all' ? 'cura qualquer status' : `cura ${STATUS_LABEL_PT[fx.cure] || fx.cure}`);
+    if (fx.pp) p.push(`${fx.pp === 'full' ? 'recupera todo o' : `+${fx.pp}`} PP ${fx.ppAll ? 'de todos os golpes' : 'do golpe mais gasto'}`);
+    if (fx.level) p.push(`sobe ${fx.level} nível`);
+    if (fx.effort) p.push(`+1 de esforço em ${fx.effort.toUpperCase()}`);
+    return p.join(' · ') || 'sem efeito';
+  }
+  const STATUS_LABEL_PT = { veneno: 'veneno', paralisia: 'paralisia', queimadura: 'queimadura', sono: 'sono' };
+  /** Esse item de uso faz alguma coisa nesse bicho agora? */
+  function medUseful(c, fx) {
+    if (!c || !fx) return false;
+    const fainted = c.hp <= 0;
+    if (fx.revive) return fainted;
+    if (fainted) return false;
+    if (fx.heal && c.hp < maxHp(c)) return true;
+    if (fx.cure && c.status && (fx.cure === 'all' || fx.cure === c.status)) return true;
+    if (fx.pp && c.moves.some((m) => (c.pp[m] ?? 0) < MOVES[m].pp)) return true;
+    if (fx.level && c.level < 100) return true;
+    if (fx.effort) { ensureGenes(c); return c.effort[fx.effort] < EFFORT_MAX; }
+    return false;
+  }
+  /** Usa um item de uso (remédio, éter, doce, vitamina) num bicho. Devolve { text, events } ou null. */
+  function useItem(state, c, item) {
+    const it = SHOP[item], fx = it && it.med;
+    if (!fx || !(state.items[item] > 0)) return null;
+    const targets = fx.all ? [...state.team] : [c];
+    if (!targets.some((t) => medUseful(t, fx))) return null;
+    let events = [];
+    for (const t of targets) {
+      if (!medUseful(t, fx)) continue;
+      if (fx.revive) t.hp = Math.max(1, Math.floor(maxHp(t) * fx.revive));
+      if (fx.heal) t.hp = fx.heal === 'full' ? maxHp(t) : Math.min(maxHp(t), t.hp + fx.heal);
+      if (fx.cure && t.status && (fx.cure === 'all' || fx.cure === t.status)) { t.status = null; t.sleep = 0; }
+      if (fx.pp) {
+        const list = fx.ppAll ? t.moves : [t.moves.reduce((a, b) => ((t.pp[a] ?? 0) / MOVES[a].pp <= (t.pp[b] ?? 0) / MOVES[b].pp ? a : b))];
+        for (const m of list) t.pp[m] = fx.pp === 'full' ? MOVES[m].pp : Math.min(MOVES[m].pp, (t.pp[m] ?? 0) + fx.pp);
+      }
+      if (fx.effort) { const before = maxHp(t); t.effort[fx.effort]++; if (fx.effort === 'hp') t.hp += maxHp(t) - before; }
+      if (fx.level) events = events.concat(rareCandy(state, t));
+    }
+    state.items[item]--;
+    return { text: medText(fx), events };
+  }
+
   /** Doce Raro (modo debug): sobe exatamente um nível. */
   function rareCandy(state, c) {
     if (!c || c.level >= 100) return [];
@@ -1408,7 +1617,7 @@
   const evoItemTargets = (item) =>
     SPECIES_ORDER.flatMap((from) =>
       SPECIES[from].evolutions
-        .filter((e) => e.item === item)
+        .filter((e) => e.item === item || (e.trade && SHOP[item] && SHOP[item].trade))
         .map((e) => ({ from, to: e.to, level: e.level })),
     );
 
@@ -1425,7 +1634,16 @@
       parts.push(z ? `em ${z.name}` : `em ${BIOME_LABEL[e.zone] || e.zone}`);
     }
     if (e.time) parts.push(e.time === 'noite' ? 'de noite' : 'de dia');
+    if (e.friendship) parts.push('muito carinho');
+    if (e.trade) parts.push(SHOP.cabo_ligacao.name);
+    if (e.stat) parts.push(String(e.stat).replace('atk', 'Atq').replace('def', 'Def'));
     return parts.join(' · ');
+  }
+
+  /** Carinho: soma (com o bônus do item segurado, ex.: Soothe Bell) até 255. */
+  function gainFriendship(c, n) {
+    const mult = (c.held && HELD[c.held] && HELD[c.held].friendMult) || 1;
+    c.friendship = Math.max(0, Math.min(255, (c.friendship ?? 70) + Math.round(n * mult)));
   }
 
   /** Dá XP e devolve os eventos (subiu de nível, evoluiu). Mexe em `c`. ctx = { zone } pras evoluções. */
@@ -1439,6 +1657,7 @@
       c.level++;
       c.hp += maxHp(c) - before;
       events.push({ type: 'levelup', level: c.level });
+      gainFriendship(c, (c.friendship || 0) < 100 ? 5 : 3);
       const evo = levelEvolution(c, ctx);
       if (evo && ctx.autoEvolve !== false)
         events.push(...evolve(c, evo, autoReplace)); // já aprende os golpes da forma nova até aqui
@@ -1501,6 +1720,10 @@
     if (!zoneById(state.zone) || regionOf(zoneById(state.zone)).locked)
       state.zone = START_ZONE;
     migrateBalls(state); // ids antigos das cápsulas
+    for (const [id, it] of Object.entries(SHOP)) if (it.alias && state.items && state.items[id]) { // pedra daqui -> a do banco
+      state.items[it.alias] = (state.items[it.alias] || 0) + state.items[id];
+      delete state.items[id];
+    }
     revertTemporary(state); // fechou o jogo no meio da luta com uma mega: volta ao normal
     return removed;
   }
@@ -1657,6 +1880,7 @@
           state.dex.caught[e.to] = true;
         }
       });
+    if (lead) gainFriendship(lead, 1); // vencer junto aumenta o carinho
     const events = lead
       ? gainXp(lead, Math.ceil(xp * xpOf(lead)), auto, ctx)
       : [];
@@ -1824,6 +2048,7 @@
       nature: egg.nature,
     };
     ensureGenes(c, rng);
+    c.friendship = 120; // filhote nasce com mais carinho
     stampMet(c, 'ovo', 'creche');
     c.hp = maxHp(c);
     ensureMoves(c);
@@ -2184,6 +2409,13 @@
     rareCandy,
     revertTemporary,
     BALLS,
+    useItem,
+    medText,
+    medUseful,
+    itemAlias,
+    DB_ITEMS,
+    FROM_DB,
+    gainFriendship,
     DEFAULT_BALL,
     migrateBalls,
     ballCount,

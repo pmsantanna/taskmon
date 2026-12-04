@@ -263,6 +263,11 @@
         return { id, kind: 'evo', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#3a2a4a', hi: '#c0a0f0', cmd: 'evoItem',
           desc: ok && !evoAllowed(ok) ? 'Só dá pra usar fora da luta' : ok ? `Usar em ${G.SPECIES[c.species].name}: evolui pra ${G.SPECIES[ok.to].name}` : who ? `Evolui: ${who}` : 'Nenhum bicho evolui com ela (ainda)', ready: !!ok && evoAllowed(ok) };
       }
+      if (it.med) {
+        const ok = c && G.medUseful(c, it.med);
+        return { id, kind: 'med', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#2a4a3a', hi: '#8ac25a', cmd: 'useMed',
+          desc: `${G.medText(it.med)}${c ? (ok ? ` · usar em ${G.SPECIES[c.species].name}` : ` · nada a fazer em ${G.SPECIES[c.species].name}`) : ''}`, ready: !!ok };
+      }
       if (it.ball) {
         const main = state.settings.ball === id;
         return { id, kind: 'ball', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#2a4048', hi: '#6fc0c0',
@@ -299,6 +304,7 @@
           <div style="display:grid;grid-template-columns:82px minmax(0,1fr);row-gap:4px;align-items:baseline">
             <span class="ss" style="font-size:10px;color:#8a8f86">NATUREZA</span><span style="font-size:15px;font-weight:600">${esc(nat.name || '—')}${nat.up ? ` <span class="muted" style="font-size:12px">+${esc(G.STAT_LABEL[nat.up].slice(0, 3))} −${esc(G.STAT_LABEL[nat.down].slice(0, 3))}</span>` : ''}</span>
             <span class="ss" style="font-size:10px;color:#8a8f86">GENES</span><span style="font-size:15px;font-weight:600">IV ${G.ivPercent(c)}%${c.locked ? ' · 🔒' : ''}</span>
+            <span class="ss" style="font-size:10px;color:#8a8f86">CARINHO</span><span style="font-size:13px;letter-spacing:1px;color:#e06a8a" title="${c.friendship ?? 70}/255 (evolui por carinho a partir de 220)">${'♥'.repeat(Math.round((c.friendship ?? 70) / 51))}<span style="color:#3a3a44">${'♥'.repeat(5 - Math.round((c.friendship ?? 70) / 51))}</span></span>
           </div>
           <div class="held">
             <button class="ico${held ? '' : ' none'}" data-cmd="heldPick" data-uid="${c.uid}" title="Trocar item segurado">${held ? spr(c.held, { item: true, size: 32 }) : '<span class="ss muted" style="font-size:16px">+</span>'}</button>
@@ -328,7 +334,7 @@
             ? `<div class="bagcells">${items.map((b) => `<button class="cell" style="background:${b.bg};box-shadow:inset 0 3px 0 ${b.hi},inset -2px -2px 0 rgba(0,0,0,.4)${b.held ? ';outline:2px solid #e0a040' : ''}" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}" title="${esc(b.name)} — ${esc(b.desc)}">${b.icon}<span class="qty">${b.qty}</span></button>`).join('')}</div>`
             : `<ul style="margin:0;padding:0;list-style:none">${items.map((b) => `<li><button class="lrow" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}">
                 <span class="ico" style="background:${b.bg};box-shadow:inset 0 3px 0 ${b.hi},inset -2px -2px 0 rgba(0,0,0,.4)">${b.icon}</span>
-                <span class="grow" style="display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:6px"><span class="nm">${esc(b.name)}</span>${b.held ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#e0a040;padding:1px 4px;line-height:1.2">SEGURADO</span>' : ''}${b.ready ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#c0a0f0;padding:1px 4px;line-height:1.2">PODE EVOLUIR</span>' : ''}${b.main ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#6fc0c0;padding:1px 4px;line-height:1.2">PRINCIPAL</span>' : ''}</span>
+                <span class="grow" style="display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:6px"><span class="nm">${esc(b.name)}</span>${b.held ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#e0a040;padding:1px 4px;line-height:1.2">SEGURADO</span>' : ''}${b.ready ? `<span class="ss" style="font-size:9px;color:#1b1608;background:${b.kind === 'med' ? '#8ac25a' : '#c0a0f0'};padding:1px 4px;line-height:1.2">${b.kind === 'med' ? 'PODE USAR' : 'PODE EVOLUIR'}</span>` : ''}${b.main ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#6fc0c0;padding:1px 4px;line-height:1.2">PRINCIPAL</span>' : ''}</span>
                 <span class="ds">${esc(b.desc)}</span></span><span class="ss" style="font-size:13px;color:#d8dcd6">${b.qty}</span></button></li>`).join('')}</ul>`}
       </div>
       <nav class="menu" aria-label="Menu">
@@ -698,8 +704,10 @@
       <span style="display:flex;align-items:center;gap:4px;font-size:15px;font-weight:600;white-space:nowrap">${coin}${fmt(it.price)}</span>
       <button class="pk sm green" data-cmd="buy" data-item="${id}" data-qty="1" ${state.coins < it.price ? 'disabled' : ''}>+1</button>
       ${five ? `<button class="pk sm green" data-cmd="buy" data-item="${id}" data-qty="5" ${state.coins < it.price * 5 ? 'disabled' : ''}>+5</button>` : ''}</div>`;
-    const capsI = Object.entries(G.SHOP).filter(([, it]) => !it.grit && !it.evo);
-    const evoI = Object.entries(G.SHOP).filter(([, it]) => it.evo);
+    const sold = ([, it]) => !it.hidden && it.price != null;
+    const capsI = Object.entries(G.SHOP).filter(([, it]) => it.ball).filter(sold);
+    const medI = Object.entries(G.SHOP).filter(([, it]) => it.med).filter(sold);
+    const evoI = Object.entries(G.SHOP).filter(([, it]) => it.evo).filter(sold);
     const grit = Object.entries(G.SHOP).filter(([, it]) => it.grit);
     const ids = Object.keys(G.TMS);
     const owned = ids.filter((t) => G.hasTm(state, t)).length;
@@ -717,12 +725,13 @@
     }
     return `${tabs}<div class="inset scroll" style="flex:1;min-height:0;padding:2px">
         <div style="padding:6px 8px"><span class="lbl">CÁPSULAS</span></div>${capsI.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · ${G.ballText(id)}${state.settings.ball === id ? ' · principal' : ''}`, true)).join('')}
+        ${medI.length ? `<div style="padding:10px 8px 6px"><span class="lbl">REMÉDIOS E OUTROS</span></div>${medI.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · ${G.medText(it.med)}`, true)).join('')}` : ''}
         <div style="padding:10px 8px 6px"><span class="lbl">ESFORÇO</span></div>${grit.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1`, true)).join('')}
         <div style="padding:10px 8px 6px"><span class="lbl">EVOLUÇÃO</span></div>${evoI.map(([id, it]) => {
           const who = G.evoItemTargets(id).map((t) => (state.dex.seen[t.from] ? G.SPECIES[t.from].name : '???')).join(', ');
           return row(id, it, `tem ${state.items[id] || 0} · ${who ? `evolui ${who}` : 'nenhum bicho usa ainda'}`, false);
         }).join('')}
-        <div style="padding:10px 8px 6px"><span class="lbl">ITENS DE SEGURAR</span></div>${Object.entries(G.HELD).map(([id, it]) => row(id, it, `${state.items[id] ? `${state.items[id]} na mochila · ` : ''}${it.desc}`, false)).join('')}
+        <div style="padding:10px 8px 6px"><span class="lbl">ITENS DE SEGURAR</span></div>${Object.entries(G.HELD).filter(([, it]) => it.price != null && !it.hidden).map(([id, it]) => row(id, it, `${state.items[id] ? `${state.items[id]} na mochila · ` : ''}${it.desc}`, false)).join('')}
       </div>
       <span class="muted" style="font-size:13px;flex-shrink:0">Dê itens de segurar na EQUIPE (quadradinho do item).</span>`;
   }
@@ -1010,6 +1019,11 @@
       case 'genes': set({ genes: !ui.genes }); break;
       case 'grit': send({ type: 'grit', uid: d.uid, stat: d.stat }); break;
       case 'gritOpen': bridge.selectCreature(d.uid); bridge.openPanel('status'); break;
+      case 'useMed': {
+        const c = byUid(d.uid);
+        if (c && G.medUseful(c, G.SHOP[d.id].med)) send({ type: 'useItem', uid: c.uid, item: d.id });
+        break;
+      }
       case 'evoItem': {
         const c = byUid(d.uid);
         const e = c && G.itemEvolution(c, d.id, { zone: state.zone });

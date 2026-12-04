@@ -6,10 +6,16 @@
   "main": "main.js",
   "private": true,
   "scripts": {
+    "db": "node tools/importar-db.js",
+    "prestart": "node tools/importar-db.js",
     "start": "electron .",
+    "predist": "node tools/importar-db.js",
     "dist": "electron-builder --win nsis portable",
+    "predist:instalador": "node tools/importar-db.js",
     "dist:instalador": "electron-builder --win nsis",
+    "predist:portatil": "node tools/importar-db.js",
     "dist:portatil": "electron-builder --win portable",
+    "prevalidar": "node tools/importar-db.js",
     "validar": "node tools/validar.js"
   },
   "devDependencies": {
