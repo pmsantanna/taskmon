@@ -205,6 +205,7 @@
     sim.choosing = null;
     sim.fleeTries = 0;
     sim.ranAway = false;
+    sim.round = 0;
     sim.lastReward = null;
     sim.fought = new Set();
     sim.log = [`Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
@@ -494,7 +495,7 @@
   /** Executa a próxima ação da fila. Devolve o tempo até a próxima. */
   function nextAction() {
     if (!sim.queue.length) {
-      if (needsChoice()) { openChoice('moves'); return 0.1; }
+      if (needsChoice()) { sim.round = (sim.round || 0) + 1; openChoice('moves'); return 0.1; }
       startRound();
     }
     const act = sim.queue.shift();
@@ -1888,37 +1889,90 @@
     return { text: zoneTxt, color: gray };
   }
 
-  /** Menu da luta por turnos (camada HTML): o que mostrar em cada tela. */
-  function battleMenu(lead, fxp) {
-    const x = Math.round(fxp((leadX + sim.wildX) / 2 + BOX / 2));
-    const m = { x, y: 6, kind: sim.choosing, buttons: [], actions: [] };
+  /** Efetividade de um golpe no selvagem (linha colorida da dica). */
+  function effLine(mv, foe) {
+    if (mv.cat === 'status') return ['GOLPE DE STATUS', '#a8c8e8'];
+    const mult = mv.typeless ? 1 : G.typeMult(mv.type, G.typesOf(foe));
+    if (mult === 0) return ['NÃO AFETA ×0', '#8a8f86'];
+    if (mv.fixed) return ['DANO FIXO', '#d8dcd6'];
+    if (mult >= 4) return ['EXTREMAMENTE EFETIVO ×4', '#8ac86a'];
+    if (mult > 1) return ['SUPER EFETIVO ×2', '#8ac86a'];
+    if (mult <= 0.25) return ['QUASE NADA ×¼', '#e06a52'];
+    if (mult < 1) return ['POUCO EFETIVO ×½', '#e06a52'];
+    return ['NORMAL ×1', '#d8dcd6'];
+  }
+  const ppColors = (r) => (r <= 0.25 ? ['#e06a52', '#e06a52'] : ['#6f9a4a', '#a8b0a8']); // [barra, texto]
+
+  /**
+   * Menu da luta por turnos (Turno B: barra única com dica flutuante). Golpes numerados com barra de PP,
+   * separador e as ações em ícones; a dica em cima mostra o golpe (ou a ação) sob o mouse.
+   */
+  function battleMenu(lead, fxp, over) {
+    const w = sim.wild;
+    const m = { x: Math.round(fxp((leadX + sim.wildX) / 2 + BOX / 2)), y: 56, kind: sim.choosing, buttons: [], icons: [] };
     if (sim.choosing === 'moves') {
+      m.label = ['TURNO', String(sim.round || 1)];
       const moves = lead.moves.filter((id) => G.MOVES[id]);
       const usable = moves.filter((id) => (lead.pp[id] ?? 0) > 0);
-      m.title = 'O QUE FAZER?';
-      m.buttons = (usable.length ? moves : ['debater']).map((id) => {
-        const mv = G.MOVES[id];
-        const pp = id === 'debater' ? null : lead.pp[id] ?? 0;
-        return { hit: `bt:mv:${id}`, name: mv.name, chip: typeChip(mv.type), right: pp == null ? '—' : `PP ${pp}/${mv.pp}`, off: pp === 0, hint: `${mv.name} · ${mv.cat === 'status' ? 'status' : `poder ${mv.power}`} · precisão ${mv.acc ?? '—'}` };
+      m.buttons = (usable.length ? moves : ['debater']).map((id, i) => {
+        const mv = G.MOVES[id], chip = typeChip(mv.type);
+        const pp = id === 'debater' ? null : lead.pp[id] ?? 0, r = pp == null ? 1 : pp / mv.pp, [fill, ppc] = ppColors(r);
+        const [eff, effColor] = effLine(mv, w);
+        const pow = mv.cat === 'status' ? 'STATUS' : mv.fixed ? 'DANO FIXO' : mv.power > 1 ? `POD ${mv.power}` : 'POD VARIÁVEL';
+        return {
+          hit: `bt:mv:${id}`, n: i + 1, name: mv.name, color: chip.base, off: pp === 0,
+          bar: { pct: Math.round(r * 100), fill }, right: pp == null ? '—' : `${pp}/${mv.pp}`, rightColor: ppc,
+          tip: { title: mv.name.toUpperCase(), chip, stats: `${pow} · ${mv.acc == null ? 'NUNCA ERRA' : `PREC ${mv.acc}%`}${pp == null ? '' : ` · PP ${pp}/${mv.pp}`}`, eff, effColor },
+        };
       });
-      m.actions = [['ball', 'CÁPSULA'], ['item', 'ITEM'], ['swap', 'TROCAR'], ['run', 'FUGIR']].map(([k, t]) => ({ hit: `bt:${k}`, text: t, off: k === 'swap' && !aliveMates().length }));
-    } else if (sim.choosing === 'item') {
       const meds = Object.entries(G.SHOP).filter(([id, it]) => it.med && (state.items[id] || 0) > 0 && G.medUseful(lead, it.med));
-      m.title = 'MOCHILA';
-      m.buttons = meds.slice(0, 8).map(([id, it]) => ({ hit: `bt:it:${id}`, name: it.name, sub: G.medText(it.med), right: `×${state.items[id]}`, hint: G.medText(it.med) }));
-      m.empty = meds.length ? null : 'Nenhum remédio que ajude agora.';
-      m.actions = [{ hit: 'bt:back', text: 'VOLTAR' }];
+      const mates = aliveMates();
+      const ball = (state.items[state.settings.ball] || 0) > 0 ? state.settings.ball : pickCapsuleQuiet();
+      const chance = ball ? Math.round(100 * G.catchChance(w, ball, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[w.species], leadLevel: lead.level })) : 0;
+      const flee = Math.round(100 * G.fleeChance(sim.bl, sim.bw, sim.fleeTries));
+      m.icons = [
+        { hit: 'bt:ball', icon: 'ball', label: 'Cápsula', off: !ball, tip: { title: 'CÁPSULA', eff: ball ? `${G.ballCount(state)} CÁPSULAS · CHANCE ~${chance}%` : 'SEM CÁPSULAS', effColor: '#e0a040', desc: 'Chance maior com o HP do alvo baixo.' } },
+        { hit: 'bt:item', icon: 'bag', label: 'Item', tip: { title: 'ITEM', eff: meds.length ? meds.slice(0, 2).map(([id, it]) => `${it.name.toUpperCase()} ×${state.items[id]}`).join(' · ') : 'NADA QUE AJUDE AGORA', effColor: '#a8b0a8', desc: 'Remédio no líder. Gasta o turno.' } },
+        { hit: 'bt:swap', icon: 'swap', label: 'Trocar', off: !mates.length, tip: { title: 'TROCAR', eff: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', effColor: '#a8b0a8', desc: `${G.SPECIES[w.species].name} ataca quem entrar.` } },
+        { hit: 'bt:run', icon: 'run', label: 'Fugir', tip: { title: 'FUGIR', eff: `CHANCE ~${flee}% · SEM EXP`, effColor: '#e06a52', desc: 'Sai da luta e volta a andar.' } },
+      ];
+    } else if (sim.choosing === 'item') {
+      m.label = ['ITEM', ''];
+      const meds = Object.entries(G.SHOP).filter(([id, it]) => it.med && (state.items[id] || 0) > 0 && G.medUseful(lead, it.med));
+      m.buttons = meds.slice(0, 5).map(([id, it], i) => ({
+        hit: `bt:it:${id}`, n: i + 1, name: it.name, color: '#8ac25a', sub: G.medText(it.med).toUpperCase(), right: `×${state.items[id]}`, rightColor: '#a8b0a8',
+        tip: { title: it.name.toUpperCase(), stats: `TEM ${state.items[id]} · EM ${G.SPECIES[lead.species].name.toUpperCase()}`, eff: G.medText(it.med).toUpperCase(), effColor: '#8ac86a' },
+      }));
+      if (!meds.length) m.empty = 'Nenhum remédio que ajude agora.';
+      m.icons = [{ hit: 'bt:back', icon: 'back', label: 'Voltar', tip: { title: 'VOLTAR', eff: 'ESCOLHER OUTRA AÇÃO', effColor: '#a8b0a8' } }];
     } else { // swap / faint
-      m.title = sim.choosing === 'faint' ? 'QUEM VAI AGORA?' : 'TROCAR POR';
-      m.buttons = state.team.filter((c) => c.uid !== lead.uid).map((c) => {
-        const r = G.clamp(c.hp / G.maxHp(c), 0, 1);
-        return { hit: `bt:sw:${c.uid}`, name: `${G.SPECIES[c.species].name}${c.shiny ? ' ✦' : ''}`, sub: `NV${c.level}`, hp: r, right: c.hp > 0 ? `${Math.ceil(c.hp)}/${G.maxHp(c)}` : 'DESMAIADO', off: c.hp <= 0 };
+      const faint = sim.choosing === 'faint';
+      m.label = faint ? ['QUEM', 'VAI?'] : ['TROCAR', ''];
+      m.buttons = state.team.filter((c) => c.uid !== lead.uid).slice(0, 5).map((c, i) => {
+        const r = G.clamp(c.hp / G.maxHp(c), 0, 1), chip = typeChip(G.typesOf(c)[0]);
+        const st = c.status && G.STATUS[c.status];
+        return {
+          hit: `bt:sw:${c.uid}`, n: i + 1, name: G.SPECIES[c.species].name + (c.shiny ? ' ✦' : ''), color: chip.base, off: c.hp <= 0,
+          bar: { pct: Math.round(r * 100), fill: r < 0.25 ? '#c0402e' : r < 0.5 ? '#e0a040' : '#4cb848' }, right: c.hp > 0 ? `NV${c.level}` : 'K.O.', rightColor: c.hp > 0 ? '#e0a040' : '#e06a52',
+          tip: { title: G.SPECIES[c.species].name.toUpperCase(), chip, stats: `NV ${c.level} · HP ${Math.ceil(c.hp)}/${G.maxHp(c)}`, eff: c.hp <= 0 ? 'DESMAIADO' : st ? st.label.toUpperCase() : 'PRONTO PRA LUTAR', effColor: c.hp <= 0 ? '#e06a52' : st ? st.color : '#8ac86a' },
+        };
       });
-      m.actions = sim.choosing === 'faint' ? [{ hit: 'bt:run', text: 'DESISTIR' }] : [{ hit: 'bt:back', text: 'VOLTAR' }];
+      m.icons = faint
+        ? [{ hit: 'bt:run', icon: 'run', label: 'Desistir', tip: { title: 'DESISTIR', eff: 'O LÍDER DESCANSA', effColor: '#e06a52', desc: 'O desmaiado descansa até se recuperar.' } }]
+        : [{ hit: 'bt:back', icon: 'back', label: 'Voltar', tip: { title: 'VOLTAR', eff: 'ESCOLHER OUTRA AÇÃO', effColor: '#a8b0a8' } }];
     }
-    m.who = `${G.SPECIES[lead.species].name.toUpperCase()} NV${lead.level}`;
+    // botão escolhido: o do mouse (golpe ou ação); sem mouse, o último golpe apontado
+    const all = [...m.buttons, ...m.icons];
+    const hov = over && all.find((b) => b.hit === over);
+    const sel = m.buttons.find((b) => b.hit === sim.selHit) || m.buttons.find((b) => !b.off) || m.buttons[0];
+    const cur = hov || sel;
+    for (const b of m.buttons) b.sel = b === sel && (!hov || hov === sel);
+    if (cur) { m.tip = cur.tip; m.tipHit = cur.hit; m.tipIcon = !!cur.icon; }
+    m.ballIcon = ballIconUrl(state.settings.ball);
     return m;
   }
+  /** Cápsula que seria usada, sem comprar nem avisar (pra dica do menu). */
+  const pickCapsuleQuiet = () => G.BALLS.filter((id) => !G.SHOP[id].master && (state.items[id] || 0) > 0).sort((a, b) => G.SHOP[a].price - G.SHOP[b].price)[0] || null;
 
   /** O que a camada HTML mostra agora. */
   function view(lead) {
@@ -1979,7 +2033,7 @@
       const x = who === 'lead' ? leadX + 24 : who === 'cap' ? (cp ? cp.x + 12 : wildTargetX + BOX / 2) : sim.wildX + 28;
       v.bubbles.push({ id: who, text: b.text, accent: b.accent, color: b.color, x: fxp(x), y: (b.y ?? BUBBLE_Y[who]) + SCENE_DY });
     }
-    if (sim.phase === 'fight' && sim.choosing && w) v.menu = battleMenu(lead, fxp);
+    if (sim.phase === 'fight' && sim.choosing && w) v.menu = battleMenu(lead, fxp, over);
     if (v.menu) { /* o menu fica no lugar do aviso */ } else if (sim.phase === 'prompt' && w) {
       v.prompt = {
         x: fxp(sim.wildX + 28), y: 12 + SCENE_DY,
@@ -2061,6 +2115,7 @@
     const hit = cursor ? hitTest(x, y) : null;
     // cursor normal em tudo; só em cima do selvagem que dá pra capturar vira a cápsula
     document.body.style.cursor = hit === 'wild' ? captureCursor() : 'default';
+    if (hit && /^bt:(mv|it|sw):/.test(hit)) sim.selHit = hit; // Turno B: o golpe apontado fica escolhido
     if (!!hit === clickThrough) {
       clickThrough = !hit;
       bridge.setClickThrough(clickThrough);

@@ -18,6 +18,10 @@
     left: svg([6, 10], '0 0 3 5', 'M2 0h1v5H2V4H1V3H0V2h1V1h1z'),
     dex: svg([16, 16], '0 0 10 10', 'M0 1h10v8H0zM1 2h3v6H1zM6 2h3v6H6z', 'style="color:#ead9b0"'),
     sword: svg([12, 12], '0 0 8 8', 'M6 0h2v2H7v1H6v1H5v1H4V4H3V3h1V2h1V1h1zM1 4h1v1h1v1h1v1H3v1H2V7H1v1H0V7h1V6H0V5h1z'),
+    bag2: svg([12, 12], '0 0 10 10', 'M3 0h4v1H3zM2 1h1v2H2zM7 1h1v2H7zM1 3h8v7H1zM4 5h2v2H4z', 'style="color:#e0a040"'),
+    swap: svg([12, 12], '0 0 8 8', 'M5 0h1v1h1v1h1v1H7v1H6v1H5V3H0V2h5zM2 3h1v2h5v1H3v2H2V7H1V6H0V5h1V4h1z', 'style="color:#a8c8e8"'),
+    run: svg([12, 12], '0 0 8 8', 'M0 0h4v1H1v6h3v1H0zM5 2h1v1h1v1h1v1H7v1H6v1H5V5H2V3h3z', 'style="color:#e06a52"'),
+    back: svg([12, 12], '0 0 8 8', 'M3 1h1v1H3v1h5v2H3v1h1v1H3V6H2V5H1V3h1V2h1z', 'style="color:#ead9b0"'),
     clock: svg([16, 16], '0 0 8 8', 'M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1zM2 1v1H1v4h1v1h4V6h1V2H6V1zM3 2h1v2h2v1H3z', 'style="color:#ead9b0"'),
   };
   const EGG = '../assets/b/ovo.png';
@@ -45,7 +49,8 @@
             <span class="tail" id="p-tail"></span>
           </div>
         </div>
-        <div id="bmenu" class="hide" role="group" aria-label="Sua vez na luta"></div>
+        <div id="btip" class="hide" role="tooltip"><div class="hd"><span class="ti ss"></span><span class="tchip flat"></span></div><span class="st ss"></span><span class="ef ss"></span><span class="ds"></span><span class="tail"></span></div>
+        <section id="bmenu" class="hide" aria-label="Sua vez na luta"></section>
         <div id="tools">
           <div class="tool lmode ss" data-hit="battle" id="t-battle" title="Modo de luta: automática ou por turnos"></div>
           <div class="tool" data-hit="collapse" title="Recolher">${ICON.down}</div>
@@ -321,32 +326,69 @@
   }
 
   /**
-   * Menu da luta por turnos. M = { x, y, kind, title, who, buttons: [{ hit, name, sub, chip?, hp?, off?, hint? }],
-   * actions: [{ hit, text, off? }], empty? }. Golpes em grade (2 ou 4 por linha) e as ações embaixo.
+   * Menu da luta por turnos (Turno B: barra única com dica flutuante).
+   * M = { x, y, kind, label: [linha1, linha2], buttons: [{ hit, n, name, color, off, sel, bar?: { pct, fill }, sub?, right, rightColor }],
+   *       icons: [{ hit, icon, label, off }], tip: { title, chip?, stats?, eff, effColor, desc? }, tipHit, ballIcon, empty? }
    */
   function battleMenu(M, fieldW, mirror) {
     show('bmenu', 'bms', M);
+    show('btip', 'bts', M && M.tip);
     if (!M) return;
     const el = els.bmenu;
-    set('bmenu', 'bmhtml', JSON.stringify([M.kind, M.title, M.who, M.buttons, M.actions, M.empty]), () => {
-      const btn = (b) => `<div class="bbtn${b.off ? ' off' : ''}" data-hit="${b.off ? 'none' : esc(b.hit)}" title="${esc(b.hint || b.name)}"${b.chip ? ` style="--b:${b.chip.base};--l:${b.chip.light};--d:${b.chip.dark}"` : ''}>
-          <span class="nm">${esc(b.name)}</span>
-          <span class="sub ss">${b.chip ? `<span class="tchip">${esc(b.chip.label)}</span>` : ''}${esc(b.sub || '')}${b.hp != null ? `<span class="hpb"><i style="width:${(b.hp * 100).toFixed(0)}%;background:${hpColor(b.hp)}"></i></span>` : ''}${b.right ? `<span class="tx">${esc(b.right)}</span>` : ''}</span>
+    const iconHtml = (b) => (b.icon === 'ball' ? `<img class="px" src="${M.ballIcon}" width="14" height="14" style="object-fit:contain" alt="">` : ICON[b.icon === 'bag' ? 'bag2' : b.icon] || '');
+    set('bmenu', 'bmhtml', JSON.stringify([M.kind, M.label, M.buttons.map((b) => [b.hit, b.name, b.off, b.bar, b.sub, b.right, b.rightColor, b.color]), M.icons.map((i) => [i.hit, i.off]), M.empty, M.ballIcon.length]), () => {
+      const btn = (b) => `<div class="bbtn${b.off ? ' off' : ''}${b.sel ? ' sel' : ''}" data-hit="${b.off ? 'none' : esc(b.hit)}" style="--c:${b.color}" aria-label="${esc(`${b.n}, ${b.name}, ${b.right}`)}">
+          <span class="l1"><span class="n ss">${b.n}</span><span class="nm">${esc(b.name)}</span></span>
+          <span class="l2">${b.bar ? `<span class="pp"><i style="width:${b.bar.pct}%;background:${b.bar.fill}"></i></span>` : `<span class="sb ss">${esc(b.sub || '')}</span>`}<span class="rt ss" style="color:${b.rightColor}">${esc(b.right)}</span></span>
         </div>`;
-      el.className = `k-${M.kind}${fieldW < 480 ? ' narrow' : ''}`;
-      el.innerHTML = `<div class="hd"><span class="q">${esc(M.title)}</span><span class="who ss">${esc(M.who)}</span></div>
-        <div class="body"><div class="grid" style="--n:${Math.max(1, Math.min(3, M.buttons.length))}">${M.buttons.map(btn).join('')}${M.empty ? `<div class="empty">${esc(M.empty)}</div>` : ''}</div>
-        <div class="acts">${M.actions.map((a) => `<div class="bact ss${a.off ? ' off' : ''}${a.hit === 'bt:run' ? ' run' : ''}" data-hit="${a.off ? 'none' : esc(a.hit)}">${esc(a.text)}</div>`).join('')}</div></div>`;
-      last.bmpos = null;
+      el.className = `k-${M.kind}`;
+      el.innerHTML = `<span class="lb ss">${esc(M.label[0])}${M.label[1] ? `<br>${esc(M.label[1])}` : ''}</span>
+        ${M.buttons.map(btn).join('')}${M.empty ? `<span class="empty">${esc(M.empty)}</span>` : ''}
+        <span class="sep" aria-hidden="true"></span>
+        ${M.icons.map((b) => `<div class="bico${b.off ? ' off' : ''}" data-hit="${b.off ? 'none' : esc(b.hit)}" aria-label="${esc(b.label)}">${iconHtml(b)}</div>`).join('')}`;
+      last.bmpos = last.btpos = last.bmsel = null;
+      last.hot = undefined; // o botão sob o mouse foi refeito
     });
-    set('bmenu', 'bmmax', fieldW, (e, w) => { e.style.maxWidth = `${w - 8}px`; e.classList.toggle('narrow', w < 480); });
-    const w = el.offsetWidth || 300;
-    // os botões de cima (luta, recolher, painéis, mochila) passam um pouco do card pra dentro do campo
-    const tools = (els.tools.offsetWidth || 180) + 4 - (els.card.offsetWidth || els['card-mini'].offsetWidth || 0) + 12;
-    const lo = mirror ? Math.max(4, tools) : 4, hi = fieldW - w - (mirror ? 4 : Math.max(4, tools));
-    set('bmenu', 'bmpos', `${w}:${fieldW}:${M.x}:${M.y}:${mirror}:${tools}`, () => {
-      el.style.left = `${Math.round(Math.max(lo, Math.min(hi, M.x - w / 2)))}px`;
-      el.style.top = `${M.y}px`;
+    // escolhido (borda dourada) sem refazer o HTML
+    set('bmenu', 'bmsel', M.buttons.map((b) => (b.sel ? 1 : 0)).join(''), () => {
+      el.querySelectorAll('.bbtn').forEach((b, i) => b.classList.toggle('sel', !!(M.buttons[i] && M.buttons[i].sel)));
+    });
+    set('bmenu', 'bmmax', fieldW, (e, w) => { e.style.maxWidth = `${w - 8}px`; e.classList.toggle('narrow', w < 600); });
+    const w = el.offsetWidth || 640;
+    const bx = Math.round(Math.max(4, Math.min(fieldW - w - 4, M.x - w / 2)));
+    set('bmenu', 'bmpos', `${w}:${fieldW}:${bx}:${M.y}`, () => { el.style.left = `${bx}px`; el.style.top = `${M.y}px`; });
+
+    // dica flutuante em cima do botão apontado (a ponta aponta pro meio dele)
+    const T = M.tip;
+    if (!T) return;
+    const tip = els.btip;
+    set('btip', 'btc', `${M.tipIcon ? 1 : 0}|${T.title}|${T.chip ? T.chip.label : ''}|${T.stats || ''}|${T.eff}|${T.effColor}|${T.desc || ''}`, () => {
+      tip.querySelector('.ti').textContent = T.title;
+      const ch = tip.querySelector('.tchip');
+      ch.classList.toggle('hide', !T.chip);
+      if (T.chip) { ch.textContent = T.chip.label; ch.style.background = T.chip.base; }
+      const st = tip.querySelector('.st');
+      st.textContent = T.stats || ''; st.classList.toggle('hide', !T.stats);
+      const ef = tip.querySelector('.ef');
+      ef.textContent = T.eff; ef.style.color = T.effColor;
+      const ds = tip.querySelector('.ds');
+      ds.textContent = T.desc || ''; ds.classList.toggle('hide', !T.desc);
+      tip.style.setProperty('--acc', T.chip ? T.chip.base : T.effColor);
+      tip.classList.toggle('act', !!M.tipIcon);
+      last.btpos = null;
+    });
+    const anchor = el.querySelector(`[data-hit="${CSS.escape(M.tipHit)}"]`);
+    if (!anchor) return;
+    const cx = bx + 2 + anchor.offsetLeft + anchor.offsetWidth / 2; // meio do botão, em px do campo
+    const tw = tip.offsetWidth || 210, th = tip.offsetHeight || 46;
+    // os botões de cima (luta, recolher, painéis, mochila) passam do card pra dentro do campo: a dica desvia
+    const tools = (els.tools.offsetWidth || 180) + 4 - (els.card.offsetWidth || els['card-mini'].offsetWidth || 0) + 8;
+    const lo = mirror ? Math.max(4, tools) : 4, hi = fieldW - tw - (mirror ? 4 : Math.max(4, tools));
+    const tx = Math.round(Math.max(lo, Math.min(hi, cx - 48)));
+    const ty = Math.max(0, M.y - th - 5); // a janela acaba em y=0: nunca passa disso
+    set('btip', 'btpos', `${tx}:${ty}:${cx}:${tw}`, () => {
+      tip.style.left = `${tx}px`; tip.style.top = `${ty}px`;
+      tip.querySelector('.tail').style.left = `${Math.round(Math.max(6, Math.min(tw - 16, cx - tx - 5)))}px`;
     });
   }
 

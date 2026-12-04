@@ -61,10 +61,11 @@ Programas; os atalhos apontam direto pro ícone do jogo (`resources\icon.ico`). 
   Clicar no selvagem no meio da luta ainda arrisca uma cápsula antes (chance menor com HP alto).
   Dá pra ligar a compra automática de cápsulas.
 - **Luta**: o botão **AUTO/TURNO** (o da espada, nos botões de cima da faixa) ou ⚙ Ajustes escolhe o modo.
-  *Automática* (padrão): o líder escolhe os golpes sozinho. *Por turnos*: a luta para na sua vez e mostra o
-  menu com os 4 golpes (tipo e PP), **CÁPSULA**, **ITEM** (remédios que ajudam agora), **TROCAR** (outro bicho
-  da equipe entra; o selvagem ataca de graça) e **FUGIR** (sempre foge se for mais rápido; senão a chance sobe a
-  cada tentativa). Se o líder desmaiar e tiver alguém de pé na equipe, você escolhe quem entra (ou desiste e
+  *Automática* (padrão): o líder escolhe os golpes sozinho. *Por turnos*: a luta para na sua vez e mostra uma
+  barra com os 4 golpes (número, cor do tipo e PP) e os ícones de **CÁPSULA**, **ITEM** (remédios que ajudam
+  agora), **TROCAR** (outro bicho da equipe entra; o selvagem ataca de graça) e **FUGIR** (sempre foge se for mais
+  rápido; senão a chance sobe a cada tentativa). Passando o mouse, uma dica em cima mostra o golpe (poder,
+  precisão, PP e se é efetivo contra o selvagem) ou a ação (chance de captura, de fuga, remédios, reserva). Se o líder desmaiar e tiver alguém de pé na equipe, você escolhe quem entra (ou desiste e
   descansa). Recolhida, a faixa abre sozinha na sua vez. A equipe toda se recupera andando.
 - **Cápsulas**: Pokeball, Premier, Great, Ultra, Quick (4× nos primeiros 5 s), Timer (melhora com a luta),
   Dusk (de noite ou na caverna), Net (água e inseto), Heal (sai com HP cheio), Luxury, Dive (pescando na
