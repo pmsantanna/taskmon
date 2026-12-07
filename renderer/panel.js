@@ -432,6 +432,50 @@
     c.toBlob((b) => { if (b) { mapImgUrl[key] = URL.createObjectURL(b); rerender(); } else delete mapImgUrl[key]; });
     return null;
   }
+  // Insígnias: ícone (badges/<id>.png ou a pixel art na cor do tipo), cinza enquanto não ganhou.
+  const badgeUrls = {};
+  function badgeUrl(g, got) {
+    const key = `${g.id}:${got}:${A.version}`;
+    if (badgeUrls[key]) return badgeUrls[key];
+    const sheet = A.badge(g.id, G.TYPE_COLOR[g.type] || '#e0a040');
+    const c = document.createElement('canvas');
+    c.width = sheet.fw; c.height = sheet.fh;
+    const x = c.getContext('2d');
+    x.drawImage(sheet.src, 0, 0, sheet.fw, sheet.fh, 0, 0, sheet.fw, sheet.fh);
+    if (!got) { // silhueta escura: dá pra ver a forma, não a cor
+      x.globalCompositeOperation = 'source-in';
+      x.fillStyle = '#4a4f56';
+      x.fillRect(0, 0, c.width, c.height);
+    }
+    return (badgeUrls[key] = c.toDataURL());
+  }
+  const badgeIcon = (g, size = 20) => {
+    const got = G.hasBadge(state, g.id);
+    return `<img class="px" src="${badgeUrl(g, got)}" width="${size}" height="${size}" alt="" style="image-rendering:pixelated;object-fit:contain">`;
+  };
+  /** Fileira de insígnias (na ordem dos ginásios), em cima do mapa. */
+  function badgeRow() {
+    if (!G.GYMS.length) return '';
+    return `<span class="badgerow" aria-label="Insígnias: ${G.badgeCount(state)} de ${G.GYMS.length}">${G.GYMS.map((g) => {
+      const got = G.hasBadge(state, g.id), z = G.zoneById(g.zone);
+      return `<button class="bslot${got ? ' got' : ''}" data-cmd="zsel" data-id="${esc(g.zone)}" title="${esc(`${g.badge}${got ? '' : ' (falta)'} · ${g.leader}${z ? `, ${z.name}` : ''}`)}">${badgeIcon(g)}</button>`;
+    }).join('')}</span>`;
+  }
+  /** Quadro do ginásio no MAPA: insígnia, líder e o time (o que já viu na Dex aparece). */
+  function gymBox(g) {
+    const got = G.hasBadge(state, g.id);
+    return `<div style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="lbl">GINÁSIO · ${esc(g.badge.toUpperCase())}${got ? ' · GANHA' : ''}</span>
+      <div style="display:flex;gap:6px;align-items:center">${badgeIcon(g, 32)}${g.team.map((m) => {
+        const sn = state.dex.seen[m.species];
+        return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'}" title="${sn ? `${esc(G.SPECIES[m.species].name)} NV${m.level}` : `??? NV${m.level}`}">${spr(m.species, { size: 32, silhouette: !sn })}</span>`;
+      }).join('')}</div></div>`;
+  }
+  function gymBtn(g) {
+    const got = G.hasBadge(state, g.id), can = !got || g.rematch;
+    return `<button class="tab tab-on" data-cmd="gym" data-id="${esc(g.id)}" ${can ? '' : 'disabled'} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
+      <span style="font-size:14px;line-height:1">${got ? 'REVANCHE' : 'DESAFIAR'}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${can ? esc(g.leader) : 'insígnia ganha'}</span></button>`;
+  }
+
   function viewMapa() {
     const open = G.unlockedZones(state).map((z) => z.id);
     const zsel = zoneOf(ui.zone || state.zone);
@@ -502,6 +546,7 @@
     const regLocked = (z) => G.regionOf(z).locked;
     const here = state.zone === zsel.id, locked = !open.includes(zsel.id);
     const wild = G.hasWild(zsel);
+    const gym = G.gymAt(zsel.id);
     const ids = areaOf(zsel);
     const caught = ids.filter((id) => state.dex.caught[id]).length;
     const [dName, dColor] = diffOf(zsel);
@@ -581,7 +626,8 @@
       const pos = z.label || (z.path ? (badgeOf(z) ? 'none' : lying ? 'up' : 'right') : z.kind === 'rota' ? 'none' : 'right'); // com selo, o nome fica na dica
       if (!showLabels || pos === 'none') return '';
       const ok = open.includes(z.id);
-      const sub = G.hasWild(z) ? `<span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : `🔒 NV ${z.unlock}`}</span>` : !ok && !regLocked(z) ? `<span>🔒 NV ${z.unlock}</span>` : '';
+      const lk = !ok && !regLocked(z) ? `🔒 ${esc(G.lockText(state, z).toUpperCase())}` : '';
+      const sub = G.hasWild(z) ? `<span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : lk || '🔒'}</span>` : lk ? `<span>${lk}</span>` : G.gymAt(z.id) ? `<span>${G.hasBadge(state, G.gymAt(z.id).id) ? '★ ' : ''}GINÁSIO</span>` : '';
       const st = pos === 'left' ? `right:${MAP_W - x + 12}px;width:auto;top:${y - 7}px;align-items:flex-end`
         : pos === 'up' ? `left:${x - 75}px;top:${y - (sub ? 34 : 22)}px;align-items:center`
         : pos === 'down' ? `left:${x - 75}px;top:${y + 12}px;align-items:center`
@@ -609,6 +655,7 @@
         <button class="tab tab-off" data-cmd="mmenu" style="height:40px;min-width:200px;justify-content:space-between;padding:0 12px" aria-haspopup="listbox" aria-expanded="${!!ui.mapMenu}">
           <span style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span style="font-size:13px;line-height:1;color:#ead9b0">${esc(optName(vreg))}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${optSub(vreg)}</span></span>
           <span style="font-size:12px;color:#e0a040">${ui.mapMenu ? '▲' : '▼'}</span></button>
+        ${badgeRow()}
         <span style="margin-left:auto;font-size:12px;color:#8a8f86;line-height:1.2;text-align:right">Arraste pra mover<br>${vreg ? 'Roda do mouse: zoom' : 'Clique numa região pra aproximar'}</span>
         ${menu}
       </div>
@@ -633,15 +680,15 @@
       <div class="inset zinfo">
         <div style="display:flex;align-items:center;gap:8px"><h3 class="ss sh" style="margin:0;font-size:15px;font-weight:400;letter-spacing:1px;color:#ead9b0">${esc(zsel.name.toUpperCase())}</h3>
           <span class="diff" style="background:${dColor}">${dName}</span>${wild ? `<span class="ss gold" style="margin-left:auto;font-size:13px">NV ${zsel.levels[0]}–${zsel.levels[1]}</span>` : ''}</div>
-        <span style="font-size:13px;color:#a8b0a8;line-height:1.2">${here ? 'Você está aqui.' : regLocked(zsel) ? 'Essa região ainda está bloqueada.' : locked ? `Abre quando o líder chegar no nível ${zsel.unlock}.` : wild ? `${KIND_LABEL[zsel.kind] || 'Lugar'} · ${Object.keys(zsel.pool).length} espécies por aqui` : 'Cidade: sem bichos selvagens, a equipe só passeia e descansa.'}</span>
+        <span style="font-size:13px;color:#a8b0a8;line-height:1.2">${here && !gym ? 'Você está aqui.' : regLocked(zsel) ? 'Essa região ainda está bloqueada.' : locked ? esc(G.lockText(state, zsel, true)) : gym ? `${here ? 'Você está aqui. ' : ''}Ginásio de ${esc(gym.leader)}${gym.type ? ` (tipo ${esc(G.TYPE_LABEL[gym.type] || gym.type)})` : ''} · ${gym.team.length} ${gym.team.length > 1 ? 'bichos' : 'bicho'} até o NV ${gym.top}.` : wild ? `${KIND_LABEL[zsel.kind] || 'Lugar'} · ${Object.keys(zsel.pool).length} espécies por aqui` : 'Cidade: sem bichos selvagens, a equipe só passeia e descansa.'}</span>
         <div style="display:flex;align-items:flex-end;gap:8px;margin-top:auto">
           ${wild ? `<div style="display:flex;flex-direction:column;gap:5px"><span class="lbl">BICHOS DA ÁREA · DEX ${caught}/${ids.length}</span>
             <div style="display:flex;gap:6px">${ids.map((id) => {
               const sn = state.dex.seen[id];
               return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'}" title="${sn ? esc(G.SPECIES[id].name) : '???'}">${spr(id, { size: 32, silhouette: !sn })}${state.dex.caught[id] ? '<span class="got"></span>' : ''}</span>`;
-            }).join('')}</div></div>` : `<span class="lbl">${esc(G.regionOf(zsel).name.toUpperCase())}</span>`}
-          <button class="tab tab-on" data-cmd="zone" data-id="${zsel.id}" ${here || locked ? 'disabled' : ''} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
-            <span style="font-size:14px;line-height:1">VIAJAR</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${here ? 'você está aqui' : locked ? 'bloqueado' : 'vai agora mesmo'}</span></button>
+            }).join('')}</div></div>` : gym ? gymBox(gym) : `<span class="lbl">${esc(G.regionOf(zsel).name.toUpperCase())}</span>`}
+          ${gym && here ? gymBtn(gym) : `<button class="tab tab-on" data-cmd="zone" data-id="${zsel.id}" ${here || locked ? 'disabled' : ''} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
+            <span style="font-size:14px;line-height:1">VIAJAR</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${here ? 'você está aqui' : locked ? 'bloqueado' : gym ? 'pra desafiar o líder' : 'vai agora mesmo'}</span></button>`}
         </div>
       </div>`;
   }
@@ -1122,6 +1169,7 @@
       }
       case 'mmenu': set({ mapMenu: !ui.mapMenu }); break;
       case 'zone': send({ type: 'zone', id: d.id }); break;
+      case 'gym': send({ type: 'gym', id: d.id }); break;
       case 'buy': send({ type: 'buy', item: d.item, qty: Number(d.qty) }); break;
       case 'shop': set({ shop: d.tab }); break;
       case 'boxCell':
@@ -1215,7 +1263,8 @@
     const ok = G.unlockedZones(state).some((u) => u.id === z.id);
     const ids = areaOf(z);
     const line = !G.hasWild(z) ? 'Cidade · sem selvagens' : `${KIND_LABEL[z.kind] || 'Lugar'} · NV ${z.levels[0]}–${z.levels[1]}`;
-    const lock = G.regionOf(z).locked ? '🔒 Região bloqueada' : !ok ? `🔒 Abre no NV ${z.unlock}` : '';
+    const gym = G.gymAt(z.id);
+    const lock = G.regionOf(z).locked ? '🔒 Região bloqueada' : !ok ? `🔒 ${esc(G.lockText(state, z, true))}` : gym ? `Ginásio de ${esc(gym.leader)} · ${esc(gym.badge)}${G.hasBadge(state, gym.id) ? ' ✓' : ''}` : '';
     return `<b class="ss">${esc(z.name.toUpperCase())}</b><span>${line}</span>${lock ? `<span>${lock}</span>` : ''}
       ${ids.length ? `<span class="tipmons">${ids.map((id) => {
         const sn = state.dex.seen[id];

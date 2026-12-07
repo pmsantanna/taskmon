@@ -160,6 +160,27 @@ RECARREGANDO…). Golpes com `charge: true` (e um `chargeText`) gastam um turno 
 dourado e brilho, e saem no turno seguinte sem gastar PP de novo. Golpes com `seed` plantam uma semente
 que suga o alvo no fim de cada turno e cura quem usou (planta é imune); veja o topo do `moves.js`.
 
+### Ginásios e insígnias
+
+Os ginásios ficam no `shared/gyms.js` (arquivo de **dados**, como o `species.js`; vem vazio). Cada um diz em
+que cidade fica (`zone`), quem é o líder (`trainer: 'LEADER_XXXX'`, lido do banco) e o que abre. Na cidade do
+ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
+
+- O líder manda o time um por um, na ordem do jogo original (espécies, níveis, golpes, item segurado e IVs vêm
+  do `trainers.h` + `trainer_parties.h` do decomp na pasta `db/`). Em cima do bicho dele aparece o nome do
+  líder e uma bolinha por bicho que falta.
+- Não dá pra capturar (CÁPSULA bloqueada) e FUGIR vira **DESISTIR**. Na luta automática, quem desmaia é
+  trocado pelo próximo de pé; por turnos, você escolhe. Todo mundo desmaiado = derrota: a equipe descansa e
+  dá pra tentar de novo.
+- Vitória: a **insígnia** (aparece girando na faixa), moedas (`reward`, padrão nível mais alto × 50; revanche
+  dá 1/4), a MT de prêmio (`tm`) e os lugares do `opens` abrem. EXP de treinador = 1,5× (sem moedas nem itens
+  por bicho). Revanche liberada, a não ser com `rematch: false`.
+- Lugares que dependem de insígnia: `opens` no ginásio, ou no `unlock` do `regions.js`:
+  `unlock: { badges: 2 }` (2 insígnias quaisquer), `unlock: { gym: 'id' }` (a desse ginásio) ou
+  `unlock: { level: 20, badges: 3 }` (as duas coisas). `unlock: 12` continua sendo só nível.
+- As insígnias aparecem no topo do MAPA. Ícone: `assets/sprites/badges/<id>.png` (ou a pixel art na cor do
+  tipo do ginásio).
+
 ### Sexo, creche e ovos
 
 - Cada espécie tem uma proporção de fêmeas: iniciais 12,5% (como no original), a maioria 50%, Boitatá sem sexo.
@@ -289,6 +310,7 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 | `tiles/<zona>_bg.png` | Faixa de fundo atrás do chão (40 px), rola na metade da velocidade. `default_ground/bg.png` valem pra todas as zonas |
 | `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |
 | `ui/coin.png`, `ui/capsule.png` | Ícones |
+| `badges/<id>.png` | Insígnia de um ginásio (`id` do `gyms.js`) |
 
 Os PNGs não pesam na abertura das janelas: o app lê só o tamanho de cada um (cabeçalho do PNG) uma vez e
 cada janela baixa (por `tmsprite://`) apenas o que desenha. O Cabo de Ligação usa `items/link-cable.png`
@@ -306,6 +328,7 @@ Tudo está explicado em [`assets/sprites/LEIA-ME.txt`](assets/sprites/LEIA-ME.tx
 | `preload.js` | Ponte segura (`window.bridge`) entre as páginas e o main |
 | `shared/species.js` | **Espécies**: todos os bichos, evoluções, golpes por nível e fichas da Dex |
 | `shared/regions.js` | **Mapa**: regiões (com bloqueio) e lugares (posição na grade, ligações, bioma, níveis, selvagens) |
+| `shared/gyms.js` | **Ginásios**: cidade, líder (do banco), insígnia, prêmio e o que cada um abre |
 | `shared/game.js` | **Regras**: tipos, zonas, batalha, XP, evolução, captura, offline. Sem DOM, roda no Node |
 | `shared/moves.js` | **Golpes** (físico, mágico, status) e MTs |
 | `shared/items.js` | **Naturezas** e **itens de segurar** |
@@ -384,7 +407,9 @@ As duas conversam via BroadcastChannel e salvam no localStorage.
 
 - **Novo lugar**: adicione em `ZONES` no `shared/regions.js` (o formato está explicado no topo do
   arquivo): `kind`, `at: [coluna, linha]` (grade global do mundo), `links`, `biome`, `unlock`, `levels`,
-  `pool`.
+  `pool`. O `unlock` pode ser nível (`12`) ou insígnias (`{ badges: 2 }`, `{ gym: 'id' }`, `{ level: 20, badges: 3 }`).
+- **Novo ginásio**: em `GYMS` no `shared/gyms.js` (formato no topo do arquivo), com `zone`, `trainer` (ou `team`),
+  `badge`, `tm` e `opens`.
   - **Rota como caminho**: em vez de `at`, use `path: [[col, lin], [col, lin], ...]` (2 ou mais pontos,
     cada trecho reto, então dá pra fazer curvas). A rota vira o próprio caminho no mapa, clicável em todo
     o comprimento. Ex.: `{ id: 'rota1', kind: 'rota', path: [[3, 16], [3, 13]], ... }`. Os caminhos são

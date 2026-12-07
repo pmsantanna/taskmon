@@ -21,6 +21,11 @@
     try { return require('./db-data.js'); } catch { return null; }
   })() || { species: {}, items: [], effects: {} };
   const dbKey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/♀/g, 'f').replace(/♂/g, 'm').replace(/[^a-z0-9]/g, '');
+  // shared/gyms.js: ginásios (opcional; sem ele não há insígnias e os lugares abrem só por nível).
+  const GD = root.GymData || (() => {
+    if (typeof require !== 'function') return null;
+    try { return require('./gyms.js'); } catch { return null; }
+  })() || { GYMS: [] };
   const IT = root.Items || require('./items.js');
   const { NATURES, HELD, WILD_HELD } = IT;
   const NATURE_IDS = Object.keys(NATURES);
@@ -458,7 +463,10 @@
     region: z.region || REGIONS[0].id,
     kind: z.kind || 'rota',
     biome: z.biome || BIOME_OF_KIND[z.kind] || 'campina',
-    unlock: z.unlock || 1,
+    // unlock: nível (número) ou { level, badges, gym }: nível do líder, nº de insígnias e/ou a insígnia de um ginásio
+    unlock: (z.unlock && typeof z.unlock === 'object' ? z.unlock.level : z.unlock) || 1,
+    needBadges: (z.unlock && typeof z.unlock === 'object' && Number(z.unlock.badges)) || 0,
+    needGym: (z.unlock && typeof z.unlock === 'object' && z.unlock.gym) || null,
     levels: z.levels || [2, 5],
     at: okPath(z.path) ? pathMid(z.path) : z.at || [0, 0],
     links: (z.links || []).map((l) => (typeof l === 'string' ? { to: l } : l)),
@@ -739,6 +747,49 @@
     if (!SHOP[e.item] && ITEM_ALIAS[e.item] && SHOP[ITEM_ALIAS[e.item]]) e.item = ITEM_ALIAS[e.item];
     e.item = itemAlias(e.item);
   }
+
+  // ---------- Ginásios (shared/gyms.js + treinadores do banco) ----------
+  // Cada ginásio fica numa cidade; o time vem do banco (trainer: 'LEADER_X', do trainers.h/trainer_parties.h)
+  // ou do próprio gyms.js (team). A insígnia conta pro unlock dos lugares (regions.js) e libera os `opens`.
+  const TRAINERS = DB.trainers || {};
+  const GYMS = [];
+  (GD.GYMS || []).forEach((g, i) => {
+    if (!g || !g.zone) return;
+    const id = String(g.id || g.zone);
+    const warn = (msg) => SPECIES_WARNINGS.push(`gyms.js: ${id}: ${msg}`);
+    const tid = g.trainer ? String(g.trainer).replace(/^TRAINER_/, '') : null;
+    const tr = tid ? TRAINERS[tid] : null;
+    if (tid && !tr) warn(`treinador "${tid}" não está no banco (coloque o trainers.h e o trainer_parties.h do decomp em db/ e rode npm run db)`);
+    const raw = Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [];
+    const team = [];
+    for (const m of raw) {
+      const sp = SPECIES[m.species] ? m.species : ID_BY_KEY[dbKey(m.species)];
+      if (!sp) { warn(`espécie "${m.species}" não existe no species.js (ficou de fora do time)`); continue; }
+      const moves = Array.isArray(m.moves) ? m.moves.filter((mv) => MOVES[mv]) : null;
+      if (Array.isArray(m.moves) && moves.length < m.moves.length) warn(`golpes que não existem no moves.js (ignorados): ${m.moves.filter((mv) => !MOVES[mv]).join(', ')}`);
+      const held = m.held && (HELD[m.held] || SHOP[m.held]) ? m.held : null;
+      team.push({ species: sp, level: Math.max(1, Math.min(100, Number(m.level) || 5)), moves: moves && moves.length ? moves : null, held, iv: m.iv ?? null });
+    }
+    if (!team.length) warn('time vazio (sem trainer do banco nem team)');
+    if (!ZONES.some((z) => z.id === g.zone)) warn(`cidade "${g.zone}" não existe no regions.js`);
+    // tipo da insígnia: o do gyms.js ou o mais comum do time
+    const typeCount = {};
+    for (const m of team) for (const t of SPECIES[m.species].types) typeCount[t] = (typeCount[t] || 0) + 1;
+    const type = (g.type && fixType(id, g.type, true)) || Object.keys(typeCount).sort((a, b) => typeCount[b] - typeCount[a])[0] || 'normal';
+    const top = team.reduce((a, m) => Math.max(a, m.level), 1);
+    GYMS.push({
+      id, zone: g.zone, order: i + 1, leader: g.leader || (tr && tr.name) || `Líder ${i + 1}`,
+      badge: g.badge || `Insígnia ${i + 1}`, type, team, top,
+      reward: Number(g.reward) || top * 50, tm: g.tm && TMS[g.tm] ? g.tm : null,
+      opens: (g.opens || []).filter((z) => { const ok = ZONES.some((x) => x.id === z); if (!ok) warn(`opens: lugar "${z}" não existe`); return ok; }),
+      rematch: g.rematch !== false, intro: g.intro || null, lose: g.lose || null, win: g.win || null,
+    });
+  });
+  const gymById = (id) => GYMS.find((g) => g.id === id) || null;
+  const gymAt = (zoneId) => GYMS.find((g) => g.zone === zoneId) || null;
+  /** Ginásio cuja insígnia libera o lugar (opens), ou null. */
+  const gymOpening = (zoneId) => GYMS.find((g) => g.opens.includes(zoneId)) || null;
+  for (const z of ZONES) if (z.needGym && !gymById(z.needGym)) SPECIES_WARNINGS.push(`regions.js: ${z.id}: unlock.gym "${z.needGym}" não existe no gyms.js`);
 
   // Avisos do species.js (não quebram o jogo, mas algo não vai funcionar como esperado).
   for (const [id, d] of Object.entries(SD.SPECIES)) {
@@ -2137,6 +2188,7 @@
         palette: 'azul',
       },
       stats: { battles: 0, wins: 0, caught: 0 },
+      badges: {}, // insígnias: { idDoGinásio: quando ganhou }
       lastSaved: Date.now(),
     };
   }
@@ -2159,12 +2211,76 @@
     return c;
   }
 
-  function unlockedZones(state) {
+  // ---------- Insígnias ----------
+  const hasBadge = (state, gymId) => !!(state.badges && state.badges[gymId]);
+  const badgeCount = (state) => GYMS.filter((g) => hasBadge(state, g.id)).length;
+  /** O que falta pra abrir o lugar: [{ kind: 'level'|'badges'|'gym', ... }] (vazio = aberto). */
+  function zoneNeeds(state, z) {
+    if (z.id === START_ZONE) return [];
     const lead = getLead(state);
     const lvl = lead ? lead.level : 1;
-    return ZONES.filter(
-      (z) => !regionOf(z).locked && (lvl >= z.unlock || z.id === START_ZONE),
-    );
+    const out = [];
+    if (lvl < z.unlock) out.push({ kind: 'level', level: z.unlock });
+    if (z.needBadges && badgeCount(state) < z.needBadges) out.push({ kind: 'badges', badges: z.needBadges });
+    const gyms = [gymById(z.needGym), gymOpening(z.id)].filter((g, i, a) => g && a.indexOf(g) === i);
+    for (const g of gyms) if (!hasBadge(state, g.id)) out.push({ kind: 'gym', gym: g.id, badge: g.badge, leader: g.leader });
+    return out;
+  }
+  /** Texto do cadeado: curto ('NV 12', '2 INSÍGNIAS', a insígnia) ou longo (frase pro painel). */
+  function lockText(state, z, long = false) {
+    const n = zoneNeeds(state, z);
+    if (!n.length) return '';
+    if (!long) {
+      const g = n.find((x) => x.kind === 'gym'), b = n.find((x) => x.kind === 'badges'), l = n.find((x) => x.kind === 'level');
+      return g ? g.badge : b ? `${b.badges} insígnia${b.badges > 1 ? 's' : ''}` : `NV ${l.level}`;
+    }
+    const parts = n.map((x) => (x.kind === 'level' ? `o líder chegar no nível ${x.level}`
+      : x.kind === 'badges' ? `você tiver ${x.badges} insígnia${x.badges > 1 ? 's' : ''}`
+      : `você ganhar a ${x.badge} (${x.leader})`));
+    return `Abre quando ${parts.join(' e ')}.`;
+  }
+  function unlockedZones(state) {
+    return ZONES.filter((z) => !regionOf(z).locked && !zoneNeeds(state, z).length);
+  }
+
+  /** Time do líder pra luta: criaturas novas (sem brilho), com os golpes/item/IVs do banco quando tem. */
+  function gymTeam(gym, rng = Math.random) {
+    return gym.team.map((m) => {
+      const c = createCreature(m.species, m.level, rng);
+      c.shiny = false;
+      c.trainer = true;
+      if (m.iv != null) { // decomp: 0–255 vale pra todos os atributos
+        const iv = Math.round((clamp(m.iv, 0, 255) * 31) / 255);
+        c.ivs = Object.fromEntries(STAT_KEYS.map((k) => [k, iv]));
+        c.effort = Object.fromEntries(STAT_KEYS.map((k) => [k, effortFromIv(iv)]));
+      }
+      if (m.moves) {
+        c.moves = m.moves.slice(0, 4);
+        for (const id of c.moves) if (!c.known.includes(id)) c.known.push(id);
+        c.pp = Object.fromEntries(c.moves.map((id) => [id, MOVES[id].pp]));
+      }
+      c.held = m.held;
+      c.hp = maxHp(c);
+      return c;
+    });
+  }
+  /**
+   * Venceu o líder: insígnia (na 1ª vez), moedas e a MT de prêmio. Devolve
+   * { first, coins, tm, opened: [lugares que abriram] }.
+   */
+  function winGym(state, gymId) {
+    const g = gymById(gymId);
+    if (!g) return null;
+    const before = new Set(unlockedZones(state).map((z) => z.id));
+    const first = !hasBadge(state, g.id);
+    state.badges = { ...(state.badges || {}), [g.id]: state.badges?.[g.id] || Date.now() };
+    const coins = first ? g.reward : Math.round(g.reward / 4);
+    state.coins += coins;
+    let tm = null;
+    if (g.tm && !hasTm(state, g.tm)) { state.tms = { ...(state.tms || {}), [g.tm]: true }; tm = g.tm; }
+    state.stats.gymWins = (state.stats.gymWins || 0) + 1;
+    const opened = unlockedZones(state).filter((z) => !before.has(z.id)).map((z) => z.id);
+    return { first, coins, tm, opened };
   }
 
   function rollWild(state, rng = Math.random) {
@@ -2260,8 +2376,9 @@
       for (const e of evs) if (e.type === 'evolveLater') later.push({ uid: c.uid, from: e.from, to: e.to });
       return evs;
     };
-    const xp = xpReward(wild) * (st.debug ? st.xpMult : 1); // multiplicador do modo debug
-    let coins = coinReward(wild, rng);
+    // bicho de treinador (líder): 1,5× de EXP, como no original; as moedas vêm no fim (winGym)
+    const xp = Math.floor(xpReward(wild) * (opts.trainer ? 1.5 : 1)) * (st.debug ? st.xpMult : 1); // multiplicador do modo debug
+    let coins = opts.trainer ? 0 : coinReward(wild, rng);
     const lead = getLead(state);
     const auto = state.settings.autoMoves !== false;
     const xpOf = (c) => (c.held && HELD[c.held].xpMult) || 1; // Ovo da Sorte
@@ -2289,7 +2406,7 @@
     state.stats.wins++;
     // às vezes o selvagem deixa um item de esforço (mais raro e melhor em nível alto)
     let drop = null;
-    if (rng() < 0.12) {
+    if (!opts.trainer && rng() < 0.12) {
       const r = rng() * (wild.level / 12);
       drop =
         r > 2.6
@@ -2301,7 +2418,7 @@
               : 'esforco1';
       state.items[drop] = (state.items[drop] || 0) + 1;
     }
-    const tm = rollTmDrop(state, rng);
+    const tm = opts.trainer ? null : rollTmDrop(state, rng);
     if (later.length) state.pendingEvo = [...(state.pendingEvo || []).filter((p) => !later.some((l) => l.uid === p.uid)), ...later];
     return { xp, coins, events, drop, tm, later };
   }
@@ -2899,6 +3016,15 @@
     getLead,
     chooseStarter,
     unlockedZones,
+    GYMS,
+    gymById,
+    gymAt,
+    gymTeam,
+    winGym,
+    hasBadge,
+    badgeCount,
+    zoneNeeds,
+    lockText,
     rollWild,
     addCaught,
     rewardWin,

@@ -165,6 +165,11 @@
         <dl class="today ss"><dt>CAPTURAS</dt><dd>${fmt(T.caught)}</dd><dt>EXP</dt><dd>+${fmt(T.xp)}</dd><dt>ITENS</dt><dd>${fmt(T.items)}</dd></dl></div>`;
     }
     const Ar = v.area;
+    if (Ar.gym) { // lugar com ginásio: o desafio no lugar do resto
+      return `<div style="display:flex;flex-direction:column;gap:5px">
+      <div class="row"><span class="k9 ss" style="overflow:hidden;text-overflow:ellipsis">GINÁSIO · ${esc(Ar.zone)}</span></div>
+      ${gymRow(Ar.gym)}</div>`;
+    }
     if (Ar.city) { // cidade: sem selvagens
       return `<div style="display:flex;flex-direction:column;gap:7px">
       <div class="row"><span class="k9 ss">CIDADE</span></div>
@@ -175,6 +180,17 @@
       <div class="row"><span class="k9 ss">NA ÁREA</span><span class="v9 ss"><span class="dot"></span>NV ${Ar.range}</span></div>
       <div class="mons">${Ar.mons.map((m, i) => `<span class="mon${m.state === 'unk' ? ' unk' : ''}" title="${m.state === 'unk' ? '???' : esc(m.name)}"><canvas class="px" data-mon="${i}" width="24" height="24" style="margin:0 -2px"></canvas>${m.state === 'caught' ? '<span class="got"></span>' : ''}</span>`).join('')}</div>
       <div class="row"><span class="ss" style="font-size:10px;color:#ead9b0;line-height:1">DEX ${Ar.caught}/${Ar.total}</span><span class="ss" style="font-size:9px;color:#a8b0a8;line-height:1;white-space:nowrap;overflow:hidden">${esc(Ar.zone)}</span></div></div>`;
+  }
+
+  /** Ginásio no card: líder, insígnia e o botão de desafiar (ou "vencido", se não tem revanche). */
+  function gymRow(G) {
+    const label = G.has ? 'REVANCHE' : 'DESAFIAR';
+    const btn = G.can
+      ? `<div class="yn yes ss gymbtn${G.busy ? ' off' : ''}" data-hit="${G.busy ? 'none' : `gym:${esc(G.id)}`}" title="${esc(G.busy ? 'Espere a equipe terminar o que está fazendo' : `${label} ${G.leader}`)}">${label}</div>`
+      : '<span class="ss" style="font-size:9px;color:#e0a040;line-height:1">✓ VENCIDO</span>';
+    return `<span style="display:flex;flex-direction:column;gap:4px;min-width:0">
+        <span class="ss" style="font-size:10px;color:#f2ecd8;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(G.leader)}</span>
+        <span style="font-size:11px;color:${G.has ? '#e0a040' : '#a8b0a8'};line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${G.has ? '★ ' : ''}${esc(G.badge)}</span></span>${btn}`;
   }
 
   function card(v) {

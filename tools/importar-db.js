@@ -29,6 +29,6 @@ fs.writeFileSync(OUT, header + body);
 if (!Object.keys(files).length) console.log('db/: nenhum arquivo (banco vazio; o jogo usa só o species.js).');
 else {
   for (const [f, kind] of Object.entries(db.files)) console.log(`db/${f}: ${kind}`);
-  console.log(`=> ${nSp} espécies (${count('learnset')} com golpes, ${count('evolutions')} com evoluções, ${count('stats')} com atributos), ${db.items.length} itens, ${Object.keys(db.effects).length} efeitos escritos à mão`);
+  console.log(`=> ${nSp} espécies (${count('learnset')} com golpes, ${count('evolutions')} com evoluções, ${count('stats')} com atributos), ${db.items.length} itens, ${Object.keys(db.effects).length} efeitos escritos à mão, ${Object.keys(db.trainers).length} treinadores`);
 }
 console.log(`gerado ${path.relative(ROOT, OUT)}`);

@@ -123,6 +123,7 @@
     event: null, doneEvents: new Set(), // eventos do caminho (shared/world.js)
     evoQueue: [], evoAnim: null, evoReady: {}, // animação de evolução e avisos de "pode evoluir"
     toasts: [], toast: null, flash: 0, scroll: 0, anim: 0,
+    gym: null, badgeFx: null, // desafio de ginásio em andamento; insígnia aparecendo depois da 1ª vitória
   };
   queuePendingEvolutions(); // evolução que ficou pendente (o jogo fechou antes da animação)
 
@@ -166,12 +167,19 @@
     bridge.save(state);
   }
 
+  /** Desafio em andamento, pro painel: quem é o líder e quantos bichos ainda faltam. */
+  function gymInfo() {
+    const gy = sim.gym, g = gy && G.gymById(gy.id);
+    if (!g) return null;
+    return { id: g.id, leader: g.leader, badge: g.badge, left: gy.team.length - gy.idx - (sim.defeated ? 1 : 0), total: gy.team.length };
+  }
+
   function sync() {
     const w = sim.wild;
     bridge.pushState({
       ...state,
       battle: w && ['appear', 'fight', 'throw', 'shake', 'prompt', 'down', 'retry'].includes(sim.phase)
-        ? { species: w.species, level: w.level, hp: w.hp, max: G.maxHp(w), shiny: w.shiny, gender: w.gender, status: w.status || null, moves: w.moves, log: sim.log, ask: sim.phase === 'prompt' ? sim.prompt : null, defeated: !!sim.defeated, tries: sim.catchTries || 0, caps: G.ballCount(state), ball: state.settings.ball, caught: !!state.dex.caught[w.species] }
+        ? { species: w.species, level: w.level, hp: w.hp, max: G.maxHp(w), shiny: w.shiny, gender: w.gender, status: w.status || null, moves: w.moves, log: sim.log, ask: sim.phase === 'prompt' ? sim.prompt : null, defeated: !!sim.defeated, tries: sim.catchTries || 0, caps: G.ballCount(state), ball: state.settings.ball, caught: !!state.dex.caught[w.species], gym: gymInfo() }
         : null,
       resting: sim.phase === 'rest',
     });
@@ -211,11 +219,17 @@
     sim.round = 0;
     sim.lastReward = null;
     sim.fought = new Set();
-    sim.log = [`Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
+    const gym = sim.gym && G.gymById(sim.gym.id);
+    sim.log = [gym ? `${gym.leader} mandou ${name(sim.wild)} nv ${sim.wild.level}!` : `Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
     setPhase('appear');
-    sim.alertT = 1.6;
-    bubble('wild', '!', { accent: '#c0402e', color: '#e06a52', life: 1.6 }); // "!" em cima do selvagem
-    if (sim.wild.shiny) toast(`Um ${name(sim.wild)} brilhante apareceu!`, 4, { kind: 'alert' });
+    if (gym) {
+      state.dex.seen[sim.wild.species] = true;
+      bubble('wild', `VAI, ${G.SPECIES[sim.wild.species].name.toUpperCase()}!`, { accent: '#e0a040', color: '#f2ecd8', life: 1.4 });
+    } else {
+      sim.alertT = 1.6;
+      bubble('wild', '!', { accent: '#c0402e', color: '#e06a52', life: 1.6 }); // "!" em cima do selvagem
+      if (sim.wild.shiny) toast(`Um ${name(sim.wild)} brilhante apareceu!`, 4, { kind: 'alert' });
+    }
     sync();
   }
 
@@ -230,6 +244,7 @@
     for (const c of state.team) if (sim.fought && sim.fought.has(c.uid)) G.afterBattle(c); // quem entrou trocando
     sim.choosing = null;
     sim.fought = new Set();
+    sim.gym = null; // luta acabou (ou foi interrompida): o desafio do ginásio acaba junto
     // megas (evolução temporária) voltam ao normal quando a luta acaba
     const back = G.revertTemporary(state);
     for (const r of back) toast(`${G.SPECIES[r.from].name} voltou a ser ${G.SPECIES[r.to].name}`, 3);
@@ -245,7 +260,7 @@
 
   // ---------- Turnos (estilo original) ----------
   const posOf = (who) => (who === 'lead' ? leadX + BOX / 2 : sim.wildX + BOX / 2);
-  const nameSide = (who) => (who === 'lead' ? name(G.getLead(state)) : `${name(sim.wild)} selvagem`);
+  const nameSide = (who) => (who === 'lead' ? name(G.getLead(state)) : sim.gym ? `${name(sim.wild)} de ${G.gymById(sim.gym.id).leader}` : `${name(sim.wild)} selvagem`);
   const STAT_SHORT = { atk: 'Atq', def: 'Def', mag: 'Mag', res: 'Res', spd: 'Vel', acc: 'Prec', eva: 'Eva' };
   // Selos de tipo da etiqueta do selvagem: nomes em inglês (abreviados como nos jogos antigos) e as
   // cores clássicas de cada tipo; a faixa de cima é mais clara e o contorno é a cor escurecida.
@@ -326,29 +341,23 @@
         if (!next || next.uid === lead.uid) return;
         const forced = sim.choosing === 'faint';
         sim.choosing = null;
-        sim.fought.add(lead.uid);
-        log(forced ? `Vai, ${name(next)}!` : `${name(lead)}, volte! Vai, ${name(next)}!`);
-        state.lead = next.uid;
-        sim.bl = G.battler(next, 'lead');
-        sim.fought.add(next.uid);
-        bubble('lead', `VAI, ${G.SPECIES[next.species].name.toUpperCase()}!`, { accent: '#e0a040', color: '#f2ecd8', life: 1.3 });
-        sim.flash = 0.5;
-        if (forced) { sim.queue = []; sim.turnT = 0.6; } // entrou no lugar do desmaiado: sem ataque de graça
-        else wildOnlyRound();
-        save();
+        switchIn(next, forced);
         break;
       }
       case 'ball': // cápsula: escolher qual usar
+        if (sim.gym) { toast('Não dá pra capturar o bicho de um treinador!'); return; }
         if (!G.BALLS.some((id) => (state.items[id] || 0) > 0)) { toast('Sem cápsulas! Compre no painel.'); return; }
         sim.choosing = 'ball';
         break;
       case 'bl': { // lança a cápsula escolhida
+        if (sim.gym) return;
         if (!G.SHOP[arg] || !G.SHOP[arg].ball || !((state.items[arg] || 0) > 0)) return;
         sim.choosing = null;
         throwCapsule(arg);
         break;
       }
       case 'run': { // fugir
+        if (sim.gym) { sim.choosing = null; loseGym(true); break; } // ginásio: desistir do desafio
         if (sim.choosing === 'faint') { // desistir: o desmaiado descansa
           sim.choosing = null;
           faint(true);
@@ -370,6 +379,72 @@
         }
         break;
       }
+    }
+    sync();
+  }
+
+  /** Põe outro bicho no lugar do líder. forced = entrou no lugar do desmaiado (sem ataque de graça). */
+  function switchIn(next, forced) {
+    const lead = G.getLead(state);
+    sim.fought.add(lead.uid);
+    log(forced ? `Vai, ${name(next)}!` : `${name(lead)}, volte! Vai, ${name(next)}!`);
+    state.lead = next.uid;
+    sim.bl = G.battler(next, 'lead');
+    sim.fought.add(next.uid);
+    bubble('lead', `VAI, ${G.SPECIES[next.species].name.toUpperCase()}!`, { accent: '#e0a040', color: '#f2ecd8', life: 1.3 });
+    sim.flash = 0.5;
+    if (forced) { sim.queue = []; sim.turnT = 0.6; }
+    else wildOnlyRound();
+    save();
+  }
+
+  // ---------- Ginásios ----------
+  // Desafio na cidade do ginásio (card da faixa ou MAPA). O líder manda o time um por um; não dá pra
+  // capturar nem fugir (FUGIR = desistir). Na luta automática, quem desmaia é trocado pelo próximo de pé;
+  // por turnos, você escolhe. Todos desmaiados = derrota (a equipe descansa e dá pra tentar de novo).
+  function startGym(id) {
+    const g = G.gymById(id);
+    if (!g || !state.starterChosen) return;
+    if (state.zone !== g.zone) { toast(`O ginásio de ${g.leader} fica em ${G.zoneById(g.zone).name}. Viaje pra lá antes.`, 3); return; }
+    if (G.hasBadge(state, g.id) && !g.rematch) { toast(`Você já tem a ${g.badge}`); return; }
+    if (sim.gym || sim.phase !== 'walk' || sim.evoAnim) { toast('Espere a equipe terminar o que está fazendo', 2.5); return; }
+    const up = state.team.filter((c) => c.hp > 0);
+    if (!up.length) { toast('A equipe precisa descansar antes'); return; }
+    if (G.getLead(state).hp <= 0) state.lead = up[0].uid;
+    sim.gym = { id: g.id, team: G.gymTeam(g), idx: 0 };
+    if (state.settings.collapsed) state.settings.collapsed = false;
+    toast(g.intro ? `${g.leader}: “${g.intro}”` : `${g.leader}, líder do ginásio, aceitou o desafio!`, 3.5, { kind: 'alert' });
+    startEncounter(sim.gym.team[0]);
+  }
+  /** Um bicho do líder caiu: o próximo entra, ou acabou e vem a insígnia. */
+  function gymAdvance() {
+    const gy = sim.gym, g = G.gymById(gy.id);
+    if (gy.idx + 1 < gy.team.length) { setPhase('gymNext'); return; }
+    const r = G.winGym(state, gy.id);
+    sim.gym = null;
+    if (g.win) toast(`${g.leader}: “${g.win}”`, 3.5);
+    toast(r.first ? `Você ganhou a ${g.badge}!` : `Venceu ${g.leader} de novo!`, 4, { kind: 'success' });
+    toast(`${g.leader} te pagou ${r.coins.toLocaleString('pt-BR')} moedas`, 2.5);
+    if (r.tm) toast(`${g.leader} te deu a ${r.tm.toUpperCase()}: ${G.MOVES[G.TMS[r.tm].move].name}!`, 4);
+    if (r.opened.length) toast(`Agora dá pra viajar pra ${r.opened.map((id) => G.zoneById(id).name).join(', ')}`, 4.5);
+    if (r.first) sim.badgeFx = { gym: g.id, t: 0 };
+    log(`Você venceu ${g.leader}!`);
+    setPhase('win');
+  }
+  /** Perdeu (todos desmaiados) ou desistiu: o desafio acaba. */
+  function loseGym(forfeit = false) {
+    const g = G.gymById(sim.gym.id);
+    sim.gym = null;
+    sim.queue = [];
+    sim.choosing = null;
+    state.stats.battles++;
+    if (forfeit) {
+      toast(`Você desistiu do desafio de ${g.leader}. Dá pra tentar de novo quando quiser.`, 3.5);
+      setPhase('win');
+    } else {
+      toast(`Você perdeu para ${g.leader}… a equipe vai descansar`, 3.5);
+      if (g.lose) toast(`${g.leader}: “${g.lose}”`, 3.5);
+      setPhase('rest');
     }
     sync();
   }
@@ -524,7 +599,7 @@
 
   function win() {
     const lead = G.getLead(state);
-    const res = G.rewardWin(state, sim.wild, Math.random, { manual: G.isTurnBased(state), deferEvolve: true }); // por turnos: XP padrão
+    const res = G.rewardWin(state, sim.wild, Math.random, { manual: G.isTurnBased(state), deferEvolve: true, trainer: !!sim.gym }); // por turnos: XP padrão
     queuePendingEvolutions(); // evolui depois da luta, com a animação (o bicho só muda nela)
     sim.lastReward = res;
     sim.xpGain = res.xp;
@@ -540,7 +615,8 @@
     sim.defeated = true; // já ganhou XP; daqui pra frente é só a captura
     sim.catchTries = 0;
     log(`${name(sim.wild)} foi derrotado!`);
-    afterDefeat();
+    if (sim.gym) gymAdvance(); // bicho de líder: não tem captura
+    else afterDefeat();
     save();
     sync();
   }
@@ -615,6 +691,16 @@
   }
 
   function faint(gaveUp = false) {
+    if (sim.gym) { // ginásio: o próximo de pé entra (por turnos, você escolhe); ninguém de pé = derrota
+      const mates = aliveMates();
+      if (gaveUp || !mates.length) { loseGym(gaveUp); return; }
+      if (!G.isTurnBased(state)) {
+        log(`${name(G.getLead(state))} desmaiou!`);
+        switchIn(mates[0], true);
+        sync();
+        return;
+      }
+    }
     if (!gaveUp && G.isTurnBased(state) && aliveMates().length) { // por turnos: escolhe quem entra
       sim.queue = [];
       log(`${name(G.getLead(state))} desmaiou! Quem vai agora?`);
@@ -715,6 +801,7 @@
     sim.flash = Math.max(0, sim.flash - dt * 0.8);
     sim.alertT = Math.max(0, sim.alertT - dt);
     sim.xpGainT = Math.max(0, sim.xpGainT - dt);
+    if (sim.badgeFx && (sim.badgeFx.t += dt) >= BADGE_S) sim.badgeFx = null;
     if (sim.phase !== 'rest') sim.anim += dt;
     if (sim.areaBanner && (sim.areaBanner.t += dt) > 3) sim.areaBanner = null; // plaquinha do lugar
 
@@ -824,6 +911,18 @@
       case 'caught':
         if (sim.t >= 1.6) endBattle();
         break;
+
+      case 'gymNext': { // o líder recolhe o caído e manda o próximo
+        sim.wildAlpha = Math.max(0, 1 - sim.t / 0.6);
+        if (sim.t >= 1.2) {
+          const gy = sim.gym;
+          if (!gy) { endBattle(); break; }
+          for (const c of state.team) if (c.uid === state.lead || sim.fought.has(c.uid)) G.afterBattle(c);
+          gy.idx++;
+          startEncounter(gy.team[gy.idx]);
+        }
+        break;
+      }
 
       case 'prompt':
         if (sim.t >= PROMPT_S) { sim.prompt = null; log(`${name(sim.wild)} foi embora.`); setPhase('win'); sync(); }
@@ -1901,6 +2000,7 @@
       });
     }
 
+    if (sim.gym && w) drawGymBar(w);
     drawProps('front');   // enfeites na frente dos pés
     drawFrontTufts();
     drawEventFx();
@@ -1931,6 +2031,7 @@
       text(f.text, Math.min(DW - half, Math.max(fieldX0 + half, f.x)), f.y - f.t * 24, { size: f.size, color: f.color });
       ctx.globalAlpha = 1;
     }
+    if (sim.badgeFx) drawBadgeFx(sim.badgeFx);
     ctx.restore();
     mirrorText = false;
 
@@ -1946,6 +2047,46 @@
     }
   }
 
+  // ---------- Ginásio ----------
+  const BADGE_S = 3.2; // insígnia na tela depois da primeira vitória
+  const badgeSheet = (g) => A.badge(g.id, G.TYPE_COLOR[g.type] || '#e0a040');
+  /** Em cima do bicho do líder: o nome dele e uma bolinha por bicho do time (apagada = já caiu). */
+  function drawGymBar(w) {
+    const gy = sim.gym, g = G.gymById(gy.id);
+    if (!g || !['appear', 'fight', 'throw', 'down', 'gymNext'].includes(sim.phase)) return;
+    const cx = snap(sim.wildX) + BOX / 2, n = gy.team.length, step = 10;
+    const down = gy.idx + (sim.defeated || sim.phase === 'gymNext' ? 1 : 0); // quantos já caíram
+    text(g.leader.toUpperCase(), cx, 12, { size: 9, color: '#e0a040' });
+    for (let i = 0; i < n; i++) {
+      const x = snap(cx - (n * step) / 2 + i * step + 2), y = 24;
+      ctx.fillStyle = '#0a0c0e';
+      ctx.fillRect(x, y, 8, 8);
+      ctx.fillStyle = i < down ? '#4a4f56' : '#e06a52';
+      ctx.fillRect(x + 2, y + 2, 4, 2);
+      ctx.fillStyle = i < down ? '#6a6f66' : '#f2ecd8';
+      ctx.fillRect(x + 2, y + 4, 4, 2);
+    }
+  }
+  /** Primeira vitória: a insígnia sobe girando no meio do campo, brilha e some. */
+  function drawBadgeFx(fx) {
+    const g = G.gymById(fx.gym);
+    if (!g) return;
+    const t = fx.t, inK = Math.min(1, t / 0.5), out = Math.max(0, (t - (BADGE_S - 0.5)) / 0.5);
+    const size = snap(16 + 32 * (1 - (1 - inK) ** 3)); // cresce de 16 pra 48
+    const cx = snap(wildTargetX + BOX / 2), cy = 50 - (1 - inK) * 16; // no lugar do adversário (que já saiu)
+    ctx.save();
+    ctx.globalAlpha = 1 - out;
+    const turn = Math.cos(Math.min(1, t / 0.9) * Math.PI * 4); // gira (achata e volta) no começo
+    ctx.translate(Math.round(cx), Math.round(cy));
+    ctx.scale(t < 0.9 ? Math.max(0.15, Math.abs(turn)) : 1, 1);
+    A.drawSheet(ctx, badgeSheet(g), 0, -size / 2, -size / 2, size, size);
+    ctx.restore();
+    if (t > 0.9 && t < 2 && Math.floor(t * 8) % 2 === 0) { spark(cx - size / 2 - 4, cy - size / 2); spark(cx + size / 2 - 4, cy - 6); }
+    ctx.globalAlpha = 1 - out;
+    if (t > 0.5) text(g.badge.toUpperCase(), cx, cy + size / 2 + 6, { size: 11, color: '#e0a040' });
+    ctx.globalAlpha = 1;
+  }
+
   /** Bichos da zona pro card "Na área": até 4, lendários só depois de vistos. */
   function areaMons() {
     const zone = G.zoneById(state.zone) || G.ZONES[0];
@@ -1955,7 +2096,10 @@
       species: id, name: G.SPECIES[id].name, seen: true,
       state: state.dex.caught[id] ? 'caught' : state.dex.seen[id] ? 'seen' : 'unk',
     }));
+    const g = G.gymAt(zone.id);
+    const gym = g && { id: g.id, leader: g.leader.toUpperCase(), badge: g.badge, has: G.hasBadge(state, g.id), can: !G.hasBadge(state, g.id) || g.rematch, busy: !!sim.gym || sim.phase !== 'walk' };
     return {
+      gym,
       city: !G.hasWild(zone), range: G.hasWild(zone) ? `${zone.levels[0]}–${zone.levels[1]}` : '—', zone: zone.name.toUpperCase(), mons,
       caught: mons.filter((m) => m.state === 'caught').length, total: mons.length,
     };
@@ -1982,6 +2126,7 @@
       case 'down': case 'prompt': return { text: `? ${nm} NV${w.level}`, color: red, alert: Math.floor(sim.t * 4) % 2 === 0 };
       case 'throw': case 'shake': case 'retry': return { text: 'CÁPSULA · · ·', color: gold };
       case 'caught': return { text: 'PEGOU!', color: gold };
+      case 'gymNext': return { text: 'O LÍDER MANDA O PRÓXIMO…', color: gold };
       case 'win':
         if (sim.fled) return { text: `${nm} FUGIU`, color: gray };
         if (sim.ranAway) return { text: 'FUGIU DA LUTA', color: gray };
@@ -2040,10 +2185,14 @@
       const chance = ball ? Math.round(100 * G.catchChance(w, ball, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[w.species], leadLevel: lead.level })) : 0;
       const flee = Math.round(100 * G.fleeChance(sim.bl, sim.bw, sim.fleeTries));
       m.acts = [
-        { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: !ball, tip: { title: 'CÁPSULA', stats: ball ? `${G.ballCount(state)} CÁPSULAS · CHANCE ~${chance}%` : 'SEM CÁPSULAS', desc: 'Joga uma cápsula. A chance sobe com o HP do alvo baixo.' } },
+        sim.gym
+          ? { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: true, tip: { title: 'CÁPSULA', stats: 'É DO LÍDER', desc: 'Não dá pra capturar o bicho de um treinador.' } }
+          : { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: !ball, tip: { title: 'CÁPSULA', stats: ball ? `${G.ballCount(state)} CÁPSULAS · CHANCE ~${chance}%` : 'SEM CÁPSULAS', desc: 'Joga uma cápsula. A chance sobe com o HP do alvo baixo.' } },
         { hit: 'bt:item', icon: 'bag', label: 'ITEM', tip: { title: 'ITEM', stats: meds.length ? meds.slice(0, 2).map(([id, it]) => `${it.name.toUpperCase()} ×${state.items[id]}`).join(' · ') : 'NADA QUE AJUDE AGORA', desc: 'Usa um remédio da mochila. Gasta o turno.' } },
         { hit: 'bt:swap', icon: 'swap', label: 'TROCAR', off: !mates.length, tip: { title: 'TROCAR', stats: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', desc: `Chama outro bicho. ${G.SPECIES[w.species].name} ataca quem entrar.` } },
-        { hit: 'bt:run', icon: 'run', label: 'FUGIR', tip: { title: 'FUGIR', stats: `CHANCE ~${flee}% · SEM EXP`, desc: 'Sai da luta e volta a andar.' } },
+        sim.gym
+          ? { hit: 'bt:run', icon: 'run', label: 'DESISTIR', tip: { title: 'DESISTIR', stats: 'SEM INSÍGNIA', desc: 'Desiste do desafio. Dá pra tentar de novo depois.' } }
+          : { hit: 'bt:run', icon: 'run', label: 'FUGIR', tip: { title: 'FUGIR', stats: `CHANCE ~${flee}% · SEM EXP`, desc: 'Sai da luta e volta a andar.' } },
       ];
     } else if (sim.choosing === 'ball') {
       m.title = 'CÁPSULAS';
@@ -2084,7 +2233,7 @@
         };
       });
       m.acts = faint
-        ? [{ hit: 'bt:run', icon: 'run', label: 'DESISTIR', tip: { title: 'DESISTIR', stats: 'O LÍDER DESCANSA', desc: 'Sai da luta. O desmaiado descansa até se recuperar.' } }]
+        ? [{ hit: 'bt:run', icon: 'run', label: 'DESISTIR', tip: sim.gym ? { title: 'DESISTIR', stats: 'SEM INSÍGNIA', desc: 'Desiste do desafio. A equipe descansa.' } : { title: 'DESISTIR', stats: 'O LÍDER DESCANSA', desc: 'Sai da luta. O desmaiado descansa até se recuperar.' } }]
         : [backAct];
     }
     // linha escolhida: a do mouse; sem mouse, a última apontada. Ação sob o mouse: dica em cima dos botões
@@ -2190,7 +2339,7 @@
     if (fx < 0 || fx > groundW) return null;
     if (fy >= FEET - BOX_H - 14 && fy <= FEET + 4) { // bicho + barrinhas em cima dele
       if (fx >= leadX + 8 && fx <= leadX + BOX - 8) return 'lead';
-      if (sim.wild && ['fight', 'down'].includes(sim.phase) && fx >= sim.wildX + 6 && fx <= sim.wildX + BOX - 6) return 'wild';
+      if (sim.wild && !sim.gym && ['fight', 'down'].includes(sim.phase) && fx >= sim.wildX + 6 && fx <= sim.wildX + BOX - 6) return 'wild';
       const lead = G.getLead(state);
       const m = lead && mates(lead).find((mm) => fx >= mm.x + 10 && fx <= mm.x + BOX - 10);
       if (m) return `mon:${m.c.uid}`;
@@ -2276,6 +2425,7 @@
     if (hit === 'lead') openWith(state.lead);
     if (hit.startsWith('mon:')) openWith(hit.slice(4));
     if (hit.startsWith('menu:')) bridge.openPanel(hit.slice(5));
+    if (hit.startsWith('gym:')) startGym(hit.slice(4));
     if (hit === 'collapse' || hit === 'expand') st.collapsed = hit === 'collapse';
     if (hit === 'card:close' || hit === 'card:open') st.cardClosed = hit === 'card:close';
     if (hit === 'card:next') st.card = { bichos: 'ovo', ovo: 'hoje', hoje: 'bichos' }[st.card] || 'bichos';
@@ -2503,6 +2653,7 @@
         }
         break;
       case 'setLead':
+        if (sim.gym) { toast('No ginásio, troque pelo menu da luta (TROCAR)', 3); break; }
         if (state.team.some((c) => c.uid === cmd.uid) && state.lead !== cmd.uid) {
           state.lead = cmd.uid;
           if (sim.wild) toast('Trocou de líder, o selvagem fugiu');
@@ -2512,7 +2663,11 @@
       case 'move':
         if (!G.moveCreature(state, cmd.uid, cmd.to)) toast(cmd.to === 'team' ? 'Equipe cheia (máx. 6)' : 'Precisa ter alguém na equipe');
         break;
+      case 'gym':
+        startGym(cmd.id);
+        break;
       case 'zone':
+        if (sim.gym) { toast('Termine (ou desista do) desafio do ginásio antes de viajar', 3); break; }
         if (G.unlockedZones(state).some((z) => z.id === cmd.id) && state.zone !== cmd.id && sim.phase !== 'fly') {
           endBattle();
           startFly(cmd.id);

@@ -15,6 +15,8 @@ Extensões lidas: `.txt`, `.h`, `.c`, `.inc` e `.json`.
 | MTs e MOs | `[SPECIES_X] = TMHM_LEARNSET(TMHM(TM06_TOXIC) \| TMHM(HM01_CUT) ...)` | Quem aprende cada MT/MO |
 | Encontros | JSON `{ "wild_encounter_groups": [ { "fields": [...], "encounters": [ { "map": "MAP_ROUTE1", "land_mons": {...} } ] } ] }` | Bichos selvagens de cada lugar, com chance e nível |
 | Itens | JSON `{ "items": [ { "english", "itemId", "price", "holdEffect", ... } ] }` | Remédios, pedras e itens de segurar |
+| Treinadores | `[TRAINER_X] = { .trainerClass = ..., .trainerName = _("NOME"), .party = ... sParty_X }` (o `trainers.h`) | Nome e classe de cada treinador e qual time é dele |
+| Times de treinador | `static const struct ... sParty_X[] = { { .lvl = 12, .species = SPECIES_Y, .moves = {...} }, ... };` (o `trainer_parties.h`) | Espécies, níveis, IVs, item segurado e golpes de cada time |
 | Efeitos (opcional) | JSON `{ "ITEM_POTION": { "heal": 20 }, ... }` | Efeito de item escrito à mão (vence o da descrição) |
 
 Depois de mudar algo aqui, rode `npm run db` (o `npm start`, o `npm run dist` e o `npm run validar` já rodam
@@ -47,6 +49,10 @@ sozinhos). Ele gera `shared/db-data.js`, que o jogo carrega. Sem arquivos aqui, 
   espécies. Ex.: o banco dá `pidgey: 50, rattata: 50` e o `pool` tem `{ pidgey: 20, pikachu: 5 }` → pidgey 70,
   rattata 50, pikachu 5 (de 125). O nível de cada bicho vem do slot (min-max); quem só está no `pool` usa o
   `levels` do lugar.
+- Treinadores: só os que um ginásio do `shared/gyms.js` chama (`trainer: 'LEADER_XXXX'`, o id sem `TRAINER_`)
+  entram no jogo. O time sai do `trainer_parties.h` na ordem: espécie, nível, IV (0–255 do decomp, vale pra
+  todos os atributos), `heldItem` e `moves` (sem golpes, o bicho usa os 4 últimos que aprendeu até o nível).
+  Só com o `trainer_parties.h` (sem o `trainers.h`) cada `sParty_X` vira um treinador com id `X`.
 - Dex: categoria, altura, peso e texto vêm do banco; habitat e do que gosta continuam no `species.js`.
 
 - As espécies continuam sendo as do `shared/species.js` (nome, Dex, captura, sprites...). O banco só preenche

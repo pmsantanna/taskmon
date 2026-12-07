@@ -101,6 +101,8 @@ dl.today dt { font-size: 9px; color: #a8b0a8; } dl.today dd { margin: 0; font-si
 #prompt .who { margin-left: auto; font-size: 9px; color: #e0a040; line-height: 1; white-space: nowrap; }
 .yn { flex: 1; height: 24px; box-sizing: border-box; border: 2px solid #0a0c0e; font-size: 10px; display: flex; align-items: center; justify-content: center; }
 .yn.yes { background: #e0a040; color: #1b1608; box-shadow: inset 2px 2px 0 rgba(255,255,255,.25), inset -2px -2px 0 rgba(0,0,0,.3); }
+.gymbtn { flex: 0 0 auto; height: 22px; font-size: 10px; }
+.gymbtn.off { filter: grayscale(1) brightness(.7); }
 .yn.no { background: #262c32; color: #d8dcd6; box-shadow: inset 2px 2px 0 rgba(255,255,255,.12), inset -2px -2px 0 rgba(0,0,0,.35); }
 #prompt .tm { height: 3px; background: #2a3036; } #prompt .tm > i { display: block; height: 100%; background: #c0402e; }
 

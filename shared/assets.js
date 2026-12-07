@@ -346,12 +346,51 @@
     return url;
   }
 
+  /**
+   * Insígnia de um ginásio: badges/<id>.png da pasta de sprites, ou uma insígnia de pixel art
+   * (octógono com brilho) na cor do tipo do ginásio. Folha de sprite como as outras.
+   */
+  function badge(id, color = '#e0a040') {
+    const ck = `b:${id}:${color}`;
+    if (cache.has(ck)) return cache.get(ck);
+    const key = `badges/${String(id).toLowerCase()}.png`;
+    let sheet;
+    if (files[key]) sheet = makeSheet(files[key], key);
+    else {
+      const c = document.createElement('canvas');
+      c.width = c.height = 16;
+      const g = c.getContext('2d');
+      const shade = (hex, f) => {
+        const n = parseInt(hex.slice(1), 16), ch = (v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))));
+        return `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+      };
+      // octógono: linhas de pixel (x inicial, largura) de cima pra baixo
+      const rows = [[5, 6], [3, 10], [2, 12], [1, 14], [1, 14], [0, 16], [0, 16], [0, 16], [0, 16], [0, 16], [0, 16], [1, 14], [1, 14], [2, 12], [3, 10], [5, 6]];
+      rows.forEach(([x, w], y) => { g.fillStyle = '#0a0c0e'; g.fillRect(x, y, w, 1); });
+      rows.slice(1, -1).forEach(([x, w], i) => {
+        const y = i + 1, ix = x + 1, iw = w - 2;
+        if (iw <= 0) return;
+        g.fillStyle = shade(color, y < 6 ? 0.25 : y > 10 ? -0.35 : 0);
+        g.fillRect(ix, y, iw, 1);
+      });
+      g.fillStyle = shade(color, 0.6); // brilho
+      g.fillRect(4, 3, 3, 1); g.fillRect(3, 4, 2, 2);
+      g.fillStyle = shade(color, -0.55); // miolo
+      g.fillRect(6, 6, 4, 4);
+      g.fillStyle = shade(color, 0.15);
+      g.fillRect(7, 7, 2, 2);
+      sheet = { src: c, frames: 1, fps: 1, fw: 16, fh: 16, size: 1, custom: false, key: ck };
+    }
+    cache.set(ck, sheet);
+    return sheet;
+  }
+
   const has = (key) => !!files[key.toLowerCase()];
   const list = () => Object.keys(files).sort();
 
   root.Assets = {
     load, onChange, get version() { return version; },
-    creature, item, tile, ui, prop, image, has, list, cfgOf,
+    creature, item, badge, tile, ui, prop, image, has, list, cfgOf,
     PALETTES, setPalette, get palette() { return palette; }, get paletteId() { return paletteId; },
     frameAt, drawSheet, drawTiled, drawNine, sheetUrl, silhouetteUrl,
   };

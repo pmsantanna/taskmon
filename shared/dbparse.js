@@ -38,6 +38,8 @@
     if (/\[\s*MOVE_\w+\s*\]\s*=\s*_\(\s*"/.test(t)) return 'moveNames';
     if (/\{\s*EVO_[A-Z_]+\s*,/.test(t)) return 'evolutions';
     if (/\.baseHP\s*=/.test(t)) return 'stats';
+    if (/sParty_\w+\s*\[\s*\]\s*=/.test(t)) return 'trainerParties';
+    if (/\[\s*TRAINER_\w+\s*\]\s*=\s*\{[\s\S]*?\.trainerName\s*=/.test(t)) return 'trainers';
     return null;
   }
 
@@ -206,9 +208,48 @@
     }));
   }
 
+  // ---------- Treinadores (trainer_parties.h + trainers.h do decomp) ----------
+  /** { sParty_Nome: [ { species, level, iv, held, moves } ] } */
+  function parseTrainerParties(text) {
+    const out = {};
+    const re = /sParty_(\w+)\s*\[\s*\]\s*=\s*\{([\s\S]*?)\n\s*\}\s*;/g;
+    let m;
+    while ((m = re.exec(String(text)))) {
+      const mons = [];
+      for (const b of m[2].split(/\n\s*\{/).slice(1)) {
+        const sp = b.match(/\.species\s*=\s*SPECIES_(\w+)/);
+        if (!sp) continue;
+        const lvl = b.match(/\.lvl\s*=\s*(\d+)/), iv = b.match(/\.iv\s*=\s*(\d+)/), held = b.match(/\.heldItem\s*=\s*(ITEM_\w+)/);
+        const mv = b.match(/\.moves\s*=\s*\{([^}]*)\}/);
+        mons.push({
+          species: key(sp[1]), level: lvl ? Number(lvl[1]) : 5, iv: iv ? Number(iv[1]) : 0,
+          held: held && held[1] !== 'ITEM_NONE' ? lowId(held[1], 'ITEM') : null,
+          moves: mv ? (mv[1].match(/MOVE_\w+/g) || []).filter((x) => x !== 'MOVE_NONE').map((x) => lowId(x, 'MOVE')) : null,
+        });
+      }
+      out[`sParty_${m[1]}`] = mons;
+    }
+    return out;
+  }
+  /** { LEADER_BROCK: { name, cls, partyRef } } (o time em si vem do trainer_parties.h). */
+  function parseTrainers(text) {
+    const out = {};
+    const chunks = String(text).split(/\[\s*TRAINER_(?=\w+\s*\]\s*=\s*\{)/).slice(1);
+    const title = (s) => String(s).toLowerCase().replace(/(^|[\s.-])([a-z])/g, (a, b, c) => b + c.toUpperCase());
+    for (const ch of chunks) {
+      const id = ch.match(/^(\w+)/)[1];
+      const nm = ch.match(/\.trainerName\s*=\s*_\(\s*"([^"]*)"/), cls = ch.match(/\.trainerClass\s*=\s*TRAINER_CLASS_(\w+)/);
+      const party = ch.match(/sParty_\w+/);
+      if (!nm || id === 'NONE') continue;
+      out[id] = { name: title(nm[1]), cls: cls ? cls[1] : '', partyRef: party ? party[0] : null };
+    }
+    return out;
+  }
+
   /** Lê vários arquivos { nome: texto } e junta tudo num só objeto (o que vai pro db-data.js). */
   function parseAll(files) {
-    const db = { species: {}, items: [], effects: {}, moves: {}, moveNames: {}, encounters: {}, files: {} };
+    const db = { species: {}, items: [], effects: {}, moves: {}, moveNames: {}, encounters: {}, trainers: {}, files: {} };
+    const parties = {}, trainers = {};
     const texts = {};
     const sp = (k) => (db.species[k] = db.species[k] || {});
     for (const [name, text] of Object.entries(files)) {
@@ -225,6 +266,8 @@
         else if (kind === 'encounters') Object.assign(db.encounters, parseEncounters(text));
         else if (kind === 'moveNames') Object.assign(db.moveNames, parseMoveNames(text));
         else if (kind === 'dexTexts') Object.assign(texts, parseDexTexts(text));
+        else if (kind === 'trainerParties') Object.assign(parties, parseTrainerParties(text));
+        else if (kind === 'trainers') Object.assign(trainers, parseTrainers(text));
         else if (kind === 'dexEntries') for (const [k, v] of Object.entries(parseDexEntries(text))) sp(k).dex = { ...(sp(k).dex || {}), ...v };
       } catch (err) {
         db.files[name] = `erro: ${err.message}`;
@@ -236,10 +279,13 @@
       sp(owner).dex = { ...(sp(owner).dex || {}), desc: v };
     }
     for (const s of Object.values(db.species)) if (s.dex) delete s.dex.textKey;
+    // treinador + time (sem o trainers.h, cada sParty_ vira um "treinador" com o nome do time)
+    for (const [id, t] of Object.entries(trainers)) if (t.partyRef && parties[t.partyRef]) db.trainers[id] = { name: t.name, cls: t.cls, party: parties[t.partyRef] };
+    if (!Object.keys(trainers).length) for (const [ref, party] of Object.entries(parties)) db.trainers[ref.replace(/^sParty_/, '')] = { name: ref.replace(/^sParty_/, ''), cls: '', party };
     return db;
   }
 
-  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseMoves, parseMoveNames, parseDexTexts, parseDexEntries, parseTmhm, parseEncounters, parseAll };
+  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseMoves, parseMoveNames, parseDexTexts, parseDexEntries, parseTmhm, parseEncounters, parseTrainerParties, parseTrainers, parseAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DBParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);
