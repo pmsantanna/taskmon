@@ -1367,13 +1367,30 @@
     ctx.fillStyle = '#f5f5f4'; ctx.fillRect(snap(bx), snap(by), 4, 2);
   }
 
-  // ---------- Voo entre lugares (como o Voar dos portáteis) ----------
-  // Limpo como nos portáteis: num "puf" a equipe vira uma ave preta, que sai na horizontal num único arco;
-  // o clarão branco (warp) chega no máximo quando ela sai da tela e o lugar troca nesse instante; o clarão
-  // some enquanto a ave entra pelo outro lado, também num arco só, e pousa virando a equipe de novo.
-  // Depois aparece a plaquinha com o nome do lugar. Sem faixa visível (recolhida/sem inicial) troca na hora.
-  // A ave: ui/fly.png na pasta de sprites (quadros lado a lado, olhando pra direita) ou a pixel art abaixo.
-  const FLY = { hop: 0.2, out: 1.45, fadeIn: 1.0, swap: 1.45, fadeOut: 1.6, fadeLen: 0.55, inStart: 1.65, land: 2.9, end: 3.2 };
+  // ---------- Voo entre lugares (como o Voar dos portáteis da 3ª geração) ----------
+  // Saída: os outros da equipe voltam pra cápsula; a ave sai da cápsula do líder pequena e cresce subindo
+  // num arco, acelerando, até sumir no alto; volta num mergulho de trás pra frente, o líder pula e monta
+  // no ponto mais baixo e os dois somem no alto à frente, entrando no clarão branco (o lugar troca ali).
+  // Chegada: a ave entra mergulhando de trás com o líder montado; no ponto mais baixo ele pula no chão e
+  // ela segue e some à frente; aí ela volta do alto num arco, freando e encolhendo, pra dentro da cápsula,
+  // e a equipe reaparece. Depois vem a plaquinha com o nome do lugar. Os arcos, velocidades, escala e
+  // giro vêm do original (espelhados: lá a ave vai pra esquerda, aqui pra frente). Sem faixa visível
+  // (recolhida/sem inicial) troca na hora.
+  // A ave: ui/fly.png na pasta de sprites (quadros lado a lado ou um embaixo do outro; sprites.json:
+  // frames, fps, scale, facing, dive = quadro do mergulho, flap = quadros batendo asa, mount = pés de quem
+  // monta no quadro) ou a pixel art abaixo.
+  const FLY = {
+    recall: 0.1,                     // os outros voltam pra cápsula
+    pose: [0, 0.25],                 // pulinho do líder (pose do golpe)
+    leave: [0.3, 0.75],              // ave sai da cápsula e sobe
+    swoop: [0.85, 1.75],             // mergulho que pega o líder
+    hopAt: 0.25, attachAt: 18 / 32,  // (fração do mergulho) pulo do líder e hora de montar
+    fadeIn: 1.35, swap: 1.75, fadeOut: 1.9, fadeLen: 0.5,
+    swoopIn: [1.9, 2.8],             // chegada montado
+    releaseAt: 17 / 32, hopLen: 0.3, // (fração) solta o líder; pulo até o chão
+    ret: [2.95, 3.45],               // ave volta pra cápsula
+    end: 3.7,
+  };
   // Ave gordinha, 20×14 (desenho próprio): o contorno, corpo azul-marinho, asa, barriga, olho e bico.
   const BIRD_PAL = { o: '#0c0e1a', B: '#222a52', M: '#2e3a70', L: '#4a5c9c', b: '#3a4880', w: '#f2f0e6', k: '#0c0e1a', y: '#e8a030', Y: '#b06a20' };
   const BIRD_ROWS = [
@@ -1421,30 +1438,53 @@
     }));
     return c;
   });
-  /** Desenha a ave com o centro dos pés em (cx, by). */
-  // ui/fly.png (sprites.json): frames, fps, scale (padrão 2 = 1 pixel de arte em 2 px) e mount: [x, y] no
-  // quadro onde ficam os pés de quem monta (ou uma lista [x, y] por quadro). Com mount, o líder vai montado.
-  function drawBird(cx, by, rider = null) {
+  /** Folha da ave: quadros, escala, lado pra onde olha, quadro de mergulho e de bater asa, montaria. */
+  function birdSheet() {
     const custom = A.image('ui/fly.png');
-    const cfg = custom ? A.cfgOf('ui/fly.png') : {};
-    let src, sx = 0, sw, sh, fi = 0, k;
-    if (custom) {
-      const n = Math.max(1, cfg.frames || Math.round(custom.width / custom.height));
-      sw = Math.floor(custom.width / n); sh = custom.height;
-      fi = Math.floor(sim.anim * (cfg.fps || 8)) % n; sx = fi * sw; src = custom;
-      k = cfg.scale || 2;
-    } else {
-      fi = Math.floor(sim.anim * 10) % 2; src = birdArt[fi]; sw = src.width; sh = src.height;
-      k = 4; // ave desenhada aqui: ~80 px do design
+    if (!custom) return { src: null, n: 2, fw: 20, fh: 14, k: 4, left: false, flap: [0, 1], dive: null, fps: 10, mount: null };
+    const cfg = A.cfgOf('ui/fly.png');
+    const vert = custom.height > custom.width;
+    const auto = vert ? Math.round(custom.height / custom.width) : Math.round(custom.width / custom.height);
+    const n = Math.max(1, cfg.frames || auto);
+    const fw = vert ? custom.width : Math.floor(custom.width / n), fh = vert ? Math.floor(custom.height / n) : custom.height;
+    const all = [...Array(n).keys()];
+    const dive = Number.isInteger(cfg.dive) ? cfg.dive : null;
+    const flap = Array.isArray(cfg.flap) && cfg.flap.length ? cfg.flap : all.filter((i) => i !== dive);
+    return { src: custom, vert, n, fw, fh, k: cfg.scale || 2, left: cfg.facing === 'left', flap, dive, fps: cfg.fps || 10, mount: cfg.mount || null };
+  }
+  /**
+   * Desenha a ave com o centro em (cx, cy), olhando pra frente. frame: 'flap' | 'dive'; s = escala extra;
+   * rot = giro (radianos, negativo = bico pra cima). Com rider, quem monta vai nas costas (mount).
+   */
+  function drawBird(cx, cy, { frame = 'flap', s = 1, rot = 0, rider = null } = {}) {
+    const B = birdSheet();
+    let fi = B.flap[Math.floor(sim.anim * B.fps) % B.flap.length];
+    if (frame === 'dive') {
+      if (B.dive != null) fi = B.dive;
+      else rot += Math.PI / 2; // sem quadro de mergulho: bico pra baixo
     }
-    const w = sw * k, h = sh * k;
-    const x0 = snap(cx - w / 2), y0 = snap(by - h);
-    const mount = Array.isArray(cfg.mount) ? (Array.isArray(cfg.mount[0]) ? cfg.mount[fi % cfg.mount.length] : cfg.mount) : null;
-    ctx.drawImage(src, sx, 0, sw, sh, x0, y0, w, h);
-    if (rider && mount) { // quem monta: pés no ponto de montaria, por cima das costas da ave
-      sprite(rider.species, rider.shiny, x0 + mount[0] * k - BOX / 2, { dy: y0 + mount[1] * k - FEET, shadow: false });
+    const src = B.src || birdArt[fi % birdArt.length];
+    const sx = B.src && !B.vert ? fi * B.fw : 0, sy = B.src && B.vert ? fi * B.fh : 0;
+    const w = B.fw * B.k * s, h = B.fh * B.k * s;
+    if (w < 1) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(snap(cx), snap(cy));
+    if (rot) ctx.rotate(rot);
+    if (B.left) ctx.scale(-1, 1); // desenhada olhando pra esquerda: espelha pra olhar pra frente
+    ctx.drawImage(src, sx, sy, B.fw, B.fh, Math.round(-w / 2), Math.round(-h / 2), Math.round(w), Math.round(h));
+    ctx.restore();
+    if (rider) { // pés no ponto de montaria (ou no meio das costas, sem mount)
+      const m = Array.isArray(B.mount) ? (Array.isArray(B.mount[0]) ? B.mount[fi % B.mount.length] : B.mount) : [B.fw / 2, B.fh * 0.3];
+      const mx = cx + (B.left ? B.fw / 2 - m[0] : m[0] - B.fw / 2) * B.k * s, my = cy + (m[1] - B.fh / 2) * B.k * s;
+      sprite(rider.species, rider.shiny, mx - BOX / 2, { dy: my - FEET, shadow: false });
     }
-    return { w, h };
+  }
+  /** Distância (y) do centro da ave até os pés de quem monta. */
+  function birdMountDy() {
+    const B = birdSheet();
+    const m = Array.isArray(B.mount) ? (Array.isArray(B.mount[0]) ? B.mount[0] : B.mount) : [B.fw / 2, B.fh * 0.3];
+    return (m[1] - B.fh / 2) * B.k;
   }
   // Clarão da janela inteira (HTML por cima de tudo, até do card).
   const flashEl = document.createElement('div');
@@ -1480,26 +1520,62 @@
       : t < FLY.fadeOut ? 1 : t < FLY.fadeOut + FLY.fadeLen ? 1 - (t - FLY.fadeOut) / FLY.fadeLen : 0;
     if (t >= FLY.end) { sim.fly = null; flashEl.style.opacity = 0; setPhase('walk'); sim.encounterAt = nextEncounter(); }
   }
-  /** A equipe some enquanto é ave. */
-  const flyHidden = () => sim.phase === 'fly' && sim.fly && sim.fly.t >= FLY.hop && sim.fly.t < FLY.land;
-  /** Altura extra dos bichos no voo: nenhuma (a troca é no "puf"; deixado pra etiqueta e futuros ajustes). */
-  const flyAir = () => 0;
-  /** Onde está a ave (centro, pés) ou null quando está fora da tela. */
-  function birdPos(f) {
-    const home = leadX + BOX / 2, ground = FEET - 4;
-    if (f.t >= FLY.hop && f.t < FLY.out) { // saindo: pra frente, acelerando, num arco só
-      const k = (f.t - FLY.hop) / (FLY.out - FLY.hop);
-      const x = home + k * k * (DW + 80 - home);
-      const y = ground - 6 - Math.sin(k * Math.PI) * 24 - k * 18;
-      return { x, y };
+  const inSpan = (t, [a, b]) => t >= a && t < b;
+  const spanK = (t, [a, b]) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  /** Os outros da equipe ficam na cápsula do começo do voo até a ave voltar pra ela. */
+  const flyMatesHidden = () => sim.phase === 'fly' && sim.fly && sim.fly.t >= FLY.recall && sim.fly.t < FLY.ret[1];
+  /** Líder no voo: { hidden } quando está montado (ou fora da tela), ou { dy } do pulo; null fora do voo. */
+  function flyLead() {
+    const f = sim.phase === 'fly' && sim.fly;
+    if (!f) return null;
+    const t = f.t, S = FLY.swoop, I = FLY.swoopIn;
+    const attach = S[0] + FLY.attachAt * (S[1] - S[0]), release = I[0] + FLY.releaseAt * (I[1] - I[0]);
+    if (t >= attach && t < release) return { hidden: true };
+    if (inSpan(t, FLY.pose)) return { dy: -Math.round(Math.sin(spanK(t, FLY.pose) * Math.PI) * 10) };
+    const hop0 = S[0] + FLY.hopAt * (S[1] - S[0]);
+    if (t >= hop0 && t < attach) return { dy: -Math.round(Math.sin(((t - hop0) / (attach - hop0)) * Math.PI / 2) * FLY_HOP) }; // pula até a ave
+    if (t >= release && t < release + FLY.hopLen) { // pula pra fora: sobe um pouco e cai no chão
+      const u = (t - release) / FLY.hopLen;
+      return { dy: Math.round(-FLY_HOP - 36 * u + (FLY_HOP + 36) * u * u) };
     }
-    if (f.t >= FLY.inStart && f.t < FLY.land) { // chegando: entra por trás, freando, num arco só, e pousa
-      const k = (f.t - FLY.inStart) / (FLY.land - FLY.inStart);
-      const e = 1 - (1 - k) * (1 - k);
-      const start = fieldX0 - 80;
-      const x = start + e * (home - start);
-      const y = ground - Math.sin(k * Math.PI) * 24 - (1 - k) * 18;
-      return { x, y };
+    return { dy: 0 };
+  }
+  const FLY_HOP = 32; // altura dos pés de quem monta no ponto mais baixo (a barriga da ave não raspa no chão)
+  /**
+   * Mergulho do original: meia elipse de trás (alto) até o líder e pra frente (alto). Aqui as pontas saem da
+   * tela dos dois lados e o ponto de montar (frac do caminho) cai bem em cima do líder, à altura feetY.
+   */
+  function swoopPos(k, frac, feetY) {
+    const home = leadX + BOX / 2;
+    const th = k * Math.PI, ta = frac * Math.PI, ca = Math.cos(ta);
+    const rb = (home - fieldX0 + 50) / (1 - ca), ra = (DW + 70 - home) / (1 + ca); // de trás: logo atrás do card
+    const r = rb + (ra - rb) * (1 - Math.cos(th)) / 2;
+    const yTop = -34, ya = feetY - birdMountDy();
+    const depth = (ya - yTop) / Math.sin(ta);
+    return { x: home - r * (Math.cos(th) - ca), y: yTop + depth * Math.sin(th) };
+  }
+  /** Onde está a ave e como: { x, y (centro), frame, s, rot, rider } ou null fora da tela. */
+  function birdState(f) {
+    const t = f.t, lead = G.getLead(state);
+    const px = leadX + BOX / 2, py = FEET - 24; // centro do líder (de onde sai a cápsula)
+    if (inSpan(t, FLY.leave)) { // sai da cápsula: pequena, crescendo, bico pra cima, acelerando num arco (raio 120)
+      const k = spanK(t, FLY.leave), a = (90 + 92 * k * k) * Math.PI / 180;
+      return { x: px - 230 * Math.cos(a), y: py - (py + 46) * (1 - Math.sin(a)), s: Math.min(1.5, 0.08 + 1.6 * k), rot: -42 * Math.PI / 180 };
+    }
+    const S = FLY.swoop;
+    if (inSpan(t, S)) {
+      const k = spanK(t, S);
+      return { ...swoopPos(k, FLY.attachAt, FEET - FLY_HOP), rider: k >= FLY.attachAt ? lead : null };
+    }
+    const I = FLY.swoopIn;
+    if (inSpan(t, I)) {
+      const k = spanK(t, I);
+      return { ...swoopPos(k, FLY.releaseAt, FEET - FLY_HOP), rider: k < FLY.releaseAt ? lead : null };
+    }
+    if (inSpan(t, FLY.ret)) { // volta pra cápsula: do alto, arco estreito, freando e encolhendo, de bico pra baixo
+      const k = spanK(t, FLY.ret), e = 1 - Math.pow(1 - k, 2.5);
+      const a = (337.5 + 84.4 * e) * Math.PI / 180;
+      return { x: px + (26 - 32 * Math.cos(a)) * 1.5, y: py + (-112 + 120 * Math.sin(a)) * 1.15, frame: 'dive', s: Math.max(0.14, 1 - k * 1.1) };
     }
     return null;
   }
@@ -1507,23 +1583,26 @@
   function drawFlyFx(team) {
     const f = sim.fly;
     if (f && sim.phase === 'fly') {
-      const b = birdPos(f);
+      const b = birdState(f);
       if (b) {
-        const near = Math.max(0, 1 - (FEET - b.y) / 120); // sombra no chão, menor quanto mais alto
-        if (near > 0) footShadow(b.x, FEET, 40 * near, near);
-        drawBird(b.x, b.y, G.getLead(state));
+        const near = Math.max(0, 1 - (FEET - b.y) / 140) * Math.min(1, b.s ?? 1); // sombra no chão, menor quanto mais alto
+        if (near > 0.05) footShadow(b.x, FEET, 56 * near, near);
+        drawBird(b.x, b.y, b);
       }
-      // puf de fumacinha ao virar ave e ao voltar
-      for (const at of [0, FLY.land]) {
+      // puf (cápsula abrindo/fechando): os outros saindo e voltando, a ave saindo e voltando
+      const mx = team.map(({ x }) => x + BOX / 2), lx = leadX + BOX / 2;
+      for (const [at, xs] of [[FLY.recall - 0.05, mx], [FLY.leave[0] - 0.05, [lx]], [FLY.ret[1] - 0.05, [lx, ...mx]]]) {
         const k = (f.t - at) / 0.3;
         if (k < 0 || k > 1) continue;
         ctx.globalAlpha = 1 - k;
         ctx.fillStyle = '#f5f2e8';
-        const cx = leadX + BOX / 2, cy = FEET - 22, r = 10 + k * 20;
-        for (let a = 0; a < 8; a++) {
-          const ang = (a / 8) * Math.PI * 2;
-          const sz = snap(8 - k * 4);
-          ctx.fillRect(snap(cx + Math.cos(ang) * r - sz / 2), snap(cy + Math.sin(ang) * r * 0.7 - sz / 2), sz, sz);
+        for (const cx of xs) {
+          const cy = FEET - 22, r = 10 + k * 20;
+          for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            const sz = snap(8 - k * 4);
+            ctx.fillRect(snap(cx + Math.cos(ang) * r - sz / 2), snap(cy + Math.sin(ang) * r * 0.7 - sz / 2), sz, sz);
+          }
         }
         ctx.globalAlpha = 1;
       }
@@ -1787,18 +1866,19 @@
     let animX = null;
     team.forEach(({ c, x }, i) => {
       if (anim && anim.uid === c.uid) return; // está evoluindo no lugar do líder
-      if (flyHidden()) return; // virou ave
+      if (flyMatesHidden()) return; // voltaram pra cápsula durante o voo
       const still = A.creature(c.species, c.shiny).frames > 1;
       const dy = still ? 0 : walking ? ((tick + i + 1) % 2 === 0 ? -2 : 0) : (((tick >> 2) + i + 1) % 2 === 0 ? -2 : 0);
-      const sz = sprite(c.species, c.shiny, x, { dy, alpha: c.hp <= 0 ? 0.45 : 1, air: flyAir(i + 1) });
+      const sz = sprite(c.species, c.shiny, x, { dy, alpha: c.hp <= 0 ? 0.45 : 1 });
       if (canEvolve(c)) upArrow(x + BOX / 2, FEET - sz.h);
     });
     const animated = A.creature(lead.species, lead.shiny).frames > 1;
     const bob = animated || resting ? 0 : walking || sim.phase === 'caught' ? (tick % 2 === 0 ? -2 : 0) : ((tick >> 2) % 2 === 0 ? -2 : 0);
     // quem está evoluindo vira o "líder" na faixa durante a animação (o líder de verdade some até acabar)
+    const fl = flyLead();
     if (anim) animX = leadX;
-    else if (!flyHidden()) sprite(lead.species, lead.shiny, leadX + lungeOffset('lead'), {
-      dy: bob, alpha: resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1, fx: sim.statFx.lead, air: flyAir(0),
+    else if (!fl || !fl.hidden) sprite(lead.species, lead.shiny, leadX + lungeOffset('lead'), {
+      dy: fl ? fl.dy : bob, alpha: resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1, fx: sim.statFx.lead,
     });
     if (resting) text('Z', leadX + BOX - 4 + Math.sin(sim.t * 3) * 2, 104 - ((sim.t * 6) % 10), { size: 11, color: '#e8ecff' });
     if (sim.flash > 0) {
@@ -2067,7 +2147,7 @@
     };
     // na tela o líder fica à esquerda do selvagem (andando pra direita) ou à direita (cena espelhada)
     const evoShow = sim.evoAnim && sim.evoAnim.t >= EVO_S && [...state.team, ...state.box].find((x) => x.uid === sim.evoAnim.uid);
-    v.ltag = evoShow ? tagOf(evoShow, leadX, sceneFlip ? 'right' : 'left', true) : sim.evoAnim || (sim.phase === 'fly' && (flyHidden() || flyAir(0) > 4)) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
+    v.ltag = evoShow ? tagOf(evoShow, leadX, sceneFlip ? 'right' : 'left', true) : sim.evoAnim || (sim.phase === 'fly' && flyLead() && (flyLead().hidden || flyLead().dy < -4)) ? null : tagOf(lead, leadX + lungeOffset('lead'), sceneFlip ? 'right' : 'left', true);
     if (v.ltag) v.ltag.up = canEvolve(lead);
     if (w && !sim.defeated && ['fight', 'throw'].includes(sim.phase)) {
       v.tag = tagOf(w, sim.wildX - lungeOffset('wild'), sceneFlip ? 'left' : 'right', false);
@@ -2247,7 +2327,7 @@
     bridge.stripScale(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   // só leitura, pra diagnóstico/testes: o que está embaixo de um ponto da faixa
-  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
+  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, flyT: () => (sim.fly ? sim.fly.t : null), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
   bridge.onPress((p) => {
     if (DRAG_HITS.has(hitTest(p.x, p.y))) startDrag(p.x, p.y);
     else act(p.x, p.y, 'windows');

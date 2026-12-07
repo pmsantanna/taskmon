@@ -3,5 +3,5 @@
   "creatures/blastoise.png": { "size": 1.3 },
   "creatures/charmeleon.png": { "frames": 1, "fps": 16 },
   "creatures/charizard.png": { "size": 1.3 },
-  "ui/fly.png": { "frames": 4, "fps": 8, "mount": [26, 16] }
+  "ui/fly.png": { "frames": 5, "fps": 10, "facing": "left", "dive": 0, "flap": [1, 2, 3, 4], "mount": [31, 32] }
 }

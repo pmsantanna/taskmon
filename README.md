@@ -237,11 +237,15 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
   - Chances e prêmios: `chance` e `loot: [[id, peso], ...]` de cada evento em `BIOMES` ('coins' = moedas).
   - Evento novo: adicione `{ kind, chance }` em `BIOMES[zona].events` e trate o `kind` no `startEvent`
     do strip.js. A arte dos enfeites fica em `shared/props.js` (grade de pixels, igual às criaturas).
-- **Viajar** é com um voo (~3 s): num "puf" o líder monta no gavião (`assets/sprites/ui/fly.png`, 4 quadros
-  de 52×40; no `sprites.json`: `frames`, `fps`, `scale` e `mount: [x, y]`, onde ficam os pés de quem monta;
-  a versão colorida está em `_exemplos/ui/fly_colorido.png`), que sai na horizontal num único arco;
-  o clarão branco cobre a janela no instante em que ela sai da tela e o lugar troca ali; o clarão some com
-  a ave chegando pelo outro lado, que pousa e vira a equipe de novo. Depois aparece a plaquinha do lugar.
+- **Viajar** é com o Voar dos portáteis da 3ª geração (~3,7 s): os outros da equipe voltam pra cápsula; a ave
+  sai da cápsula do líder pequena e cresce subindo num arco até sumir; volta num mergulho de trás pra frente,
+  o líder pula e monta no ponto mais baixo e os dois somem no alto, entrando no clarão branco (o lugar troca
+  ali). Na chegada a ave entra mergulhando com o líder montado, ele pula no chão, ela some à frente e volta do
+  alto, freando e encolhendo, pra dentro da cápsula; a equipe reaparece e vem a plaquinha do lugar.
+  A ave é `assets/sprites/ui/fly.png` (quadros lado a lado ou um embaixo do outro; hoje 5 de 64×64). No
+  `sprites.json`: `frames`, `fps`, `scale` (padrão 2), `facing` (`"left"` se desenhada olhando pra esquerda),
+  `dive` (quadro do mergulho, usado na volta pra cápsula), `flap` (quadros batendo asa) e `mount: [x, y]`
+  (onde ficam os pés de quem monta, no quadro como desenhado).
 - **Painéis** = janelas soltas de 470×660 (arraste pelo título; encolhem se não couberem acima da faixa):
   - **STATUS**: folha com NV, EXP e atributos (a lupa mostra genes: IV, esforço e natureza, com o botão
     de usar itens de esforço), os 4 golpes, a descrição do escolhido e o que aprende em breve.
