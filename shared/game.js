@@ -1865,6 +1865,19 @@
    * Evolui pra `to` (evolução manual, como no Legends: Arceus). Só se estiver disponível agora, a não
    * ser com force (Pedra Coringa do modo debug). Devolve os eventos ou null.
    */
+  /**
+   * Aplica uma evolução adiada (state.pendingEvo) na hora da animação. Devolve os eventos (golpes novos) ou
+   * null se não vale mais (bicho sumiu ou já mudou de forma). Sempre tira da lista.
+   */
+  function applyPendingEvolution(state, uid) {
+    const list = state.pendingEvo || [];
+    const p = list.find((x) => x.uid === uid);
+    state.pendingEvo = list.filter((x) => x.uid !== uid);
+    const c = p && [...state.team, ...state.box].find((x) => x.uid === uid);
+    if (!c || c.species !== p.from) return null;
+    return evolveTo(state, c, p.to, { force: true });
+  }
+
   function evolveTo(state, c, to, { force = false } = {}) {
     if (!c || !SPECIES[to]) return null;
     const ctx = { zone: state.zone };
@@ -2008,7 +2021,9 @@
       events.push({ type: 'levelup', level: c.level });
       gainFriendship(c, (c.friendship || 0) < 100 ? 5 : 3);
       const evo = levelEvolution(c, ctx);
-      if (evo && ctx.autoEvolve !== false)
+      if (evo && ctx.autoEvolve !== false && ctx.deferEvolve) { // a faixa evolui depois, com a animação
+        if (!events.some((x) => x.type === 'evolveLater')) events.push({ type: 'evolveLater', from: c.species, to: evo.to });
+      } else if (evo && ctx.autoEvolve !== false)
         events.push(...evolve(c, evo, autoReplace)); // já aprende os golpes da forma nova até aqui
       else if (evo) events.push({ type: 'canEvolve', to: evo.to }); // evolução manual: só avisa
       // golpes novos deste nível (da forma atual, já evoluída se for o caso)
@@ -2230,16 +2245,25 @@
   }
 
   /** XP pro líder e uma parte (30%) pro resto da equipe. Devolve os eventos do líder. */
-  /** opts.manual = luta por turnos: XP padrão (gainStdXp) em vez da curva reduzida do idle. */
+  /**
+   * opts.manual = luta por turnos: XP padrão (gainStdXp) em vez da curva reduzida do idle.
+   * opts.deferEvolve = quem evoluir por nível NÃO muda agora: vai pra state.pendingEvo e a faixa aplica
+   * (applyPendingEvolution) na hora da animação (luta acaba -> XP -> evolui -> muda o bicho).
+   */
   function rewardWin(state, wild, rng = Math.random, opts = {}) {
     const st = ensureSettings(state);
     const give = opts.manual ? gainStdXp : gainXp;
+    const later = [];
+    const deferOf = (c) => (evs) => {
+      for (const e of evs) if (e.type === 'evolveLater') later.push({ uid: c.uid, from: e.from, to: e.to });
+      return evs;
+    };
     const xp = xpReward(wild) * (st.debug ? st.xpMult : 1); // multiplicador do modo debug
     let coins = coinReward(wild, rng);
     const lead = getLead(state);
     const auto = state.settings.autoMoves !== false;
     const xpOf = (c) => (c.held && HELD[c.held].xpMult) || 1; // Ovo da Sorte
-    const ctx = { zone: state.zone, autoEvolve: st.autoEvolve !== false };
+    const ctx = { zone: state.zone, autoEvolve: st.autoEvolve !== false, deferEvolve: !!opts.deferEvolve };
     const markEvolved = (evs) =>
       evs.forEach((e) => {
         if (e.type === 'evolve') {
@@ -2249,12 +2273,12 @@
       });
     if (lead) gainFriendship(lead, 1); // vencer junto aumenta o carinho
     const events = lead
-      ? give(lead, Math.ceil(xp * xpOf(lead)), auto, ctx)
+      ? deferOf(lead)(give(lead, Math.ceil(xp * xpOf(lead)), auto, ctx))
       : [];
     markEvolved(events);
     for (const c of state.team) {
       if (c !== lead)
-        markEvolved(give(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx));
+        markEvolved(deferOf(c)(give(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx)));
     }
     const coinMult = (lead && lead.held && HELD[lead.held].coinMult) || 1; // Moeda da Sorte
     coins *= coinMult;
@@ -2276,7 +2300,8 @@
       state.items[drop] = (state.items[drop] || 0) + 1;
     }
     const tm = rollTmDrop(state, rng);
-    return { xp, coins, events, drop, tm };
+    if (later.length) state.pendingEvo = [...(state.pendingEvo || []).filter((p) => !later.some((l) => l.uid === p.uid)), ...later];
+    return { xp, coins, events, drop, tm, later };
   }
 
   function buy(state, item, qty = 1) {
@@ -2829,6 +2854,7 @@
     createCreature,
     typeMult,
     gainStdXp,
+    applyPendingEvolution,
     typesOf,
     gainXp,
     xpReward,
