@@ -17,6 +17,7 @@
 //   reward   moedas na primeira vitória (padrão: nível mais alto do time × 50; revanche dá 1/4)
 //   tm       MT de prêmio na primeira vitória (ex.: 'mt39')
 //   opens    lugares que só abrem com essa insígnia: ['id', ...] (além do unlock de cada lugar)
+//   need     insígnias que precisa ter pra desafiar (ex.: 7 no último ginásio; padrão 0)
 //   rematch  false = não dá pra lutar de novo depois de ganhar (padrão: dá, por EXP e moedas)
 //   intro    fala do líder no começo da luta (opcional)
 //   win      fala do líder quando você ganha (opcional)
@@ -41,7 +42,49 @@
 (function (root) {
   'use strict';
 
+  // Kanto, na ordem do FireRed. Times, nomes e golpes vêm do trainers.h + trainer_parties.h (pasta db/).
+  // O que cada insígnia abre segue o caminho do jogo original (ajuste à vontade). Sem insígnia: Pallet,
+  // Viridian, Pewter, as rotas 1, 2 e 22 e a Viridian Forest (que ainda pede NV 15 no regions.js).
   const GYMS = [
+    {
+      id: 'brock', zone: 'pewter', trainer: 'LEADER_BROCK',
+      badge: 'Insígnia da Rocha', tm: 'mt39',
+      opens: ['rota_3', 'mt-moon', 'rota_4', 'cerulean'],
+    },
+    {
+      id: 'misty', zone: 'cerulean', trainer: 'LEADER_MISTY',
+      badge: 'Insígnia da Cascata', tm: 'mt03',
+      opens: ['rota_24', 'rota_25', 'bills-house', 'rota_5', 'rota_6', 'vermilion'],
+    },
+    {
+      id: 'lt_surge', zone: 'vermilion', trainer: 'LEADER_LT_SURGE',
+      badge: 'Insígnia do Trovão', tm: 'mt34',
+      opens: ['rota_11', 'rota_9', 'rota_10', 'rock-tunnel', 'lavender', 'rota_8', 'rota_7', 'celadon'],
+    },
+    {
+      id: 'erika', zone: 'celadon', trainer: 'LEADER_ERIKA',
+      badge: 'Insígnia do Arco-Íris', tm: 'mt19',
+      opens: ['rota_12', 'rota_13', 'rota_14', 'rota_15', 'rota_16', 'rota_17', 'rota_18', 'fuschia', 'safari-zone'],
+    },
+    {
+      id: 'koga', zone: 'fuschia', trainer: 'LEADER_KOGA',
+      badge: 'Insígnia da Alma', tm: 'mt06',
+      opens: ['saffron', 'power-plant', 'rota_19', 'rota_20', 'seafoam-islands'],
+    },
+    {
+      id: 'sabrina', zone: 'saffron', trainer: 'LEADER_SABRINA',
+      badge: 'Insígnia do Pântano', tm: 'mt04',
+      opens: ['cinnabar', 'rota_21'],
+    },
+    {
+      id: 'blaine', zone: 'cinnabar', trainer: 'LEADER_BLAINE',
+      badge: 'Insígnia do Vulcão', tm: 'mt38',
+    },
+    {
+      id: 'giovanni', zone: 'viridian', trainer: 'LEADER_GIOVANNI', need: 7,
+      badge: 'Insígnia da Terra', tm: 'mt26',
+      opens: ['victory-road', 'indigo-plateau', 'cerulean-cave', 'mt-silver'],
+    },
   ];
 
   const api = { GYMS };

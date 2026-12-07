@@ -162,7 +162,7 @@ que suga o alvo no fim de cada turno e cura quem usou (planta é imune); veja o 
 
 ### Ginásios e insígnias
 
-Os ginásios ficam no `shared/gyms.js` (arquivo de **dados**, como o `species.js`; vem vazio). Cada um diz em
+Os ginásios ficam no `shared/gyms.js` (arquivo de **dados**, como o `species.js`; vem com os 8 de Kanto, na ordem do FireRed). Cada um diz em
 que cidade fica (`zone`), quem é o líder (`trainer: 'LEADER_XXXX'`, lido do banco) e o que abre. Na cidade do
 ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
 
@@ -178,6 +178,7 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
 - Lugares que dependem de insígnia: `opens` no ginásio, ou no `unlock` do `regions.js`:
   `unlock: { badges: 2 }` (2 insígnias quaisquer), `unlock: { gym: 'id' }` (a desse ginásio) ou
   `unlock: { level: 20, badges: 3 }` (as duas coisas). `unlock: 12` continua sendo só nível.
+- `need: 7` no ginásio: só dá pra desafiar com 7 insígnias (o de Viridian, como no original).
 - As insígnias aparecem no topo do MAPA. Ícone: `assets/sprites/badges/<id>.png` (ou a pixel art na cor do
   tipo do ginásio).
 

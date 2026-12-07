@@ -782,6 +782,7 @@
       badge: g.badge || `Insígnia ${i + 1}`, type, team, top,
       reward: Number(g.reward) || top * 50, tm: g.tm && TMS[g.tm] ? g.tm : null,
       opens: (g.opens || []).filter((z) => { const ok = ZONES.some((x) => x.id === z); if (!ok) warn(`opens: lugar "${z}" não existe`); return ok; }),
+      need: Math.max(0, Number(g.need) || 0), // insígnias que precisa ter pra desafiar
       rematch: g.rematch !== false, intro: g.intro || null, lose: g.lose || null, win: g.win || null,
     });
   });
@@ -2226,13 +2227,13 @@
     for (const g of gyms) if (!hasBadge(state, g.id)) out.push({ kind: 'gym', gym: g.id, badge: g.badge, leader: g.leader });
     return out;
   }
-  /** Texto do cadeado: curto ('NV 12', '2 INSÍGNIAS', a insígnia) ou longo (frase pro painel). */
+  /** Texto do cadeado: curto ('NV 12', '2 insígnias', o líder que falta vencer) ou longo (frase pro painel). */
   function lockText(state, z, long = false) {
     const n = zoneNeeds(state, z);
     if (!n.length) return '';
     if (!long) {
       const g = n.find((x) => x.kind === 'gym'), b = n.find((x) => x.kind === 'badges'), l = n.find((x) => x.kind === 'level');
-      return g ? g.badge : b ? `${b.badges} insígnia${b.badges > 1 ? 's' : ''}` : `NV ${l.level}`;
+      return g ? g.leader : b ? `${b.badges} insígnia${b.badges > 1 ? 's' : ''}` : `NV ${l.level}`;
     }
     const parts = n.map((x) => (x.kind === 'level' ? `o líder chegar no nível ${x.level}`
       : x.kind === 'badges' ? `você tiver ${x.badges} insígnia${x.badges > 1 ? 's' : ''}`
@@ -2268,6 +2269,14 @@
    * Venceu o líder: insígnia (na 1ª vez), moedas e a MT de prêmio. Devolve
    * { first, coins, tm, opened: [lugares que abriram] }.
    */
+  /** Por que ainda não dá pra desafiar esse ginásio ('' = pode). */
+  function gymBlock(state, g) {
+    if (!g) return 'Ginásio não existe';
+    if (hasBadge(state, g.id) && !g.rematch) return `Você já tem a ${g.badge}`;
+    const have = badgeCount(state) - (hasBadge(state, g.id) ? 1 : 0);
+    if (have < g.need) return `O ginásio só abre pra quem tem ${g.need} insígnia${g.need > 1 ? 's' : ''} (você tem ${have})`;
+    return '';
+  }
   function winGym(state, gymId) {
     const g = gymById(gymId);
     if (!g) return null;
@@ -3021,6 +3030,7 @@
     gymAt,
     gymTeam,
     winGym,
+    gymBlock,
     hasBadge,
     badgeCount,
     zoneNeeds,

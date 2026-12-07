@@ -212,11 +212,28 @@
   /** { sParty_Nome: [ { species, level, iv, held, moves } ] } */
   function parseTrainerParties(text) {
     const out = {};
-    const re = /sParty_(\w+)\s*\[\s*\]\s*=\s*\{([\s\S]*?)\n\s*\}\s*;/g;
+    let src = String(text);
+    // #define DUMMY_TRAINER_MON { .lvl = 5, .species = ... } (com \ no fim das linhas): troca pelo conteúdo
+    const defs = {};
+    src = src.replace(/^[ \t]*#define[ \t]+(\w+)[ \t]*((?:[^\n]*\\\r?\n)*[^\n]*)/gm, (all, name, body) => {
+      defs[name] = body.replace(/\\\r?\n/g, '\n');
+      return '';
+    });
+    for (const [name, body] of Object.entries(defs)) src = src.replace(new RegExp(`\\b${name}\\b`, 'g'), body);
+    // o corpo de um time não tem ';' (vale pra time de uma linha só: = {DUMMY_TRAINER_MON};)
+    const re = /sParty_(\w+)\s*\[\s*\]\s*=\s*\{([^;]*)\}\s*;/g;
     let m;
-    while ((m = re.exec(String(text)))) {
+    while ((m = re.exec(src))) {
+      // cada bicho é um bloco { ... } no primeiro nível do corpo (os golpes ficam num { } de dentro)
+      const blocks = [];
+      let depth = 0, start = -1;
+      for (let i = 0; i < m[2].length; i++) {
+        const ch = m[2][i];
+        if (ch === '{') { if (depth++ === 0) start = i; }
+        else if (ch === '}' && depth > 0 && --depth === 0) blocks.push(m[2].slice(start, i + 1));
+      }
       const mons = [];
-      for (const b of m[2].split(/\n\s*\{/).slice(1)) {
+      for (const b of blocks) {
         const sp = b.match(/\.species\s*=\s*SPECIES_(\w+)/);
         if (!sp) continue;
         const lvl = b.match(/\.lvl\s*=\s*(\d+)/), iv = b.match(/\.iv\s*=\s*(\d+)/), held = b.match(/\.heldItem\s*=\s*(ITEM_\w+)/);

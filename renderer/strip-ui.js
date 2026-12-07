@@ -187,6 +187,7 @@
     const label = G.has ? 'REVANCHE' : 'DESAFIAR';
     const btn = G.can
       ? `<div class="yn yes ss gymbtn${G.busy ? ' off' : ''}" data-hit="${G.busy ? 'none' : `gym:${esc(G.id)}`}" title="${esc(G.busy ? 'Espere a equipe terminar o que está fazendo' : `${label} ${G.leader}`)}">${label}</div>`
+      : G.need ? `<span class="ss" style="font-size:9px;color:#a8b0a8;line-height:1">🔒 ${G.need} INSÍGNIAS</span>`
       : '<span class="ss" style="font-size:9px;color:#e0a040;line-height:1">✓ VENCIDO</span>';
     return `<span style="display:flex;flex-direction:column;gap:4px;min-width:0">
         <span class="ss" style="font-size:10px;color:#f2ecd8;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(G.leader)}</span>

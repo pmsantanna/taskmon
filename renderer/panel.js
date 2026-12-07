@@ -471,9 +471,9 @@
       }).join('')}</div></div>`;
   }
   function gymBtn(g) {
-    const got = G.hasBadge(state, g.id), can = !got || g.rematch;
+    const got = G.hasBadge(state, g.id), block = G.gymBlock(state, g), can = !block;
     return `<button class="tab tab-on" data-cmd="gym" data-id="${esc(g.id)}" ${can ? '' : 'disabled'} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
-      <span style="font-size:14px;line-height:1">${got ? 'REVANCHE' : 'DESAFIAR'}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${can ? esc(g.leader) : 'insígnia ganha'}</span></button>`;
+      <span style="font-size:14px;line-height:1">${got ? 'REVANCHE' : 'DESAFIAR'}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${can ? esc(g.leader) : got ? 'insígnia ganha' : `${g.need} insígnias`}</span></button>`;
   }
 
   function viewMapa() {
@@ -656,7 +656,7 @@
           <span style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span style="font-size:13px;line-height:1;color:#ead9b0">${esc(optName(vreg))}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${optSub(vreg)}</span></span>
           <span style="font-size:12px;color:#e0a040">${ui.mapMenu ? '▲' : '▼'}</span></button>
         ${badgeRow()}
-        <span style="margin-left:auto;font-size:12px;color:#8a8f86;line-height:1.2;text-align:right">Arraste pra mover<br>${vreg ? 'Roda do mouse: zoom' : 'Clique numa região pra aproximar'}</span>
+        ${G.GYMS.length ? '' : `<span style="margin-left:auto;font-size:12px;color:#8a8f86;line-height:1.2;text-align:right">Arraste pra mover<br>${vreg ? 'Roda do mouse: zoom' : 'Clique numa região pra aproximar'}</span>`}
         ${menu}
       </div>
       <div class="inset map"><div style="position:absolute;left:0;top:0;width:${MAP_W}px;height:${MAP_H}px;overflow:hidden">

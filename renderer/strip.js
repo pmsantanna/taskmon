@@ -406,7 +406,8 @@
     const g = G.gymById(id);
     if (!g || !state.starterChosen) return;
     if (state.zone !== g.zone) { toast(`O ginásio de ${g.leader} fica em ${G.zoneById(g.zone).name}. Viaje pra lá antes.`, 3); return; }
-    if (G.hasBadge(state, g.id) && !g.rematch) { toast(`Você já tem a ${g.badge}`); return; }
+    const block = G.gymBlock(state, g);
+    if (block) { toast(block, 3); return; }
     if (sim.gym || sim.phase !== 'walk' || sim.evoAnim) { toast('Espere a equipe terminar o que está fazendo', 2.5); return; }
     const up = state.team.filter((c) => c.hp > 0);
     if (!up.length) { toast('A equipe precisa descansar antes'); return; }
@@ -2097,7 +2098,7 @@
       state: state.dex.caught[id] ? 'caught' : state.dex.seen[id] ? 'seen' : 'unk',
     }));
     const g = G.gymAt(zone.id);
-    const gym = g && { id: g.id, leader: g.leader.toUpperCase(), badge: g.badge, has: G.hasBadge(state, g.id), can: !G.hasBadge(state, g.id) || g.rematch, busy: !!sim.gym || sim.phase !== 'walk' };
+    const gym = g && { id: g.id, leader: g.leader.toUpperCase(), badge: g.badge, has: G.hasBadge(state, g.id), can: !G.gymBlock(state, g), need: !G.hasBadge(state, g.id) && G.gymBlock(state, g) ? g.need : 0, busy: !!sim.gym || sim.phase !== 'walk' };
     return {
       gym,
       city: !G.hasWild(zone), range: G.hasWild(zone) ? `${zone.levels[0]}–${zone.levels[1]}` : '—', zone: zone.name.toUpperCase(), mons,
