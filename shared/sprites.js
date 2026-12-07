@@ -366,6 +366,25 @@
   const STONE = { pedra_fogo: ['#f97316', '#fed7aa', '#9a3412'], pedra_agua: ['#3b82f6', '#bfdbfe', '#1e3a8a'], pedra_folha: ['#22c55e', '#bbf7d0', '#14532d'], pedra_trovao: ['#facc15', '#fef9c3', '#854d0e'], pedra_lua: ['#b8b0d8', '#f4f0ff', '#4a3f6a'] };
   for (const [id, [a, b, d]] of Object.entries(STONE)) SPRITES[id] = { from: '_pedra', pal: { k: K, a, b, d } };
 
+  // Cabo de Ligação (troca): dois plugues e o fio em laço.
+  SPRITES.cabo_ligacao = {
+    rows: [
+      '............',
+      '.kkk....kkk.',
+      'kbaak..kbaak',
+      'kaaak..kaaak',
+      '.kdk....kdk.',
+      '.kck....kck.',
+      '.kck....kck.',
+      '.kcck..kcck.',
+      '..kcckkcck..',
+      '...kcccck...',
+      '....kkkk....',
+      '............',
+    ],
+    pal: { k: K, a: '#9aa3ad', b: '#e8edf2', d: '#5a636e', c: '#7c5cd6' },
+  };
+
   // Cápsulas: o mesmo desenho da _capsula com as cores de cada uma (id = o do item no SHOP).
   const BALL = {
     'premier-ball': ['#f5f5f4', '#f5f5f4'], 'great-ball': ['#3b6fe0', '#f5f5f4'], 'ultra-ball': ['#e0b020', '#2a2a2e'],

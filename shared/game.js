@@ -622,7 +622,9 @@
     pedra_trovao: { name: 'Pedra do Trovão', price: 1500, evo: true },
     pedra_lua: { name: 'Pedra da Lua', price: 1500, evo: true },
     // Faz o papel da troca: quem evolui "por troca" (trade: true no species.js) evolui ao usar este item.
-    cabo_ligacao: { name: 'Cabo de Ligação', price: 800, evo: true, trade: true },
+    // Item-chave (key): compra uma vez e não se gasta. Com held (ex.: Metal Coat), o bicho precisa segurar o item.
+    cabo_ligacao: { name: 'Cabo de Ligação', price: 800, evo: true, trade: true, key: true,
+      desc: 'Liga com outro jogo pra uma troca: quem evolui por troca evolui na hora. Não se gasta.' },
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
 
@@ -689,14 +691,14 @@
     const over = (DB.effects || {})[it.itemId] || (DB.effects || {})[it.id];
     const hue = [...it.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
     let used = false;
-    if (it.fieldUse === 'FieldUseFunc_EvoItem') { SHOP[it.id] = { name: it.name, price, evo: true, desc: it.desc, db: true }; used = true; }
+    if (it.fieldUse === 'FieldUseFunc_EvoItem') { SHOP[it.id] = { name: it.name, price, evo: true, desc: it.desc, pocket: it.pocket, db: true }; used = true; }
     else if (/Medicine|Ether|SacredAsh|RareCandy/.test(it.fieldUse) || over) {
       const fx = { ...medFromDb(it), ...(over || {}) };
-      if (Object.keys(fx).length) { SHOP[it.id] = { name: it.name, price, med: fx, desc: it.desc, db: true }; used = true; }
+      if (Object.keys(fx).length) { SHOP[it.id] = { name: it.name, price, med: fx, desc: it.desc, pocket: it.pocket, db: true }; used = true; }
     }
     if (it.holdEffect !== 'HOLD_EFFECT_NONE' || /trade/i.test(it.desc)) {
       const fx = heldFromDb(it);
-      HELD[it.id] = { name: it.name, desc: it.desc + (fx ? '' : ' (sem efeito de segurar no jogo)'), price, hue, db: true, ...(fx || {}) };
+      HELD[it.id] = { name: it.name, desc: it.desc + (fx ? '' : ' (sem efeito de segurar no jogo)'), price, hue, pocket: it.pocket, db: true, ...(fx || {}) };
       used = true;
     }
     if (used) DB_ITEMS.push(it.id);
@@ -1968,7 +1970,7 @@
     if (!c || !(state.items[item] > 0)) return null;
     const e = itemEvolution(c, item, { zone: state.zone, ...ctx });
     if (!e) return null;
-    state.items[item]--;
+    if (!SHOP[item].key) state.items[item]--; // item-chave (Cabo de Ligação) não se gasta
     const events = evolve(c, e, state.settings.autoMoves !== false);
     state.dex.seen[c.species] = true;
     if (!e.temporary) state.dex.caught[c.species] = true;
@@ -2306,12 +2308,29 @@
 
   function buy(state, item, qty = 1) {
     const it = SHOP[item] || HELD[item];
-    if (!it || qty < 1) return false;
+    if (!it || qty < 1 || it.price == null) return false;
+    if (it.key) { if (state.items[item] > 0) return false; qty = 1; } // item-chave: um só
     const cost = it.price * qty;
     if (state.coins < cost) return false;
     state.coins -= cost;
     state.items[item] = (state.items[item] || 0) + qty;
     return true;
+  }
+
+  // ---------- Categorias (bolsos da mochila e seções da loja) ----------
+  const ITEM_CATS = { capsulas: 'CÁPSULAS', remedios: 'REMÉDIOS', frutas: 'FRUTAS', evolucao: 'EVOLUÇÃO', esforco: 'ESFORÇO', segurar: 'SEGURAR', chave: 'ITENS-CHAVE' };
+  /** Bolso de um item: frutas pelo bolso do banco (BERRY_POUCH) ou pelo nome (berry/baga). */
+  function itemCategory(id) {
+    const it = SHOP[id], h = HELD[id];
+    const pocket = (it && it.pocket) || (h && h.pocket) || '';
+    if (it && it.key) return 'chave';
+    if (it && it.ball) return 'capsulas';
+    if (/BERRY/.test(pocket) || /berry|baga/.test(id)) return 'frutas';
+    if (it && it.med) return 'remedios';
+    if (it && it.evo) return 'evolucao';
+    if (it && it.grit) return 'esforco';
+    if (/KEY_ITEMS/.test(pocket)) return 'chave';
+    return h ? 'segurar' : 'remedios';
   }
 
   // ---------- MTs ----------
@@ -2843,6 +2862,8 @@
     itemEvolution,
     levelEvolution,
     evoItemTargets,
+    ITEM_CATS,
+    itemCategory,
     evoText,
     isNight,
     CATEGORY: MV.CATEGORY,

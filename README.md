@@ -246,7 +246,9 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
   - **STATUS**: folha com NV, EXP e atributos (a lupa mostra genes: IV, esforço e natureza, com o botão
     de usar itens de esforço), os 4 golpes, a descrição do escolhido e o que aprende em breve.
   - **EQUIPE**: vitrine do bicho escolhido (natureza, genes, item segurado, líder/Baú), os 6 da equipe,
-    a mochila (Itens, Segurar, MTs; em lista ou grade) e atalhos pra Baú, Creche, Golpes, Dex, Mapa e Loja.
+    a mochila em bolsos (TUDO, CÁPSULAS, REMÉDIOS, FRUTAS, EVOLUÇÃO, ESFORÇO, SEGURAR, CHAVE e MTs; só aparecem
+    os que têm algo, com a contagem; em lista ou grade; em TUDO vem agrupado) e atalhos pra Baú, Creche, Golpes,
+    Dex, Mapa e Loja. As frutas usam-se direto em FRUTAS e dá pra dar pra segurar em SEGURAR.
   - **MAPA**: um mapa só, do mundo inteiro, com as regiões como áreas dele (as bloqueadas em cinza
     listrado, sem viagem). O seletor de cima dá zoom numa região ou mostra o **MUNDO** todo; no mundo,
     clicar numa região aproxima nela. Botões **+**, **−** e **enquadrar** no canto do mapa; arraste pra
@@ -255,7 +257,11 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
     Embaixo: dificuldade, nível, bichos da área e **VIAJAR**. No modo debug aparece a grade numerada,
     pra posicionar os lugares no `regions.js`.
   - **Cidades** não têm bichos selvagens: a equipe só passeia e descansa (e acha itens no chão).
-  - **Baú**, **Creche**, **Loja**, **Dex** e **Ajustes** abrem no mesmo estilo, por cima.
+  - **Baú**, **Creche**, **Loja**, **Dex** e **Ajustes** abrem no mesmo estilo, por cima. A **Loja** usa
+    os mesmos bolsos da mochila como filtro (frutas e itens de segurar sem repetir).
+  - As janelas do trio e a barra de cima são criadas **escondidas** logo depois que a faixa abre (uma de
+    cada vez) e fechar só esconde: abrir os painéis é instantâneo e não recarrega nada. Escondido, o painel
+    não redesenha; desenha ao aparecer.
   - Barra de cima: moedas, cápsulas, fixar janelas no topo, som, Dex, Loja e fechar painéis.
   - O bicho escolhido na EQUIPE (ou no Baú) aparece no STATUS.
 - Fontes Pixelify Sans (texto) e Silkscreen (rótulos e números), OFL, em `assets/fonts/` (funcionam offline).
@@ -279,6 +285,10 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 | `tiles/<zona>_bg.png` | Faixa de fundo atrás do chão (40 px), rola na metade da velocidade. `default_ground/bg.png` valem pra todas as zonas |
 | `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |
 | `ui/coin.png`, `ui/capsule.png` | Ícones |
+
+Os PNGs não pesam na abertura das janelas: o app lê só o tamanho de cada um (cabeçalho do PNG) uma vez e
+cada janela baixa (por `tmsprite://`) apenas o que desenha. O Cabo de Ligação usa `items/link-cable.png`
+(ou `cabo_ligacao.png`/`linking-cord.png`) se existir; senão, a pixel art embutida.
 
 Ajustes por arquivo (quadros, fps, escala, corte do 9-slice, velocidade) vão num `sprites.json`.
 Tudo está explicado em [`assets/sprites/LEIA-ME.txt`](assets/sprites/LEIA-ME.txt), e
@@ -324,7 +334,7 @@ nomes e fichas continuam no `species.js`.
 Mecânicas que vieram junto: **remédios** usados pela mochila da EQUIPE (HP, status, reviver, PP, Doce Raro,
 vitaminas), **carinho** (sobe subindo de nível e vencendo; aparece em corações na EQUIPE; evolução com
 `friendship: 220`), evolução **por troca** com o **Cabo de Ligação** (`trade: true`, e `held` se precisar de
-item), por **atributos** (`stat: 'atk>def'`) e por **personalidade** (`split: 0` ou `1`), e bagas que curam
+item: o bicho tem que estar segurando; é **item-chave**, compra uma vez e não se gasta, no bolso CHAVE), por **atributos** (`stat: 'atk>def'`) e por **personalidade** (`split: 0` ou `1`), e bagas que curam
 HP fixo ou um status só. Nas lutas: **congelado**, **confusão**, **recuar**, **prender**, barreiras
 (Reflect/Light Screen), Metronome, Belly Drum, Pain Split e outros (lista no `db/LEIA-ME.md`). Os encontros do
 banco **somam** com o `pool` do `regions.js` (a chance de cada slot + o peso do pool).

@@ -25,7 +25,7 @@
     set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sem storage */ } },
   };
   // preferências desta janela (aba, vista, seleção do mapa/dex...)
-  let ui = { bag: 'itens', view: 'list', genes: false, move: null, zone: null, shop: 'itens', dexSel: 0, dexTab: 'reg', dexFilter: 'all', mark: false, ...store.get(`taskmon-ui-${KIND}`, {}) };
+  let ui = { bag: 'tudo', view: 'list', genes: false, move: null, zone: null, shop: 'itens', dexSel: 0, dexTab: 'reg', dexFilter: 'all', mark: false, ...store.get(`taskmon-ui-${KIND}`, {}) };
   const saveUi = () => store.set(`taskmon-ui-${KIND}`, ui);
   let sel = store.get('taskmon-sel', null); // uid do bicho escolhido (compartilhado)
   let boxFilter = { species: '', nature: '', natureNot: '', minIv: '', maxIv: '', shiny: '', gender: '' };
@@ -236,49 +236,76 @@
       }).join('')}</div>`;
   }
 
-  function bagItems(c) {
-    const debug = ui.bag === 'itens' && state.settings.debug ? [
+  // Mochila em bolsos: TUDO, CÁPSULAS, REMÉDIOS, FRUTAS, EVOLUÇÃO, ESFORÇO, SEGURAR, CHAVE e MTs.
+  const BAG_ORDER = ['capsulas', 'remedios', 'frutas', 'evolucao', 'esforco', 'segurar', 'chave'];
+  const BAG_LABEL = { tudo: 'TUDO', ...G.ITEM_CATS, chave: 'CHAVE', mts: 'MTs' };
+  const bagKey = () => (!ui.bag || ui.bag === 'itens' ? 'tudo' : ui.bag); // 'itens' = saves antigos
+  function bagDebug(c) {
+    return state.settings.debug ? [
       { id: 'debug_candy', kind: 'debug', name: 'Doce Raro (debug)', qty: '∞', desc: fighting() ? 'Só fora da luta' : c ? `Sobe ${G.SPECIES[c.species].name} 1 nível` : 'Sobe 1 nível', icon: '<span class="ss" style="font-size:9px;color:#fff">+1</span>', bg: '#7a2a5a', hi: '#f0a0d0', cmd: 'debugLevel' },
       { id: 'debug_evo', kind: 'debug', name: 'Pedra Coringa (debug)', qty: '∞', desc: fighting() ? 'Só fora da luta' : c && G.SPECIES[c.species].evolutions.some((e) => G.SPECIES[e.to]) ? `Força a evolução de ${G.SPECIES[c.species].name}` : 'Força a evolução (esse bicho não evolui)', icon: '<span class="ss" style="font-size:10px;color:#fff">▲</span>', bg: '#5a4a1a', hi: '#f0d080', cmd: 'debugEvolve' },
     ] : [];
-    return [...debug, ...bagItemsReal(c)];
   }
-  function bagItemsReal(c) {
-    if (ui.bag === 'segurar') {
-      return Object.entries(G.HELD).filter(([id]) => (state.items[id] || 0) > 0 || c?.held === id).map(([id, it]) => ({
-        id, kind: 'held', name: it.name, desc: it.desc, qty: state.items[id] || 0, held: c?.held === id,
-        icon: spr(id, { item: true, size: 28 }), bg: '#52401a', hi: '#e0a040', cmd: 'hold',
-      }));
+  /** Tudo da mochila, por bolso. SEGURAR lista tudo que dá pra segurar (frutas inclusas). */
+  function bagPockets(c) {
+    const own = (id) => (state.items[id] || 0) > 0;
+    const out = Object.fromEntries([...BAG_ORDER, 'mts'].map((k) => [k, []]));
+    for (const id of Object.keys(G.SHOP)) if (own(id) && !G.SHOP[id].hidden) out[G.itemCategory(id)].push(shopEntry(id, c));
+    for (const id of Object.keys(G.HELD)) {
+      if (!own(id) && c?.held !== id) continue;
+      out.segurar.push(heldEntry(id, c));
+      const cat = G.itemCategory(id);
+      if (!G.SHOP[id] && cat !== 'segurar' && own(id)) out[cat].push(heldEntry(id, c)); // ex.: baga_vida em FRUTAS
     }
-    if (ui.bag === 'mts') {
-      return Object.keys(G.TMS).filter((t) => G.hasTm(state, t)).map((t) => {
-        const m = G.MOVES[G.TMS[t].move];
-        return { id: t, kind: 'tm', name: `${t.toUpperCase()} · ${m.name}`, desc: `${G.TYPE_LABEL[m.type]} · ${m.cat === 'status' ? 'status' : `poder ${m.power}`} · ensine pra quem puder`, qty: '∞', icon: `<span class="ss" style="font-size:10px;color:#f2ecd8">MT</span>`, bg: TYPE_B[m.type], hi: 'rgba(255,255,255,.3)', cmd: 'tmInfo' };
-      });
-    }
-    return Object.entries(G.SHOP).filter(([id]) => (state.items[id] || 0) > 0).map(([id, it]) => {
-      if (it.evo) {
-        const ok = c && G.itemEvolution(c, id, { zone: state.zone });
-        const who = G.evoItemTargets(id).map((t) => `${G.SPECIES[t.from].name} → ${state.dex.seen[t.to] ? G.SPECIES[t.to].name : '???'}`).join(', ');
-        return { id, kind: 'evo', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#3a2a4a', hi: '#c0a0f0', cmd: 'evoItem',
-          desc: ok && !evoAllowed(ok) ? 'Só dá pra usar fora da luta' : ok ? `Usar em ${G.SPECIES[c.species].name}: evolui pra ${G.SPECIES[ok.to].name}` : who ? `Evolui: ${who}` : 'Nenhum bicho evolui com ela (ainda)', ready: !!ok && evoAllowed(ok) };
-      }
-      if (it.med) {
-        const ok = c && G.medUseful(c, it.med);
-        return { id, kind: 'med', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#2a4a3a', hi: '#8ac25a', cmd: 'useMed',
-          desc: `${G.medText(it.med)}${c ? (ok ? ` · usar em ${G.SPECIES[c.species].name}` : ` · nada a fazer em ${G.SPECIES[c.species].name}`) : ''}`, ready: !!ok };
-      }
-      if (it.ball) {
-        const main = state.settings.ball === id;
-        return { id, kind: 'ball', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#2a4048', hi: '#6fc0c0',
-          desc: `${G.ballText(id)}${main ? '' : ' · clique pra usar como principal'}`, cmd: 'setBall', main };
-      }
-      return {
-        id, kind: 'grit', name: it.name, qty: state.items[id],
-        desc: `Esforço nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1 (use no STATUS)`,
-        icon: spr(id, { item: true, size: 28 }), bg: '#3a4a5a', hi: '#8ab8e8', cmd: 'gritOpen',
-      };
+    out.mts = Object.keys(G.TMS).filter((t) => G.hasTm(state, t)).map((t) => {
+      const m = G.MOVES[G.TMS[t].move];
+      return { id: t, kind: 'tm', name: `${t.toUpperCase()} · ${m.name}`, desc: `${G.TYPE_LABEL[m.type]} · ${m.cat === 'status' ? 'status' : `poder ${m.power}`} · ensine pra quem puder`, qty: '∞', icon: `<span class="ss" style="font-size:10px;color:#f2ecd8">MT</span>`, bg: TYPE_B[m.type], hi: 'rgba(255,255,255,.3)', cmd: 'tmInfo' };
     });
+    return out;
+  }
+  /** Itens do bolso escolhido. Em TUDO vêm agrupados, com { sep: 'NOME' } antes de cada grupo. */
+  function bagItems(c, pockets = bagPockets(c)) {
+    const k = bagKey();
+    if (k !== 'tudo') return pockets[k] || [];
+    const out = [...bagDebug(c)];
+    for (const cat of BAG_ORDER) {
+      // em TUDO, SEGURAR só mostra o que não aparece em outro bolso
+      const list = cat === 'segurar' ? pockets.segurar.filter((e) => !G.SHOP[e.id] && G.itemCategory(e.id) === 'segurar' && e.qty > 0) : pockets[cat];
+      if (list.length) out.push({ sep: BAG_LABEL[cat] }, ...list);
+    }
+    return out;
+  }
+  function heldEntry(id, c) {
+    const it = G.HELD[id];
+    return { id, kind: 'held', name: it.name, desc: it.desc, qty: state.items[id] || 0, held: c?.held === id,
+      icon: spr(id, { item: true, size: 28 }), bg: '#52401a', hi: '#e0a040', cmd: 'hold' };
+  }
+  function shopEntry(id, c) {
+    const it = G.SHOP[id];
+    if (it.evo) {
+      const ok = c && G.itemEvolution(c, id, { zone: state.zone });
+      const who = G.evoItemTargets(id).map((t) => `${G.SPECIES[t.from].name} → ${state.dex.seen[t.to] ? G.SPECIES[t.to].name : '???'}`).join(', ');
+      const needs = it.trade && c && !ok && G.SPECIES[c.species].evolutions.find((e) => e.trade && e.held && c.held !== e.held);
+      return { id, kind: 'evo', name: it.name, qty: it.key ? '∞' : state.items[id], icon: spr(id, { item: true, size: 28 }), bg: it.key ? '#4a3a1a' : '#3a2a4a', hi: it.key ? '#e8c060' : '#c0a0f0', cmd: 'evoItem', key: !!it.key,
+        desc: ok && !evoAllowed(ok) ? 'Só dá pra usar fora da luta' : ok ? `Usar em ${G.SPECIES[c.species].name}: evolui pra ${G.SPECIES[ok.to].name}`
+          : needs ? `${G.SPECIES[c.species].name} precisa segurar ${G.HELD[needs.held] ? G.HELD[needs.held].name : needs.held} pra evoluir na troca`
+          : who ? `Evolui: ${who}` : 'Nenhum bicho evolui com ele (ainda)', ready: !!ok && evoAllowed(ok) };
+    }
+    if (it.med) {
+      const ok = c && G.medUseful(c, it.med);
+      return { id, kind: 'med', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#2a4a3a', hi: '#8ac25a', cmd: 'useMed',
+        desc: `${G.medText(it.med)}${c ? (ok ? ` · usar em ${G.SPECIES[c.species].name}` : ` · nada a fazer em ${G.SPECIES[c.species].name}`) : ''}${G.HELD[id] ? ' · dá pra segurar (aba SEGURAR)' : ''}`, ready: !!ok };
+    }
+    if (it.ball) {
+      const main = state.settings.ball === id;
+      return { id, kind: 'ball', name: it.name, qty: state.items[id], icon: spr(id, { item: true, size: 28 }), bg: '#2a4048', hi: '#6fc0c0',
+        desc: `${G.ballText(id)}${main ? '' : ' · clique pra usar como principal'}`, cmd: 'setBall', main };
+    }
+    return {
+      id, kind: 'grit', name: it.name, qty: state.items[id],
+      desc: `Esforço nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1 (use no STATUS)`,
+      icon: spr(id, { item: true, size: 28 }), bg: '#3a4a5a', hi: '#8ab8e8', cmd: 'gritOpen',
+    };
   }
 
   function viewEquipe() {
@@ -290,7 +317,9 @@
     const inTeam = state.team.includes(c);
     const nat = G.NATURES[c.nature] || {};
     const held = c.held && G.HELD[c.held];
-    const items = bagItems(c);
+    const pockets = bagPockets(c), bk = bagKey();
+    const items = bagItems(c, pockets);
+    const cats = ['tudo', ...BAG_ORDER, 'mts'].filter((k) => k === 'tudo' || k === bk || pockets[k].length);
     const actions = evoBtn(c) + (inTeam
       ? `${c.uid !== lead?.uid ? `<button class="pk sm" data-cmd="setLead" data-uid="${c.uid}" title="Definir como líder">★ LÍDER</button>` : '<span class="pk sm on" style="display:inline-flex;align-items:center">★ LÍDER</span>'}
          <button class="pk sm" data-cmd="toBox" data-uid="${c.uid}" ${state.team.length <= 1 ? 'disabled' : ''} title="Mandar pro Baú">BAÚ</button>`
@@ -323,18 +352,18 @@
           ${m.uid === lead?.uid ? '<span class="crown">★</span>' : ''}${readyEvos(m).length ? '<span class="evoup" title="Pode evoluir">▲</span>' : ''}${spr(m.species, { shiny: m.shiny, size: 32 })}
           <span class="hp"><i style="width:${pct(rr)};background:${hpColor(rr)}"></i></span></button>`;
       }).join('')}</div>
-      <div style="height:32px;flex-shrink:0;display:flex;gap:6px;align-items:center">
-        ${[['itens', 'ITENS'], ['segurar', 'SEGURAR'], ['mts', 'MTs']].map(([id, l]) => `<button class="pk${ui.bag === id ? ' on' : ''}" data-cmd="bag" data-bag="${id}" aria-pressed="${ui.bag === id}">${l}</button>`).join('')}
-        <button class="vt${ui.view === 'grid' ? ' on' : ''}" data-cmd="view" data-view="grid" aria-label="Ver em grade" style="margin-left:auto">${svg('grid', 14)}</button>
+      <div class="bagbar">
+        <div class="bagcats" role="tablist">${cats.map((k) => `<button class="pk sm${bk === k ? ' on' : ''}" role="tab" data-cmd="bag" data-bag="${k}" aria-pressed="${bk === k}">${BAG_LABEL[k]}${k === 'tudo' || bk === k ? '' : `<i>${pockets[k].length}</i>`}</button>`).join('')}</div>
+        <button class="vt${ui.view === 'grid' ? ' on' : ''}" data-cmd="view" data-view="grid" aria-label="Ver em grade">${svg('grid', 14)}</button>
         <button class="vt${ui.view === 'list' ? ' on' : ''}" data-cmd="view" data-view="list" aria-label="Ver em lista">${svg('list', 14)}</button>
       </div>
       <div class="inset scroll" style="flex:1;min-height:0;padding:2px">
-        ${!items.length ? `<p class="muted" style="margin:10px;font-size:14px">${ui.bag === 'mts' ? 'Nenhuma MT ainda. Compre na Loja ou ache em batalha.' : ui.bag === 'segurar' ? 'Nenhum item de segurar. Tem na Loja.' : 'Mochila vazia. Compre cápsulas na Loja.'}</p>`
+        ${!items.length ? `<p class="muted" style="margin:10px;font-size:14px">${bk === 'mts' ? 'Nenhuma MT ainda. Compre na Loja ou ache em batalha.' : bk === 'segurar' ? 'Nenhum item de segurar. Tem na Loja.' : bk === 'tudo' ? 'Mochila vazia. Compre cápsulas na Loja.' : `Nada em ${BAG_LABEL[bk]}. Tem na Loja.`}</p>`
           : ui.view === 'grid'
-            ? `<div class="bagcells">${items.map((b) => `<button class="cell" style="background:${b.bg};box-shadow:inset 0 3px 0 ${b.hi},inset -2px -2px 0 rgba(0,0,0,.4)${b.held ? ';outline:2px solid #e0a040' : ''}" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}" title="${esc(b.name)} — ${esc(b.desc)}">${b.icon}<span class="qty">${b.qty}</span></button>`).join('')}</div>`
-            : `<ul style="margin:0;padding:0;list-style:none">${items.map((b) => `<li><button class="lrow" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}">
+            ? `<div class="bagcells">${items.map((b) => b.sep ? `<span class="bagsep lbl">${b.sep}</span>` : `<button class="cell" style="background:${b.bg};box-shadow:inset 0 3px 0 ${b.hi},inset -2px -2px 0 rgba(0,0,0,.4)${b.held ? ';outline:2px solid #e0a040' : ''}" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}" title="${esc(b.name)} — ${esc(b.desc)}">${b.icon}<span class="qty">${b.qty}</span></button>`).join('')}</div>`
+            : `<ul style="margin:0;padding:0;list-style:none">${items.map((b) => b.sep ? `<li class="bagsep lbl">${b.sep}</li>` : `<li><button class="lrow" data-cmd="${b.cmd}" data-id="${b.id}" data-uid="${c.uid}">
                 <span class="ico" style="background:${b.bg};box-shadow:inset 0 3px 0 ${b.hi},inset -2px -2px 0 rgba(0,0,0,.4)">${b.icon}</span>
-                <span class="grow" style="display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:6px"><span class="nm">${esc(b.name)}</span>${b.held ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#e0a040;padding:1px 4px;line-height:1.2">SEGURADO</span>' : ''}${b.ready ? `<span class="ss" style="font-size:9px;color:#1b1608;background:${b.kind === 'med' ? '#8ac25a' : '#c0a0f0'};padding:1px 4px;line-height:1.2">${b.kind === 'med' ? 'PODE USAR' : 'PODE EVOLUIR'}</span>` : ''}${b.main ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#6fc0c0;padding:1px 4px;line-height:1.2">PRINCIPAL</span>' : ''}</span>
+                <span class="grow" style="display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:6px"><span class="nm">${esc(b.name)}</span>${b.held ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#e0a040;padding:1px 4px;line-height:1.2">SEGURADO</span>' : ''}${b.key ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#e8c060;padding:1px 4px;line-height:1.2">CHAVE</span>' : ''}${b.ready ? `<span class="ss" style="font-size:9px;color:#1b1608;background:${b.kind === 'med' ? '#8ac25a' : '#c0a0f0'};padding:1px 4px;line-height:1.2">${b.kind === 'med' ? 'PODE USAR' : 'PODE EVOLUIR'}</span>` : ''}${b.main ? '<span class="ss" style="font-size:9px;color:#1b1608;background:#6fc0c0;padding:1px 4px;line-height:1.2">PRINCIPAL</span>' : ''}</span>
                 <span class="ds">${esc(b.desc)}</span></span><span class="ss" style="font-size:13px;color:#d8dcd6">${b.qty}</span></button></li>`).join('')}</ul>`}
       </div>
       <nav class="menu" aria-label="Menu">
@@ -704,11 +733,6 @@
       <span style="display:flex;align-items:center;gap:4px;font-size:15px;font-weight:600;white-space:nowrap">${coin}${fmt(it.price)}</span>
       <button class="pk sm green" data-cmd="buy" data-item="${id}" data-qty="1" ${state.coins < it.price ? 'disabled' : ''}>+1</button>
       ${five ? `<button class="pk sm green" data-cmd="buy" data-item="${id}" data-qty="5" ${state.coins < it.price * 5 ? 'disabled' : ''}>+5</button>` : ''}</div>`;
-    const sold = ([, it]) => !it.hidden && it.price != null;
-    const capsI = Object.entries(G.SHOP).filter(([, it]) => it.ball).filter(sold);
-    const medI = Object.entries(G.SHOP).filter(([, it]) => it.med).filter(sold);
-    const evoI = Object.entries(G.SHOP).filter(([, it]) => it.evo).filter(sold);
-    const grit = Object.entries(G.SHOP).filter(([, it]) => it.grit);
     const ids = Object.keys(G.TMS);
     const owned = ids.filter((t) => G.hasTm(state, t)).length;
     const tabs = `<div class="tabs"><button class="tab ${ui.shop === 'itens' ? 'tab-on' : 'tab-off'}" data-cmd="shop" data-tab="itens">ITENS</button>
@@ -723,17 +747,35 @@
       }).join('')}</div></div>
       <span class="muted" style="font-size:13px;flex-shrink:0">MTs não se gastam: compre uma vez, ensine pra todos.</span>`;
     }
-    return `${tabs}<div class="inset scroll" style="flex:1;min-height:0;padding:2px">
-        <div style="padding:6px 8px"><span class="lbl">CÁPSULAS</span></div>${capsI.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · ${G.ballText(id)}${state.settings.ball === id ? ' · principal' : ''}`, true)).join('')}
-        ${medI.length ? `<div style="padding:10px 8px 6px"><span class="lbl">REMÉDIOS E OUTROS</span></div>${medI.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · ${G.medText(it.med)}`, true)).join('')}` : ''}
-        <div style="padding:10px 8px 6px"><span class="lbl">ESFORÇO</span></div>${grit.map(([id, it]) => row(id, it, `tem ${state.items[id] || 0} · nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1`, true)).join('')}
-        <div style="padding:10px 8px 6px"><span class="lbl">EVOLUÇÃO</span></div>${evoI.map(([id, it]) => {
-          const who = G.evoItemTargets(id).map((t) => (state.dex.seen[t.from] ? G.SPECIES[t.from].name : '???')).join(', ');
-          return row(id, it, `tem ${state.items[id] || 0} · ${who ? `evolui ${who}` : 'nenhum bicho usa ainda'}`, false);
-        }).join('')}
-        <div style="padding:10px 8px 6px"><span class="lbl">ITENS DE SEGURAR</span></div>${Object.entries(G.HELD).filter(([, it]) => it.price != null && !it.hidden).map(([id, it]) => row(id, it, `${state.items[id] ? `${state.items[id]} na mochila · ` : ''}${it.desc}`, false)).join('')}
+    // seções por bolso (as mesmas da mochila); os chips filtram
+    const sold = ([, it]) => !it.hidden && it.price != null;
+    const secs = Object.fromEntries(BAG_ORDER.map((k) => [k, []]));
+    for (const e of Object.entries(G.SHOP).filter(sold)) secs[G.itemCategory(e[0])].push(['shop', ...e]);
+    for (const e of Object.entries(G.HELD).filter(sold)) if (!G.SHOP[e[0]]) secs[G.itemCategory(e[0])].push(['held', ...e]);
+    const have = (id) => state.items[id] || 0;
+    const line = ([src, id, it]) => {
+      if (src === 'held') return row(id, it, `${have(id) ? `${have(id)} na mochila · ` : ''}${it.desc}`, G.itemCategory(id) === 'frutas');
+      if (it.key) {
+        const who = G.evoItemTargets(id).map((t) => (state.dex.seen[t.from] ? G.SPECIES[t.from].name : '???')).join(', ');
+        return have(id) ? `<div class="lrow"><span class="ico">${spr(id, { item: true, size: 28 })}</span>
+          <span class="grow" style="display:flex;flex-direction:column;gap:3px"><span class="nm">${esc(it.name)}</span><span class="ds">${esc(`${it.desc || ''}${who ? ` · evolui ${who}` : ''}`)}</span></span>
+          <span class="pk sm on" style="display:inline-flex;align-items:center">VOCÊ TEM</span></div>`
+          : row(id, it, `${it.desc || 'Item-chave'}${who ? ` · evolui ${who}` : ''}`, false);
+      }
+      if (it.ball) return row(id, it, `tem ${have(id)} · ${G.ballText(id)}${state.settings.ball === id ? ' · principal' : ''}`, true);
+      if (it.med) return row(id, it, `tem ${have(id)} · ${G.medText(it.med)}`, true);
+      if (it.grit) return row(id, it, `tem ${have(id)} · nível ${it.grit[0]}${it.grit[1] !== it.grit[0] ? `–${it.grit[1]}` : ''} → +1`, true);
+      const who = G.evoItemTargets(id).map((t) => (state.dex.seen[t.from] ? G.SPECIES[t.from].name : '???')).join(', ');
+      return row(id, it, `tem ${have(id)} · ${who ? `evolui ${who}` : 'nenhum bicho usa ainda'}`, false);
+    };
+    const sk = ui.shopCat && (ui.shopCat === 'tudo' || secs[ui.shopCat]?.length) ? ui.shopCat : 'tudo';
+    const cats = ['tudo', ...BAG_ORDER.filter((k) => secs[k].length)];
+    const show = sk === 'tudo' ? BAG_ORDER.filter((k) => secs[k].length) : [sk];
+    return `${tabs}<div class="bagbar"><div class="bagcats" role="tablist">${cats.map((k) => `<button class="pk sm${sk === k ? ' on' : ''}" role="tab" data-cmd="shopCat" data-cat="${k}" aria-pressed="${sk === k}">${BAG_LABEL[k]}${k === 'tudo' || sk === k ? '' : `<i>${secs[k].length}</i>`}</button>`).join('')}</div></div>
+      <div class="inset scroll" style="flex:1;min-height:0;padding:2px">
+        ${show.map((k, i) => `<div style="padding:${i ? 10 : 6}px 8px 6px"><span class="lbl">${k === 'segurar' ? 'ITENS DE SEGURAR' : G.ITEM_CATS[k]}</span></div>${secs[k].map(line).join('')}`).join('')}
       </div>
-      <span class="muted" style="font-size:13px;flex-shrink:0">Dê itens de segurar na EQUIPE (quadradinho do item).</span>`;
+      <span class="muted" style="font-size:13px;flex-shrink:0">${sk === 'chave' ? 'Itens-chave não se gastam: compre uma vez.' : 'Dê itens de segurar na EQUIPE (quadradinho do item).'}</span>`;
   }
 
   // ---------- DEX ----------
@@ -979,8 +1021,12 @@
     if (xm) xm.addEventListener('change', (e) => send({ type: 'evoSettings', xpMult: Number(e.target.value) }));
   }
 
+  let drawnOnce = false;
   function onState(s) {
     state = s;
+    // janela escondida (pré-carregada): desenha uma vez pra aquecer e depois só quando aparecer
+    if (document.hidden && drawnOnce) { lastKey = ''; return; }
+    drawnOnce = true;
     const slim = KIND === 'topbar' ? [s.coins, caps(), s.settings.ball, pinned, store.get('taskmon-mute', false), A.version] : {
       ...s, battle: null, resting: null, lastSaved: null, today: null,
       team: s.team.map((c) => [c.uid, c.species, c.level, c.xp, Math.round(c.hp), c.moves, c.known, c.status, c.effort, c.held, c.locked, c.pp]),
@@ -1057,6 +1103,7 @@
         break;
       }
       case 'bag': set({ bag: d.bag }); break;
+      case 'shopCat': set({ shopCat: d.cat }); break;
       case 'view': set({ view: d.view }); break;
       case 'tmInfo': openModal({ kind: 'tm', id: d.id, teaching: null }); break;
       case 'buyTm': send({ type: 'buyTm', tm: d.id }); break;
@@ -1273,6 +1320,7 @@
   window.addEventListener('focus', () => { const s = store.get('taskmon-sel', null); if (s !== sel) { sel = s; rerender(); } });
 
   if (KIND === 'topbar') document.body.classList.add('topbar');
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) rerender(); });
   header();
   A.onChange(rerender);
   await A.load();

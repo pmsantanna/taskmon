@@ -1,7 +1,7 @@
 // Processo principal do Electron: cria a faixa logo acima da barra de tarefas, o painel,
 // o ícone da bandeja, cuida do save em disco e carrega os sprites customizados.
 
-const { app, BrowserWindow, screen, Tray, Menu, ipcMain, nativeImage, shell, powerMonitor } = require('electron');
+const { app, BrowserWindow, screen, Tray, Menu, ipcMain, nativeImage, shell, powerMonitor, protocol } = require('electron');
 
 // Mesmo id dos atalhos criados pelo instalador (build.appId): o Windows agrupa a janela com o atalho e
 // usa o ícone dele na barra de tarefas.
@@ -284,6 +284,7 @@ function createStrip() {
   strip.once('ready-to-show', () => {
     strip.showInactive();
     placeStrip({ force: true });
+    setTimeout(preloadPanels, 2500); // depois que a faixa já está rodando
   });
   // "Mostrar área de trabalho" (Win+D) e afins escondem a janela: traz de volta.
   strip.on('hide', () => setTimeout(reassertTop, 300));
@@ -385,7 +386,7 @@ function panelBounds(kind) {
   const i = TRIO.indexOf(kind);
   if (i >= 0) return { x: o.x0 + i * o.step, y: o.y, width: o.w, height: o.h };
   // os outros abrem por cima, em cascata a partir do meio
-  const open = [...panels.keys()].filter((k) => !TRIO.includes(k)).length;
+  const open = [...panels.entries()].filter(([k, w]) => !TRIO.includes(k) && k !== kind && alive(w) && w.isVisible()).length;
   const d = Math.round(28 * o.z) * (open % 4);
   return { x: o.x0 + Math.round(o.step / 2) + d, y: o.y + d, width: o.w, height: o.h };
 }
@@ -393,6 +394,11 @@ function topbarBounds() {
   const o = trioOrigin();
   return { x: o.x0 + o.step, y: o.y - o.topH + Math.round(6 * o.z), width: o.w, height: o.topH };
 }
+
+// Janelas dos painéis: criadas uma vez (as do trio já na inicialização, escondidas) e depois só
+// mostradas/escondidas. Fechar = esconder; abrir de novo é instantâneo, sem recarregar a página.
+let quitting = false;
+app.on('before-quit', () => { quitting = true; });
 
 function makeWin(bounds, query) {
   const w = new BrowserWindow({
@@ -413,40 +419,67 @@ function makeWin(bounds, query) {
   });
   w.setMenu(null);
   w.loadFile(path.join(__dirname, 'renderer', 'panel.html'), { query });
-  const z = winZoom();
   w.webContents.on('did-finish-load', () => {
-    w.webContents.setZoomFactor(z);
+    w.webContents.setZoomFactor(winZoom());
     w.webContents.send('panel:pinned', pinned);
   });
+  w.loaded = new Promise((resolve) => w.once('ready-to-show', resolve));
+  w.on('close', (e) => { if (quitting) return; e.preventDefault(); w.hide(); });
   return w;
 }
 
-function ensureTopbar() {
-  if (alive(topbar)) { topbar.showInactive(); return; }
-  topbar = makeWin(topbarBounds(), { w: 'topbar' });
-  topbar.once('ready-to-show', () => topbar.showInactive());
-  topbar.on('closed', () => { topbar = null; });
+/** Mostra uma janela já criada no lugar padrão (espera a página carregar, se ainda não carregou). */
+function reveal(w, bounds, focus) {
+  w.loaded.then(() => {
+    if (!alive(w)) return;
+    if (w.isMinimized()) w.restore();
+    if (!w.isVisible()) {
+      w.setBounds(bounds);
+      w.webContents.setZoomFactor(winZoom());
+    }
+    if (focus) { w.show(); w.focus(); } else w.showInactive();
+  });
+}
+
+function getTopbar() {
+  if (!alive(topbar)) {
+    topbar = makeWin(topbarBounds(), { w: 'topbar' });
+    topbar.on('closed', () => { topbar = null; });
+  }
+  return topbar;
+}
+function ensureTopbar() { reveal(getTopbar(), topbarBounds(), false); }
+
+function getPanel(kind) {
+  let w = panels.get(kind);
+  if (alive(w)) return w;
+  w = makeWin(panelBounds(kind), { w: kind });
+  panels.set(kind, w);
+  w.on('hide', () => {
+    // sem nenhum painel aberto, a barra de cima some junto
+    setTimeout(() => { if (alive(topbar) && ![...panels.values()].some((p) => alive(p) && p.isVisible())) topbar.hide(); }, 0);
+  });
+  w.on('closed', () => panels.delete(kind));
+  return w;
 }
 
 /** Abre (ou traz pra frente) um painel. focus=false abre sem roubar o foco. */
 function openKind(kind, { focus = true, section = null } = {}) {
-  let w = panels.get(kind);
-  if (alive(w)) {
-    if (w.isMinimized()) w.restore();
-    if (focus) { w.show(); w.focus(); } else w.showInactive();
-    if (section) w.webContents.send('panel:goto', section);
-  } else {
-    w = makeWin(panelBounds(kind), { w: kind });
-    panels.set(kind, w);
-    w.webContents.once('did-finish-load', () => { if (section) w.webContents.send('panel:goto', section); });
-    w.once('ready-to-show', () => { if (focus) { w.show(); w.focus(); } else w.showInactive(); });
-    w.on('closed', () => {
-      panels.delete(kind);
-      if (![...panels.values()].some(alive) && alive(topbar)) topbar.close();
-    });
-  }
+  const w = getPanel(kind);
+  if (section) w.loaded.then(() => alive(w) && w.webContents.send('panel:goto', section));
+  reveal(w, panelBounds(kind), focus);
   ensureTopbar();
   return w;
+}
+
+/** Cria as janelas do trio e a barra de cima escondidas, uma de cada vez (sem pico de CPU). */
+async function preloadPanels() {
+  for (const make of [getTopbar, ...TRIO.map((k) => () => getPanel(k))]) {
+    if (quitting) return;
+    const w = make();
+    await w.loaded;
+    await new Promise((r) => setTimeout(r, 400));
+  }
 }
 
 const trioOpen = () => TRIO.some((k) => alive(panels.get(k)) && panels.get(k).isVisible());
@@ -455,8 +488,8 @@ function openTrio(focusKind = 'equipe') {
   openKind(focusKind);
 }
 function closeAllPanels() {
-  for (const w of [...panels.values()]) if (alive(w)) w.close();
-  if (alive(topbar)) topbar.close();
+  for (const w of [...panels.values()]) if (alive(w)) w.hide();
+  if (alive(topbar)) topbar.hide();
 }
 
 /** Pedido de abrir painel (faixa, bandeja ou outro painel). 'panels' liga/desliga o trio. */
@@ -500,13 +533,40 @@ function scanPngs(root, rel = '', out = {}) {
   return out;
 }
 
-/** Junta os PNGs do app + do usuário e devolve como data URLs (passa pelo CSP sem drama). */
-function loadAssets() {
-  const files = { ...scanPngs(APP_SPRITES), ...scanPngs(USER_SPRITES()) };
+// Sprites: em vez de mandar ~1250 PNGs em base64 pra cada janela (lento, pesado e repetido a cada
+// abertura), o principal monta UMA lista (arquivo, largura, altura) e serve os bytes por
+// tmsprite://app/<arquivo>. Cada janela só baixa o que desenha, e o Chromium guarda em cache.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'tmsprite', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+]);
+let spritePaths = {};     // 'creatures/pavio.png' -> caminho no disco
+let assetIndex = null;    // Promise<{ files: { rel: { url, w, h } }, config }>
+
+/** Largura e altura do PNG (cabeçalho IHDR, 24 bytes), mais o mtime pro cache. */
+async function pngInfo(abs) {
+  const fh = await fs.promises.open(abs, 'r');
+  try {
+    const buf = Buffer.alloc(24);
+    await fh.read(buf, 0, 24, 0);
+    const st = await fh.stat();
+    const ok = buf.readUInt32BE(12) === 0x49484452; // 'IHDR'
+    return { w: ok ? buf.readUInt32BE(16) : 0, h: ok ? buf.readUInt32BE(20) : 0, v: Math.round(st.mtimeMs) };
+  } finally { await fh.close(); }
+}
+
+async function buildAssetIndex() {
+  const paths = { ...scanPngs(APP_SPRITES), ...scanPngs(USER_SPRITES()) };
+  const list = Object.entries(paths);
   const out = {};
-  for (const [rel, abs] of Object.entries(files)) {
-    try { out[rel] = 'data:image/png;base64,' + fs.readFileSync(abs).toString('base64'); } catch { /* ignora */ }
+  for (let i = 0; i < list.length; i += 64) { // aos poucos, sem abrir mil arquivos de uma vez
+    await Promise.all(list.slice(i, i + 64).map(async ([rel, abs]) => {
+      try {
+        const { w, h, v } = await pngInfo(abs);
+        if (w && h) out[rel] = { url: `tmsprite://app/${rel.split('/').map(encodeURIComponent).join('/')}?v=${v}`, w, h };
+      } catch { /* ignora */ }
+    }));
   }
+  spritePaths = paths;
   const cfg = {
     ...readJson(path.join(APP_SPRITES, 'sprites.json'), {}),
     ...readJson(path.join(USER_SPRITES(), 'sprites.json'), {}),
@@ -514,8 +574,29 @@ function loadAssets() {
   return { files: out, config: cfg };
 }
 
+/** Lista dos sprites, montada uma vez e guardada (refeita quando a pasta muda). */
+function loadAssets() {
+  if (!assetIndex) assetIndex = buildAssetIndex().catch((err) => { assetIndex = null; console.error(err); return { files: {}, config: {} }; });
+  return assetIndex;
+}
+
+function serveSprites() {
+  protocol.handle('tmsprite', async (req) => {
+    const rel = decodeURIComponent(new URL(req.url).pathname.slice(1)).toLowerCase();
+    const abs = spritePaths[rel];
+    if (!abs) return new Response(null, { status: 404 });
+    try {
+      const data = await fs.promises.readFile(abs);
+      return new Response(data, { headers: { 'content-type': 'image/png', 'access-control-allow-origin': '*', 'cache-control': 'max-age=31536000, immutable' } });
+    } catch { return new Response(null, { status: 404 }); }
+  });
+}
+
 function broadcastAssetsChanged() {
-  for (const w of [strip, ...panelWindows()]) if (alive(w)) w.webContents.send('assets:changed');
+  assetIndex = null;
+  loadAssets().then(() => {
+    for (const w of [strip, ...panelWindows()]) if (alive(w)) w.webContents.send('assets:changed');
+  });
 }
 
 let watchTimer = null;
@@ -638,7 +719,7 @@ ipcMain.on('panel:win', (e, action) => {
   if (action === 'pin') return setPinned(!pinned);
   if (!alive(w)) return;
   if (action === 'min') w.minimize();
-  if (action === 'close') w.close();
+  if (action === 'close') w.hide();
 });
 // bicho escolhido num painel (EQUIPE, Baú) aparece nos outros (STATUS)
 ipcMain.on('ui:select', (_e, uid) => {
@@ -665,6 +746,8 @@ app.whenReady().then(() => {
   if (!config.layoutB) { config.width = 800; config.layoutB = true; delete config.mode; } // faixa nova (Layout B2)
   if (!config.sizeV3) { config.width = DEFAULT_CONFIG.width; config.sizeV3 = true; } // largura tipo TaskBarHero
   if (!config.sizeV2) { if (!config.scale || config.scale === 1) config.scale = DEFAULT_CONFIG.scale; config.sizeV2 = true; } // 100% ficou grande
+  serveSprites();
+  loadAssets(); // já vai lendo a lista enquanto a faixa abre
   createStrip();
   createTray();
   watchUserSprites();

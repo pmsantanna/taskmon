@@ -136,6 +136,15 @@ input[type=number] { width: 48px; }
 .held .ico.none { background: #262c32; box-shadow: inset 0 3px 0 #3a4048, inset -2px -2px 0 rgba(0,0,0,.4); }
 nav.menu { height: 56px; flex-shrink: 0; display: flex; justify-content: center; align-items: center; gap: 18px; }
 .bagcells { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+/* bolsos da mochila / seções da loja: chips que quebram linha */
+.bagbar { flex-shrink: 0; display: flex; gap: 6px; align-items: flex-start; }
+.bagcats { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.bagcats .pk.sm { height: 24px; padding: 0 7px; display: inline-flex; align-items: center; gap: 5px; }
+.bagcats .pk i { font-style: normal; font-size: 8px; color: #7a827a; }
+.bagbar .vt { height: 24px; width: 28px; }
+.bagsep { display: block; flex-basis: 100%; padding: 8px 6px 2px; list-style: none; }
+.bagcells .bagsep { padding: 4px 0 0; }
+.bagcells .bagsep:first-child, ul > .bagsep:first-child { padding-top: 4px; }
 .starters { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 .starter { display: flex; gap: 12px; align-items: center; padding: 8px; }
 

@@ -54,8 +54,10 @@ sozinhos). Ele gera `shared/db-data.js`, que o jogo carrega. Sem arquivos aqui, 
   espaço nem pontuação (`SPECIES_NIDORAN_F` = `nidoran_f`, `sMrMimeLevelUpLearnset` = `mr_mime`).
 - Golpes: o id vem do nome (`MOVE_LEECH_SEED` -> `leech_seed`) e precisa existir no `shared/moves.js`.
   Os que faltam são ignorados; o `npm run validar` lista quais são, do mais usado pro menos.
+- Bolsos da mochila/loja: o `pocket` do arquivo de itens decide as FRUTAS (`POCKET_BERRY_POUCH`); o resto vai
+  pelo uso (cápsula, remédio, evolução, esforço, segurar).
 - Evoluções: nível; item; carinho (`EVO_FRIENDSHIP`, de dia/noite); troca (vira o **Cabo de Ligação**, à
-  venda na Loja; com item segurado se for o caso); atributos (`ATK_GT_DEF`...); e personalidade
+  venda na Loja, item-chave que não se gasta; com item segurado se for o caso); atributos (`ATK_GT_DEF`...); e personalidade
   (Silcoon/Cascoon: metade vai pra cada lado). Beleza e Shedinja ainda não. Evolução pra espécie que não está no
   `species.js` fica de fora.
 - Itens: preço = preço do arquivo / 10. Cápsulas, MTs, itens-chave e cartas ficam de fora (o jogo tem os

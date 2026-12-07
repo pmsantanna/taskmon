@@ -35,13 +35,43 @@
     });
   }
 
-  /** Carrega (ou recarrega) tudo. Resolve quando as imagens estão decodificadas. */
+  // Imagens carregadas só quando alguém usa (no Electron vêm por tmsprite://, com o tamanho já
+  // lido do cabeçalho do PNG). Antes, cada janela recebia ~1250 PNGs em base64 e decodificava
+  // todos ao abrir, o que travava a máquina. Agora o pedido só sai ao tocar em width/height/src.
+  const setSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src').set;
+  const realComplete = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete').get;
+  let changeTimer = null;
+  function changed() {
+    if (changeTimer) return;
+    changeTimer = setTimeout(() => { changeTimer = null; cache.clear(); version++; listeners.forEach((cb) => cb()); }, 60);
+  }
+  function lazyImage(url, w, h) {
+    const img = new Image();
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      img.crossOrigin = 'anonymous'; // o canvas não fica "sujo" (gira matiz, toDataURL)
+      img.onload = changed;
+      setSrc.call(img, url);
+    };
+    Object.defineProperties(img, {
+      width: { get() { start(); return img.naturalWidth || w; } },
+      height: { get() { start(); return img.naturalHeight || h; } },
+      complete: { get() { start(); return realComplete.call(img); } },
+      src: { get() { start(); return url; } },
+    });
+    return img;
+  }
+
+  /** Carrega (ou recarrega) a lista de imagens. As do Electron chegam sob demanda. */
   async function load() {
     const bridge = root.bridge;
     let res = { files: {}, config: {} };
     try { if (bridge && bridge.loadAssets) res = (await bridge.loadAssets()) || res; } catch (e) { console.warn(e); }
     const entries = await Promise.all(
-      Object.entries(res.files || {}).map(async ([k, src]) => [k.toLowerCase(), await loadImage(src)]),
+      Object.entries(res.files || {}).map(async ([k, src]) => [k.toLowerCase(),
+        src && typeof src === 'object' ? lazyImage(src.url, src.w, src.h) : await loadImage(src)]),
     );
     files = {};
     for (const [k, img] of entries) if (img) files[k] = img;
@@ -159,8 +189,11 @@
   function normItem(s) {
     return String(s).toLowerCase().replace(/^item[_\s-]+/, '').replace(/[\s\-.']+/g, '_');
   }
+  // Itens daqui com nome em português: também valem os nomes em inglês dos PNGs.
+  const ITEM_FILE_ALIAS = { cabo_ligacao: ['link_cable', 'linking_cord'] };
   /** Arquivo do sprite do item: items/<id>.png ou com outro separador (sun-stone.png pro sun_stone). */
-  const itemKey = (id) => (files[`items/${id}.png`] ? `items/${id}.png` : itemIndex[normItem(id)] || null);
+  const itemKey = (id) => (files[`items/${id}.png`] ? `items/${id}.png`
+    : [id, ...(ITEM_FILE_ALIAS[id] || [])].map((n) => itemIndex[normItem(n)]).find(Boolean) || null);
 
   function itemRaw(id) {
     const ck = `i:${id}`;
