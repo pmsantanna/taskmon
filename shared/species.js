@@ -3037,6 +3037,7 @@
       xp: 215,
       catch: 0.3,
       female: 0,
+      legendary: true,
       egg: ['gelo'],
       learnset: {
         1: ['gelo'],
@@ -3057,6 +3058,7 @@
       xp: 215,
       catch: 0.3,
       female: 0,
+      legendary: true,
       egg: ['eletrico'],
       learnset: {
         1: ['eletrico'],
@@ -3077,6 +3079,7 @@
       xp: 215,
       catch: 0.3,
       female: 0,
+      legendary: true,
       egg: ['fogo'],
       learnset: {
         1: ['fogo'],
@@ -3157,6 +3160,7 @@
       xp: 218,
       catch: 0.03,
       female: 0,
+      legendary: true,
       egg: ['psiquico'],
       learnset: {
         1: ['psychic'],
@@ -3177,6 +3181,7 @@
       xp: 270,
       catch: 0.045,
       female: 0,
+      legendary: true,
       egg: ['psiquico'],
       learnset: {
         1: ['psychic'],

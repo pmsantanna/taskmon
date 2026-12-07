@@ -39,6 +39,11 @@
 //   pool     { especie: peso } dos selvagens. Vazio = usa as formas base de todas as espécies.
 //            Uma espécie também pode dizer onde aparece no species.js: zones: { idDoLugar: peso } (ou o
 //            nome de um bioma, ex.: zones: { caverna: 20 } = em todo lugar com bioma caverna).
+//   legendary { species: 'moltres', level: 50, chance: 0.06 }: o lendário que mora aqui. Aparece de vez em
+//            quando no lugar de um selvagem (chance por encontro, padrão 1/15) e só dá pra capturar uma
+//            vez por jogo: depois de capturado, some. A espécie precisa de legendary: true no species.js
+//            (lendários não entram no pool vazio nem na pesca).
+//   encounters mapa(s) do banco (db/wild-encounter.txt) quando o nome não bate: 'MT_EMBER_EXTERIOR' ou lista
 //   label    onde fica o nome no mapa: 'right' (padrão) | 'left' | 'up' | 'down' | 'none'
 //            ('top' e 'bottom' também valem, iguais a 'up' e 'down')
 
@@ -175,6 +180,7 @@
       at: [47.5, 5.5],
       unlock: 15,
       levels: [14, 24],
+      legendary: { species: 'mewtwo', level: 70 },
       pool: {},
       label: 'top',
     },
@@ -199,6 +205,7 @@
       at: [41.5, 23.5],
       unlock: 15,
       levels: [14, 24],
+      legendary: { species: 'articuno', level: 50 },
       pool: {},
       label: 'down',
     },
@@ -211,6 +218,7 @@
       at: [53, 8],
       unlock: 15,
       levels: [14, 24],
+      legendary: { species: 'zapdos', level: 50 },
       pool: {},
       label: 'right',
     },
@@ -248,6 +256,18 @@
       at: [33, 4],
       unlock: 15,
       levels: [14, 24],
+      legendary: { species: 'moltres', level: 50 },
+      // encontros do Mt. Ember do FireRed (Sevii Islands) no banco
+      encounters: [
+        'MT_EMBER_EXTERIOR',
+        'MT_EMBER_SUMMIT_PATH_1F',
+        'MT_EMBER_SUMMIT_PATH_2F',
+        'MT_EMBER_SUMMIT_PATH_3F',
+        'MT_EMBER_RUBY_PATH_1F',
+        'MT_EMBER_RUBY_PATH_B1F',
+        'MT_EMBER_RUBY_PATH_B2F',
+        'MT_EMBER_RUBY_PATH_B3F',
+      ],
       pool: {},
       label: 'up',
     },

@@ -580,8 +580,16 @@
     const here = state.zone === zsel.id, locked = !open.includes(zsel.id);
     const wild = G.hasWild(zsel);
     const league = G.leagueAt(zsel.id), gym = !league && G.gymAt(zsel.id);
-    const ids = areaOf(zsel);
+    const legend = wild && zsel.legend; // lendário do lugar (1 captura por jogo)
+    const ids = legend ? areaOf(zsel).slice(0, 3) : areaOf(zsel);
     const caught = ids.filter((id) => state.dex.caught[id]).length;
+    const legendCell = () => {
+      const sp = legend.species, sn = state.dex.seen[sp], got = G.legendCaught(state, sp);
+      const tip = got ? `${G.SPECIES[sp].name} (lendário): já capturado` : sn ? `${G.SPECIES[sp].name} (lendário): aparece de vez em quando, 1 captura por jogo` : 'Dizem que um lendário vive aqui…';
+      return `<span class="acell legend" style="background:${sn ? '#d8c890' : '#20262b'}" title="${esc(tip)}">${spr(sp, { size: 32, silhouette: !sn })}${got ? '<span class="got"></span>' : ''}<span class="lstar">★</span></span>`;
+    };
+    const legendTxt = legend ? (G.legendCaught(state, legend.species) ? ` · ★ ${G.SPECIES[legend.species].name} já capturado`
+      : state.dex.seen[legend.species] ? ` · ★ ${G.SPECIES[legend.species].name} aparece de vez em quando` : ' · ★ dizem que um lendário vive aqui') : '';
     const [dName, dColor] = diffOf(zsel);
     const showLabels = F.s >= 11; // afastado demais: só os pontos
     // regiões (retângulos de terra), grade e nomes
@@ -713,13 +721,13 @@
       <div class="inset zinfo">
         <div style="display:flex;align-items:center;gap:8px"><h3 class="ss sh" style="margin:0;font-size:15px;font-weight:400;letter-spacing:1px;color:#ead9b0">${esc(zsel.name.toUpperCase())}</h3>
           <span class="diff" style="background:${dColor}">${dName}</span>${wild ? `<span class="ss gold" style="margin-left:auto;font-size:13px">NV ${zsel.levels[0]}–${zsel.levels[1]}</span>` : ''}</div>
-        <span style="font-size:13px;color:#a8b0a8;line-height:1.2">${here && !gym && !league ? 'Você está aqui.' : regLocked(zsel) ? 'Essa região ainda está bloqueada.' : locked ? esc(G.lockText(state, zsel, true)) : league ? `${here ? 'Você está aqui. ' : ''}${esc(league.name)}: ${G.leagueRoster(state).map((r) => esc(r.leader)).join(', ')}. Sem descanso entre as lutas.${state.hallOfFame && state.hallOfFame.length ? ' Hall da Fama: ' + esc(state.hallOfFame[state.hallOfFame.length - 1].team.map((m) => G.SPECIES[m.species] ? G.SPECIES[m.species].name : m.species).join(', ')) + '.' : ''}` : gym ? `${here ? 'Você está aqui. ' : ''}Ginásio de ${esc(gym.leader)}${gym.type ? ` (tipo ${esc(G.TYPE_LABEL[gym.type] || gym.type)})` : ''} · ${gym.team.length} ${gym.team.length > 1 ? 'bichos' : 'bicho'} até o NV ${gym.top}.` : wild ? `${KIND_LABEL[zsel.kind] || 'Lugar'} · ${Object.keys(zsel.pool).length} espécies por aqui` : 'Cidade: sem bichos selvagens, a equipe só passeia e descansa.'}</span>
+        <span style="font-size:13px;color:#a8b0a8;line-height:1.2">${here && !gym && !league ? 'Você está aqui.' : regLocked(zsel) ? 'Essa região ainda está bloqueada.' : locked ? esc(G.lockText(state, zsel, true)) : league ? `${here ? 'Você está aqui. ' : ''}${esc(league.name)}: ${G.leagueRoster(state).map((r) => esc(r.leader)).join(', ')}. Sem descanso entre as lutas.${state.hallOfFame && state.hallOfFame.length ? ' Hall da Fama: ' + esc(state.hallOfFame[state.hallOfFame.length - 1].team.map((m) => G.SPECIES[m.species] ? G.SPECIES[m.species].name : m.species).join(', ')) + '.' : ''}` : gym ? `${here ? 'Você está aqui. ' : ''}Ginásio de ${esc(gym.leader)}${gym.type ? ` (tipo ${esc(G.TYPE_LABEL[gym.type] || gym.type)})` : ''} · ${gym.team.length} ${gym.team.length > 1 ? 'bichos' : 'bicho'} até o NV ${gym.top}.` : wild ? `${KIND_LABEL[zsel.kind] || 'Lugar'} · ${Object.keys(zsel.pool).length} espécies por aqui${esc(legendTxt)}` : 'Cidade: sem bichos selvagens, a equipe só passeia e descansa.'}</span>
         <div style="display:flex;align-items:flex-end;gap:8px;margin-top:auto">
           ${wild ? `<div style="display:flex;flex-direction:column;gap:5px"><span class="lbl">BICHOS DA ÁREA · DEX ${caught}/${ids.length}</span>
             <div style="display:flex;gap:6px">${ids.map((id) => {
               const sn = state.dex.seen[id];
               return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'}" title="${sn ? esc(G.SPECIES[id].name) : '???'}">${spr(id, { size: 32, silhouette: !sn })}${state.dex.caught[id] ? '<span class="got"></span>' : ''}</span>`;
-            }).join('')}</div></div>` : league ? leagueBox() : gym ? gymBox(gym) : `<span class="lbl">${esc(G.regionOf(zsel).name.toUpperCase())}</span>`}
+            }).join('')}${legend ? legendCell() : ''}</div></div>` : league ? leagueBox() : gym ? gymBox(gym) : `<span class="lbl">${esc(G.regionOf(zsel).name.toUpperCase())}</span>`}
           ${league && here ? leagueBtn() : gym && here ? gymBtn(gym) : `<button class="tab tab-on" data-cmd="zone" data-id="${zsel.id}" ${here || locked ? 'disabled' : ''} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
             <span style="font-size:14px;line-height:1">VIAJAR</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${here ? 'você está aqui' : locked ? 'bloqueado' : gym ? 'pra desafiar o líder' : league ? 'pra desafiar a Liga' : 'vai agora mesmo'}</span></button>`}
         </div>

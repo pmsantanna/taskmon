@@ -221,6 +221,26 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
   da equipe; se for trocado por um bicho do Baú, o que chegou vira o líder. Mexer no líder no meio de uma luta
   faz o selvagem fugir; no meio de um desafio (ginásio/Liga) só dá pra reordenar.
 
+### Lendários
+
+Cada lendário mora num lugar e aparece de vez em quando no lugar de um selvagem (1 em 15 encontros):
+
+| Lendário | Onde | Nível | Abre com |
+|---|---|---|---|
+| Articuno | Seafoam Islands | 50 | Insígnia da Alma (Koga) |
+| Zapdos | Power Plant | 50 | Insígnia da Alma (Koga) |
+| Moltres | Mt. Ember | 50 | Insígnia do Vulcão (Blaine) |
+| Mewtwo | Caverna de Cerulean | 70 | Insígnia da Terra (Giovanni) |
+
+- **Uma captura por jogo**: capturado, ele não aparece mais (`state.legendCaught`). Derrotado sem
+  capturar, recusado ou fugido, ele ainda volta.
+- Mesmo no modo de captura manual, a faixa pergunta "Capturar?" (30 s pra responder); no automático,
+  tenta enquanto houver cápsula. Depois de escapar, um lendário foge mais (25%).
+- No MAPA, o lugar mostra o lendário com uma ★ (silhueta até você ver).
+- Mew não tem lugar (no original é de evento) e não aparece como selvagem.
+- Pra mudar: `legendary: { species, level, chance }` no lugar (`shared/regions.js`) e `legendary: true`
+  na espécie (`shared/species.js`). No console de testes, `lendario` chama o lendário do lugar.
+
 ### Liga (Elite dos Quatro e Campeão)
 
 No Indigo Plateau (`LEAGUE` no `shared/gyms.js`), com as 8 insígnias: Lorelei, Bruno, Agatha, Lance e o

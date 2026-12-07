@@ -221,6 +221,7 @@
     sim.round = 0;
     sim.lastReward = null;
     sim.fought = new Set();
+    sim.legendLeft = false;
     const gym = sim.gym && gymStage();
     sim.log = [gym ? `${gym.leader} mandou ${name(sim.wild)} nv ${sim.wild.level}!` : `Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
     setPhase('appear');
@@ -230,7 +231,11 @@
     } else {
       sim.alertT = 1.6;
       bubble('wild', '!', { accent: '#c0402e', color: '#e06a52', life: 1.6 }); // "!" em cima do selvagem
-      if (sim.wild.shiny) toast(`Um ${name(sim.wild)} brilhante apareceu!`, 4, { kind: 'alert' });
+      if (sim.wild.legendary) { // lendário: só uma captura por jogo
+        if (state.settings.collapsed) state.settings.collapsed = false;
+        sim.log[0] = `O lendário ${name(sim.wild)} nv ${sim.wild.level} apareceu!`;
+        toast(`O lendário ${name(sim.wild)} apareceu!`, 4.5, { kind: 'alert', sub: 'Só dá pra capturar uma vez por jogo' });
+      } else if (sim.wild.shiny) toast(`Um ${name(sim.wild)} brilhante apareceu!`, 4, { kind: 'alert' });
     }
     sync();
   }
@@ -238,6 +243,13 @@
   function setPhase(p) {
     sim.phase = p;
     sim.t = 0;
+    // lendário que foi embora sem ser capturado: avisa que ele ainda volta
+    const w = sim.wild;
+    if ((p === 'win' || p === 'rest') && w && w.legendary && !sim.legendLeft && !G.legendCaught(state, w.species)) {
+      sim.legendLeft = true;
+      const z = G.LEGENDS.find((l) => l.species === w.species);
+      toast(`${G.SPECIES[w.species].name} foi embora…`, 3.5, { sub: `Ainda pode aparecer de novo${z ? ` em ${G.zoneById(z.zone).name}` : ''}` });
+    }
   }
 
   function endBattle() {
@@ -702,6 +714,7 @@
   // pergunta "Tentar outra?" ou deixa ir. Depois de escapar ele ainda pode fugir.
   const AUTO_TRIES = 3;
   const PROMPT_S = 10; // sem resposta, deixa ir
+  const PROMPT_LEGEND_S = 30; // lendário: mais tempo pra responder
   const DOWN_S = 3;    // janela do modo manual pra clicar no caído
 
   function afterDefeat() {
@@ -712,7 +725,7 @@
       toast('Sem cápsulas pra capturar!');
       return setPhase('win');
     }
-    if (mode === 'ask') return openPrompt('catch');
+    if (mode === 'ask' || w.legendary) return openPrompt('catch'); // lendário: pergunta até no manual (não passa batido)
     setPhase('down'); // manual: clique no caído pra lançar
   }
 
@@ -846,7 +859,7 @@
       } else {
         const mode = state.settings.catchMode;
         const auto = mode === 'all' || mode === 'new';
-        if (auto && sim.catchTries < AUTO_TRIES && pickCapsule(w)) setPhase('retry');
+        if (auto && (w.legendary || sim.catchTries < AUTO_TRIES) && pickCapsule(w)) setPhase('retry'); // lendário: tenta enquanto tiver cápsula
         else if (auto) { toast(`${name(w)} escapou, desisti depois de ${sim.catchTries} tentativa(s)`, 3); setPhase('win'); }
         else openPrompt('retry');
       }
@@ -1001,7 +1014,7 @@
       }
 
       case 'prompt':
-        if (sim.t >= PROMPT_S) { sim.prompt = null; log(`${name(sim.wild)} foi embora.`); setPhase('win'); sync(); }
+        if (sim.t >= (sim.wild && sim.wild.legendary ? PROMPT_LEGEND_S : PROMPT_S)) { sim.prompt = null; log(`${name(sim.wild)} foi embora.`); setPhase('win'); sync(); }
         break;
 
       case 'down':
@@ -2394,7 +2407,7 @@
         q: sim.prompt === 'retry' ? 'Tentar outra?' : 'Capturar?',
         ball: ballIconUrl((state.items[state.settings.ball] || 0) > 0 ? state.settings.ball : pickCapsuleQuiet() || state.settings.ball), // a cápsula que vai ser lançada
         who: `${G.SPECIES[w.species].name.toUpperCase()} NV${w.level}`,
-        frac: Math.max(0, 1 - sim.t / PROMPT_S),
+        frac: Math.max(0, 1 - sim.t / (sim.wild && sim.wild.legendary ? PROMPT_LEGEND_S : PROMPT_S)),
       };
     } else if (sim.toast) {
       v.toast = { text: sim.toast.text, sub: sim.toast.sub, kind: sim.toast.kind, x: Math.round(fieldW / 2) };
@@ -2577,6 +2590,7 @@
   const CONSOLE_HELP = [
     'add <bicho> [nv] [shiny] [equipe]  - coloca no Baú (ou na equipe)',
     'spawn <bicho> [nv] [shiny]  - selvagem agora, captura garantida',
+    'lendario  - o lendário do lugar aparece agora (Seafoam, Power Plant, Mt. Ember, Caverna de Cerulean)',
     'catch on|off  - toda captura sai 100%',
     'item <item> [qtd]  - ex.: item ultra-ball 10',
     'level <nv>  - nível do líder (aprende os golpes até lá)',
@@ -2612,6 +2626,18 @@
           (toTeam ? state.team : state.box).push(cr);
           state.dex.seen[sp] = true; state.dex.caught[sp] = true;
           say(`${name(cr)} nv ${cr.level} foi pro ${toTeam ? 'time' : 'Baú'}.`);
+          break;
+        }
+        case 'lendario': case 'legend': { // o lendário do lugar, como se tivesse aparecido sozinho
+          if (!state.starterChosen || !lead) { say('Escolha o inicial primeiro.'); break; }
+          const lg = G.legendaryAt(state, state.zone);
+          if (!lg) { say(G.zoneById(state.zone).legend ? 'O lendário daqui já foi capturado.' : `Nenhum lendário mora aqui. Lendários: ${G.LEGENDS.map((l) => `${l.species} (${l.zone})`).join(', ')}`); break; }
+          if (lead.hp <= 0) lead.hp = G.maxHp(lead);
+          sim.event = null; sim.fly = null;
+          endBattle();
+          let forced = false; // só o sorteio do lendário sai 0; o resto (brilho, IVs) é sorte normal
+          startEncounter(G.rollWild(state, () => (forced ? Math.random() : ((forced = true), 0))));
+          say(`${name(sim.wild)} nv ${sim.wild.level} apareceu.`);
           break;
         }
         case 'spawn': {

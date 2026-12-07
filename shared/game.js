@@ -853,6 +853,26 @@
     }
     return path[0];
   }
+  // Lendário do lugar (legendary do regions.js): { species, level, chance } ou null
+  const LEGEND_CHANCE = 1 / 15;
+  function legendOf(z) {
+    const l = z.legendary;
+    if (!l) return null;
+    const o = typeof l === 'string' ? { species: l } : l;
+    if (!SPECIES[o.species]) {
+      SPECIES_WARNINGS.push(
+        `regions.js: ${z.id}: lendário ${o.species} não existe no species.js`,
+      );
+      return null;
+    }
+    if (!SPECIES[o.species].legendary)
+      SPECIES_WARNINGS.push(
+        `regions.js: ${z.id}: ${o.species} sem legendary: true no species.js (pode aparecer como selvagem comum em lugar de pool vazio)`,
+      );
+    const lv = Math.max(1, Math.min(100, Math.round(Number(o.level) || 50)));
+    const chance = Number(o.chance) > 0 ? Math.min(1, Number(o.chance)) : LEGEND_CHANCE;
+    return { species: o.species, level: lv, chance };
+  }
   const ZONES = RD.ZONES.filter((z) => z && z.id).map((z) => ({
     ...z,
     path: okPath(z.path) ? z.path : null,
@@ -872,6 +892,7 @@
     at: okPath(z.path) ? pathMid(z.path) : z.at || [0, 0],
     links: (z.links || []).map((l) => (typeof l === 'string' ? { to: l } : l)),
     pool: z.pool || {},
+    legend: legendOf(z),
   }));
   if (!ZONES.length)
     throw new Error('shared/regions.js está sem lugares (ZONES).');
@@ -3215,6 +3236,10 @@
     if (!zoneById(state.zone) || regionOf(zoneById(state.zone)).locked)
       state.zone = START_ZONE;
     migrateBalls(state); // ids antigos das cápsulas
+    // saves de antes da regra: lendário que já foi capturado conta como a captura do jogo
+    for (const l of LEGENDS)
+      if (state.dex && state.dex.caught && state.dex.caught[l.species])
+        state.legendCaught = { ...(state.legendCaught || {}), [l.species]: true };
     for (const [id, it] of Object.entries(SHOP))
       if (it.alias && state.items && state.items[id]) {
         // pedra daqui -> a do banco
@@ -3451,6 +3476,18 @@
     return { first, coins, tm, opened };
   }
 
+  // ---------- Lendários ----------
+  // Cada um mora num lugar (legendary no regions.js) e só pode ser capturado uma vez por jogo:
+  // state.legendCaught = { moltres: true }. Capturado de qualquer jeito (addCaught), não aparece mais.
+  const legendCaught = (state, sp) => !!(state.legendCaught && state.legendCaught[sp]);
+  /** O lendário que ainda pode aparecer nesse lugar, ou null. */
+  function legendaryAt(state, zoneId) {
+    const z = zoneById(zoneId);
+    return z && z.legend && !legendCaught(state, z.legend.species) ? z.legend : null;
+  }
+  /** Todos os lendários com lugar, e se já foram capturados (pra Dex/MAPA). */
+  const LEGENDS = ZONES.filter((z) => z.legend).map((z) => ({ zone: z.id, ...z.legend }));
+
   function rollWild(state, rng = Math.random) {
     if (state.stats.battles === 0) {
       // primeira luta sempre tranquila: o bicho mais comum de onde a equipe está (ou do lugar mais
@@ -3465,6 +3502,16 @@
     }
     let zone = zoneById(state.zone) || FIRST_WILD;
     if (!hasWild(zone)) zone = FIRST_WILD; // cidade: quem chama já não deveria pedir selvagem aqui
+    const lg = legendaryAt(state, zone.id);
+    if (lg && rng() < lg.chance) {
+      // o lendário do lugar (até ser capturado; derrotado ou fugido, ainda volta)
+      const wild = createCreature(lg.species, lg.level, rng);
+      wild.legendary = true;
+      state.dex.seen[lg.species] = true;
+      state.dex.seenAt = state.dex.seenAt || {};
+      if (!state.dex.seenAt[lg.species]) state.dex.seenAt[lg.species] = zone.id;
+      return wild;
+    }
     const species = weighted(rng, zone.pool);
     const lv = (zone.wildLevels && zone.wildLevels[species]) || zone.levels; // nível do encontro (banco) ou do lugar
     const wild = createCreature(species, randInt(rng, lv[0], lv[1]), rng);
@@ -3534,6 +3581,9 @@
     else state.box.push(c);
     state.dex.caught[c.species] = true;
     state.stats.caught++;
+    if (SPECIES[c.species].legendary)
+      state.legendCaught = { ...(state.legendCaught || {}), [c.species]: true }; // 1 por jogo
+    delete c.legendary;
   }
 
   /** XP pro líder e uma parte (30%) pro resto da equipe. Devolve os eventos do líder. */
@@ -4294,6 +4344,9 @@
     lockText,
     rollWild,
     addCaught,
+    LEGENDS,
+    legendaryAt,
+    legendCaught,
     rewardWin,
     buy,
     moveCreature,
