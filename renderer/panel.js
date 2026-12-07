@@ -558,7 +558,7 @@
       const refUrl = regionImage(r);
       const ia = Array.isArray(r.imageArea) && r.imageArea.length === 4 ? r.imageArea : a;
       const [ix0, iy0] = P(ia[0], ia[1]), [ix1, iy1] = P(ia[2], ia[3]);
-      const ref = refUrl ? `<image href="${refUrl}" x="${ix0}" y="${iy0}" width="${ix1 - ix0}" height="${iy1 - iy0}" preserveAspectRatio="none" opacity="${r.imageOpacity ?? 0.5}" pointer-events="none"/>` : '';
+      const ref = refUrl ? `<image data-keep="ref:${esc(r.id)}" href="${refUrl}" x="${ix0}" y="${iy0}" width="${ix1 - ix0}" height="${iy1 - iy0}" preserveAspectRatio="none" opacity="${r.imageOpacity ?? 0.5}" pointer-events="none"/>` : '';
       const lines = [];
       if (F.s >= 8) {
         for (let c = Math.ceil(a[0]); c <= a[2]; c++) { const [x] = P(c, 0); lines.push(`M${x} ${y0}V${y1}`); }
@@ -1054,7 +1054,17 @@
     const keep = [...body.querySelectorAll('.scroll')].map((el) => el.scrollTop);
     const ci = $('conIn'); // console: não perde o que está sendo digitado
     const conKeep = ci ? { v: ci.value, focus: document.activeElement === ci, a: ci.selectionStart, b: ci.selectionEnd } : null;
+    // imagens marcadas com data-keep (a imagem de fundo das regiões no MAPA) passam pro HTML novo já
+    // carregadas: um <image> de SVG recriado recarrega sempre e some por uns quadros (o mapa piscava)
+    const kept = new Map([...body.querySelectorAll('[data-keep]')].map((el) => [el.dataset.keep, el]));
     body.innerHTML = (VIEWS[KIND] || viewEquipe)();
+    for (const el of body.querySelectorAll('[data-keep]')) {
+      const old = kept.get(el.dataset.keep);
+      if (!old || old.getAttribute('href') !== el.getAttribute('href') || old.getAttribute('src') !== el.getAttribute('src')) continue;
+      for (const a of [...old.attributes]) if (!el.hasAttribute(a.name)) old.removeAttribute(a.name);
+      for (const a of [...el.attributes]) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
+      el.replaceWith(old);
+    }
     body.querySelectorAll('.scroll').forEach((el, i) => { if (keep[i]) el.scrollTop = keep[i]; });
     const ci2 = $('conIn');
     if (ci2 && conKeep) { ci2.value = conKeep.v; if (conKeep.focus) { ci2.focus(); ci2.setSelectionRange(conKeep.a, conKeep.b); } }
@@ -1074,7 +1084,10 @@
     // janela escondida (pré-carregada): desenha uma vez pra aquecer e depois só quando aparecer
     if (document.hidden && drawnOnce) { lastKey = ''; return; }
     drawnOnce = true;
-    const slim = KIND === 'topbar' ? [s.coins, caps(), s.settings.ball, pinned, store.get('taskmon-mute', false), A.version] : {
+    // só o que a janela mostra: o MAPA não depende de HP/EXP/moedas, que mudam a cada golpe na faixa
+    // (refazer o mapa inteiro com a faixa lutando fazia ele piscar)
+    const slim = KIND === 'topbar' ? [s.coins, caps(), s.settings.ball, pinned, store.get('taskmon-mute', false), A.version]
+      : KIND === 'mapa' ? [s.zone, s.badges, s.settings, Object.keys(s.dex.seen).length, Object.keys(s.dex.caught).length, G.ZONES.map((z) => G.lockText(s, z)).join('|'), ui, A.version, pinned] : {
       ...s, battle: null, resting: null, lastSaved: null, today: null,
       team: s.team.map((c) => [c.uid, c.species, c.level, c.xp, Math.round(c.hp), c.moves, c.known, c.status, c.effort, c.held, c.locked, c.pp]),
       box: s.box.map((c) => [c.uid, c.level, c.locked, c.held, c.moves]),

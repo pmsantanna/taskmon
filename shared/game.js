@@ -558,8 +558,11 @@
     return [Math.min(...xs) - 2, Math.min(...ys) - 2, Math.max(...xs) + 2, Math.max(...ys) + 2];
   }
   const START_ZONE = (zoneById(REGIONS[0].start) || ZONES.find(hasWild) || ZONES[0]).id;
-  const FIRST_WILD = ZONES.find((z) => hasWild(z) && !regionOf(z).locked) ||
-    ZONES.find(hasWild) || {
+  // o lugar com selvagens mais fácil (menor nível), não o primeiro da lista do regions.js: a ordem lá
+  // é só a de escrita (o primeiro com selvagens era a Cerulean Cave, e a 1ª luta virava um Parasect)
+  const easiest = (zs) => zs.filter(hasWild).sort((a, b) => a.levels[0] - b.levels[0] || a.levels[1] - b.levels[1])[0];
+  const FIRST_WILD = easiest(ZONES.filter((z) => !regionOf(z).locked)) ||
+    easiest(ZONES) || {
       ...ZONES[0],
       kind: 'rota',
       pool: Object.fromEntries(SPECIES_ORDER.map((id) => [id, 1])),
@@ -2294,8 +2297,10 @@
 
   function rollWild(state, rng = Math.random) {
     if (state.stats.battles === 0) {
-      // primeira luta sempre tranquila: o bicho mais comum da 1ª zona, nível 2
-      const pool = FIRST_WILD.pool;
+      // primeira luta sempre tranquila: o bicho mais comum de onde a equipe está (ou do lugar mais
+      // fácil, se ali não tem selvagem), nível 2
+      const here = zoneById(state.zone);
+      const pool = (here && hasWild(here) ? here : FIRST_WILD).pool;
       const sp = Object.keys(pool).sort((a, b) => pool[b] - pool[a])[0];
       state.dex.seen[sp] = true;
       const first = createCreature(sp, 2, rng);
