@@ -1,0 +1,3 @@
+# scripts do WSL/Linux precisam de LF (com CRLF o bash quebra: /bin/bash^M); .cmd do Windows com CRLF
+*.sh text eol=lf
+*.cmd text eol=crlf

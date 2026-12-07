@@ -48,6 +48,33 @@ Programas; os atalhos apontam direto pro ícone do jogo (`resources\icon.ico`). 
 - A versão do instalador vem do `version` do `package.json`.
 - Gerar no Linux/macOS precisa do Wine (o electron-builder roda o instalador pra extrair o desinstalador).
 
+### Gerar pelo WSL + Docker (sem o EPERM do Windows)
+
+Em máquina da empresa, o `npm run dist` no Windows costuma falhar com **EPERM** (bloqueio pra criar
+subprocesso). O `scripts/build-docker.sh` faz o mesmo build dentro do Docker, na imagem oficial
+`electronuserland/builder:wine`, e os `.exe` saem no `dist/` de sempre:
+
+```bash
+./scripts/build-docker.sh                  # os dois (no WSL, na pasta do projeto)
+./scripts/build-docker.sh dist:instalador  # só o instalador
+./scripts/build-docker.sh dist:portatil    # só o portátil
+```
+
+No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na pasta do projeto).
+
+- **Proxy**: exporte `HTTP_PROXY`/`HTTPS_PROXY` antes, ou copie `scripts/build-docker.env.exemplo` pra
+  `scripts/build-docker.env` (fica fora do git) e ponha o proxy lá. O script repassa pro npm, pro download do
+  Electron e pro electron-builder. Proxy em `127.0.0.1`/`localhost` (cntlm, px): usa a rede do host sozinho.
+- **Certificado da empresa** (erro `self-signed certificate in certificate chain`): exporte o certificado raiz
+  (.crt Base64) e aponte `TASKMON_CA_CERT` pra ele.
+- Docker que precisa de `sudo`: o script detecta (ou use `TASKMON_DOCKER="sudo docker"`). Docker parado no
+  WSL sem Docker Desktop: `sudo service docker start`.
+- O `node_modules` do build fica num volume do Docker (`taskmon-node-modules`), separado do seu `node_modules`
+  do Windows, e os downloads do Electron/NSIS ficam em cache (`taskmon-electron-cache`,
+  `taskmon-electron-builder-cache`): da segunda vez é bem mais rápido. Pra zerar:
+  `docker volume rm taskmon-node-modules taskmon-npm-cache taskmon-electron-cache taskmon-electron-builder-cache`.
+- Outra imagem (ex.: uma da empresa): `TASKMON_BUILDER_IMAGE=noise-builder:wine ./scripts/build-docker.sh`.
+
 ## Como jogar
 
 - **Painéis** (botão da faixa): abre STATUS, EQUIPE e MAPA lado a lado; clique de novo pra fechar.

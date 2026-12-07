@@ -31,3 +31,6 @@ desktop.ini
 # Env
 .env
 .env.*
+
+# config local do build no Docker (proxy da empresa)
+scripts/build-docker.env
