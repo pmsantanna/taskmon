@@ -3175,7 +3175,7 @@
       },
     },
     mew: {
-      name: 'Mewtwo',
+      name: 'Mew',
       types: ['psiquico'],
       base: { hp: 100, atk: 100, def: 100, mag: 100, res: 100, spd: 100 },
       xp: 270,

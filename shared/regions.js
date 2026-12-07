@@ -34,14 +34,19 @@
 //            pontos do via (cada trecho reto). Veja a Região 3 (Exemplos) lá embaixo: tem um de cada.
 //   biome    visual da faixa e eventos do caminho: 'campina' | 'lago' | 'caverna' | 'vulcao' | 'cidade'
 //            (padrão pelo kind: cidade -> cidade, caverna -> caverna, agua -> lago, o resto -> campina)
-//   unlock   nível do líder pra liberar a viagem (padrão 1)
+//   unlock   nível do líder pra liberar a viagem (padrão 1), ou { level, badges, gym, item }: nível, nº de
+//            insígnias, a insígnia de um ginásio e/ou um item-chave na mochila (ex.: item: 'ss_ticket')
+//   wild     false = sem selvagens comuns, mesmo não sendo cidade (ex.: a ilha do Mew)
+//   desc     opcional: texto do lugar no MAPA (lugares sem selvagens)
 //   levels   [mínimo, máximo] dos selvagens (não precisa em cidade)
 //   pool     { especie: peso } dos selvagens. Vazio = usa as formas base de todas as espécies.
 //            Uma espécie também pode dizer onde aparece no species.js: zones: { idDoLugar: peso } (ou o
 //            nome de um bioma, ex.: zones: { caverna: 20 } = em todo lugar com bioma caverna).
 //   legendary { species: 'moltres', level: 50, chance: 0.06 }: o lendário que mora aqui. Aparece de vez em
 //            quando no lugar de um selvagem (chance por encontro, padrão 1/15) e só dá pra capturar uma
-//            vez por jogo: depois de capturado, some. A espécie precisa de legendary: true no species.js
+//            vez por jogo. Com chase: N, ele aparece e some no mato N vezes antes de aceitar a luta (num
+//            lugar com wild: false é assim que ele aparece). Depois de capturado, some. A espécie
+//            precisa de legendary: true no species.js
 //            (lendários não entram no pool vazio nem na pesca).
 //   encounters mapa(s) do banco (db/wild-encounter.txt) quando o nome não bate: 'MT_EMBER_EXTERIOR' ou lista
 //   label    onde fica o nome no mapa: 'right' (padrão) | 'left' | 'up' | 'down' | 'none'
@@ -270,6 +275,24 @@
       ],
       pool: {},
       label: 'up',
+    },
+
+    {
+      id: 'faraway-island',
+      name: 'Faraway Island',
+      region: 'kanto',
+      kind: 'rota',
+      biome: 'campina',
+      at: [58, 22.5],
+      // o S.S. Anne leva até lá: abre com o ticket que o Bill dá (shared/story.js)
+      unlock: { item: 'ss_ticket' },
+      wild: false,
+      desc: 'Uma ilha de mato alto, longe de tudo. Dizem que um bicho raríssimo se esconde nela.',
+      // o Mew aparece e some no mato (chase vezes) antes de aceitar a luta
+      legendary: { species: 'mew', level: 30, chase: 3 },
+      links: [{ to: 'vermilion', water: true }],
+      badge: '',
+      label: 'down',
     },
 
     {

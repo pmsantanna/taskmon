@@ -45,7 +45,7 @@ function duplicates(file, src, block) {
   }
 }
 
-const files = { species: 'shared/species.js', moves: 'shared/moves.js', regions: 'shared/regions.js', gyms: 'shared/gyms.js' };
+const files = { species: 'shared/species.js', moves: 'shared/moves.js', regions: 'shared/regions.js', gyms: 'shared/gyms.js', story: 'shared/story.js' };
 const srcs = {};
 for (const [k, rel] of Object.entries(files)) srcs[k] = syntax(path.join(ROOT, rel));
 if (srcs.species) duplicates(path.join(ROOT, files.species), srcs.species, 'SPECIES');
@@ -56,7 +56,7 @@ if (Object.values(srcs).every(Boolean)) {
   console.warn = () => {}; // os avisos saem abaixo, organizados
   const G = require(path.join(ROOT, 'shared/game.js'));
   console.warn = warn;
-  for (const w of G.SPECIES_WARNINGS) say(/^(gyms|regions)\.js:/.test(w) ? `! ${w}` : `! species.js: ${w}`);
+  for (const w of G.SPECIES_WARNINGS) say(/^(gyms|regions|story)\.js:/.test(w) ? `! ${w}` : `! species.js: ${w}`);
   // regions: ligações e lugares
   const ids = new Set(G.ZONES.map((z) => z.id));
   for (const z of G.ZONES) {

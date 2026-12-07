@@ -42,6 +42,16 @@
         return null;
       }
     })() || { GYMS: [] };
+  // shared/story.js: eventos de história (opcional), ex.: o Bill dando o ticket do S.S. Anne
+  const STD = root.StoryData ||
+    (() => {
+      if (typeof require !== 'function') return null;
+      try {
+        return require('./story.js');
+      } catch {
+        return null;
+      }
+    })() || { STORY: [] };
   const IT = root.Items || require('./items.js');
   const { NATURES, HELD, WILD_HELD } = IT;
   const NATURE_IDS = Object.keys(NATURES);
@@ -871,7 +881,8 @@
       );
     const lv = Math.max(1, Math.min(100, Math.round(Number(o.level) || 50)));
     const chance = Number(o.chance) > 0 ? Math.min(1, Number(o.chance)) : LEGEND_CHANCE;
-    return { species: o.species, level: lv, chance };
+    const chase = Math.max(0, Math.round(Number(o.chase) || 0)); // some no mato N vezes antes da luta
+    return { species: o.species, level: lv, chance, chase };
   }
   const ZONES = RD.ZONES.filter((z) => z && z.id).map((z) => ({
     ...z,
@@ -888,6 +899,9 @@
       (z.unlock && typeof z.unlock === 'object' && Number(z.unlock.badges)) ||
       0,
     needGym: (z.unlock && typeof z.unlock === 'object' && z.unlock.gym) || null,
+    needItem:
+      (z.unlock && typeof z.unlock === 'object' && z.unlock.item) || null, // item-chave na mochila
+    wild: z.wild !== false,
     levels: z.levels || [2, 5],
     at: okPath(z.path) ? pathMid(z.path) : z.at || [0, 0],
     links: (z.links || []).map((l) => (typeof l === 'string' ? { to: l } : l)),
@@ -906,7 +920,7 @@
   /** O lugar tem bichos selvagens? (cidades não) */
   const hasWild = (z) => {
     const zz = typeof z === 'string' ? zoneById(z) : z;
-    return !!zz && zz.kind !== 'cidade';
+    return !!zz && zz.kind !== 'cidade' && zz.wild !== false;
   };
   /** O id do lugar bate com `key` (id do lugar ou nome de bioma)? Usado em zones/fishing/evoluções/MTs. */
   const zoneMatches = (zoneId, key) =>
@@ -1139,6 +1153,15 @@
       key: true,
       desc: 'Liga com outro jogo pra uma troca: quem evolui por troca evolui na hora. Não se gasta.',
     },
+  };
+  // Itens de história (sem preço: não estão na loja). Ganhos nos eventos do shared/story.js.
+  SHOP.ss_ticket = {
+    name: 'Ticket do S.S. Anne',
+    short: 'Ticket',
+    key: true,
+    story: true,
+    hint: "presente do Bill, em Bill's House",
+    desc: 'Passagem do navio S.S. Anne, presente do Bill. Leva até a Faraway Island.',
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
 
@@ -3315,6 +3338,10 @@
     for (const g of gyms)
       if (!hasBadge(state, g.id))
         out.push({ kind: 'gym', gym: g.id, badge: g.badge, leader: g.leader });
+    if (z.needItem && !(state.items && state.items[z.needItem] > 0)) {
+      const it = SHOP[z.needItem] || HELD[z.needItem] || { name: z.needItem };
+      out.push({ kind: 'item', item: z.needItem, name: it.name, short: it.short || it.name, hint: it.hint || '' });
+    }
     return out;
   }
   /** Texto do cadeado: curto ('NV 12', '2 insígnias', o líder que falta vencer) ou longo (frase pro painel). */
@@ -3324,19 +3351,24 @@
     if (!long) {
       const g = n.find((x) => x.kind === 'gym'),
         b = n.find((x) => x.kind === 'badges'),
+        it = n.find((x) => x.kind === 'item'),
         l = n.find((x) => x.kind === 'level');
       return g
         ? g.leader
         : b
           ? `${b.badges} insígnia${b.badges > 1 ? 's' : ''}`
-          : `NV ${l.level}`;
+          : it
+            ? it.short
+            : `NV ${l.level}`;
     }
     const parts = n.map((x) =>
       x.kind === 'level'
         ? `o líder chegar no nível ${x.level}`
         : x.kind === 'badges'
           ? `você tiver ${x.badges} insígnia${x.badges > 1 ? 's' : ''}`
-          : `você ganhar a ${x.badge} (${x.leader})`,
+          : x.kind === 'item'
+            ? `você tiver o ${x.name}${x.hint ? ` (${x.hint})` : ''}`
+            : `você ganhar a ${x.badge} (${x.leader})`,
     );
     return `Abre quando ${parts.join(' e ')}.`;
   }
@@ -3476,6 +3508,49 @@
     return { first, coins, tm, opened };
   }
 
+  // ---------- Eventos de história (shared/story.js) ----------
+  // Uma vez por jogo, quando a equipe está no lugar: falas e, às vezes, um item (state.story = { id: true }).
+  const STORY = (STD.STORY || [])
+    .filter((e) => e && e.id && e.zone)
+    .filter((e) => {
+      const bad = (msg) => (SPECIES_WARNINGS.push(`story.js: ${e.id}: ${msg}`), false);
+      if (!zoneById(e.zone)) return bad(`lugar ${e.zone} não existe no regions.js`);
+      if (e.give && !SHOP[e.give] && !HELD[e.give]) return bad(`item ${e.give} não existe`);
+      return true;
+    })
+    .map((e) => ({
+      ...e,
+      need: e.need || {},
+      lines: (e.lines || []).map((l) => (Array.isArray(l) ? { who: l[0] || '', text: String(l[1] || '') } : { who: '', text: String(l) })),
+    }));
+  const storyDone = (state, id) => !!(state.story && state.story[id]);
+  /** O próximo evento de história desse lugar que ainda não aconteceu (e já pode acontecer), ou null. */
+  function storyAt(state, zoneId) {
+    return (
+      STORY.find((e) => {
+        if (e.zone !== zoneId || storyDone(state, e.id)) return false;
+        const n = e.need;
+        if (n.gym && !hasBadge(state, n.gym)) return false;
+        if (n.item && !(state.items && state.items[n.item] > 0)) return false;
+        if (n.story && !storyDone(state, n.story)) return false;
+        return true;
+      }) || null
+    );
+  }
+  /** Fecha o evento: marca como feito e dá o item (se tiver). Devolve { item } ou null se já tinha acontecido. */
+  function finishStory(state, id) {
+    const e = STORY.find((x) => x.id === id);
+    if (!e || storyDone(state, id)) return null;
+    state.story = { ...(state.story || {}), [id]: true };
+    let item = null;
+    if (e.give) {
+      const it = SHOP[e.give] || HELD[e.give];
+      if (!(it.key && state.items[e.give] > 0)) state.items[e.give] = (state.items[e.give] || 0) + 1;
+      item = e.give;
+    }
+    return { item };
+  }
+
   // ---------- Lendários ----------
   // Cada um mora num lugar (legendary no regions.js) e só pode ser capturado uma vez por jogo:
   // state.legendCaught = { moltres: true }. Capturado de qualquer jeito (addCaught), não aparece mais.
@@ -3484,6 +3559,17 @@
   function legendaryAt(state, zoneId) {
     const z = zoneById(zoneId);
     return z && z.legend && !legendCaught(state, z.legend.species) ? z.legend : null;
+  }
+  /** O lendário do lugar, pronto pra luta (ou null se não tem / já foi capturado). */
+  function legendWild(state, zoneId, rng = Math.random) {
+    const lg = legendaryAt(state, zoneId);
+    if (!lg) return null;
+    const wild = createCreature(lg.species, lg.level, rng);
+    wild.legendary = true;
+    state.dex.seen[lg.species] = true;
+    state.dex.seenAt = state.dex.seenAt || {};
+    if (!state.dex.seenAt[lg.species]) state.dex.seenAt[lg.species] = zoneId;
+    return wild;
   }
   /** Todos os lendários com lugar, e se já foram capturados (pra Dex/MAPA). */
   const LEGENDS = ZONES.filter((z) => z.legend).map((z) => ({ zone: z.id, ...z.legend }));
@@ -3503,15 +3589,9 @@
     let zone = zoneById(state.zone) || FIRST_WILD;
     if (!hasWild(zone)) zone = FIRST_WILD; // cidade: quem chama já não deveria pedir selvagem aqui
     const lg = legendaryAt(state, zone.id);
-    if (lg && rng() < lg.chance) {
-      // o lendário do lugar (até ser capturado; derrotado ou fugido, ainda volta)
-      const wild = createCreature(lg.species, lg.level, rng);
-      wild.legendary = true;
-      state.dex.seen[lg.species] = true;
-      state.dex.seenAt = state.dex.seenAt || {};
-      if (!state.dex.seenAt[lg.species]) state.dex.seenAt[lg.species] = zone.id;
-      return wild;
-    }
+    // o lendário do lugar (até ser capturado; derrotado ou fugido, ainda volta). Com chase, quem chama é
+    // a faixa, depois de ele sumir no mato algumas vezes (legendWild)
+    if (lg && !lg.chase && rng() < lg.chance) return legendWild(state, zone.id, rng);
     const species = weighted(rng, zone.pool);
     const lv = (zone.wildLevels && zone.wildLevels[species]) || zone.levels; // nível do encontro (banco) ou do lugar
     const wild = createCreature(species, randInt(rng, lv[0], lv[1]), rng);
@@ -4347,6 +4427,11 @@
     LEGENDS,
     legendaryAt,
     legendCaught,
+    legendWild,
+    STORY,
+    storyAt,
+    storyDone,
+    finishStory,
     rewardWin,
     buy,
     moveCreature,

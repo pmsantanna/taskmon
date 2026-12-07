@@ -172,8 +172,8 @@
     }
     if (Ar.city) { // cidade: sem selvagens
       return `<div style="display:flex;flex-direction:column;gap:7px">
-      <div class="row"><span class="k9 ss">CIDADE</span></div>
-      <span style="font-size:12px;color:#a8b0a8;line-height:1.2">A equipe passeia e descansa. Viaje pelo MAPA pra lutar.</span>
+      <div class="row"><span class="k9 ss">${Ar.quiet ? 'SEM SELVAGENS' : 'CIDADE'}</span></div>
+      <span style="font-size:12px;color:#a8b0a8;line-height:1.2">${Ar.quiet && Ar.note ? esc(Ar.note) : 'A equipe passeia e descansa. Viaje pelo MAPA pra lutar.'}</span>
       <div class="row"><span class="ss" style="font-size:9px;color:#ead9b0;line-height:1;white-space:nowrap;overflow:hidden">${esc(Ar.zone)}</span></div></div>`;
     }
     return `<div style="display:flex;flex-direction:column;gap:7px">

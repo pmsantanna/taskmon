@@ -947,7 +947,13 @@
           state.team.forEach((c) => G.restorePp(c, 1));
         }
         checkEvents(); // chegou numa poça (ou outro evento do caminho)?
-        if (sim.phase === 'walk' && sim.t >= sim.encounterAt && G.hasWild(state.zone)) startEncounter(); // cidade: sem selvagens
+        if (sim.phase === 'walk' && sim.t >= 1.2 && checkStory()) break; // evento de história do lugar (shared/story.js)
+        if (sim.phase === 'walk' && sim.t >= sim.encounterAt) {
+          const lg = G.legendaryAt(state, state.zone);
+          // lendário com chase (Mew): aparece e some no mato antes da luta; sem selvagens no lugar, é só ele
+          if (lg && lg.chase && (!G.hasWild(state.zone) || Math.random() < lg.chance)) startChase(lg);
+          else if (G.hasWild(state.zone)) startEncounter(); // cidade: sem selvagens
+        }
         break;
 
       case 'event':
@@ -1475,10 +1481,91 @@
       bubble('lead', e.hidden ? '?' : '!', { accent: '#e0a040', color: '#f8e070', life: 0.5 });
     }
   }
+  // ---------- Eventos de história (shared/story.js) ----------
+  // A equipe para, as falas aparecem uma de cada vez (como avisos) e o item aparece girando no fim.
+  function checkStory() {
+    if (!state.starterChosen || sim.gym || sim.wild) return false;
+    const st = G.storyAt(state, state.zone);
+    if (!st) return false;
+    if (state.settings.collapsed) state.settings.collapsed = false;
+    sim.event = { kind: 'story', story: st, t: 0, line: -1, done: false };
+    setPhase('event');
+    sync();
+    return true;
+  }
+  function updateStory(ev) {
+    const st = ev.story;
+    if (!ev.done && !sim.toasts.length && !sim.toast) { // a fala anterior já saiu da tela
+      ev.line++;
+      const l = st.lines[ev.line];
+      if (l) {
+        toast(l.who ? `${l.who}: “${l.text}”` : l.text, 2.6, { kind: l.who ? 'info' : 'alert' });
+        log(l.who ? `${l.who}: ${l.text}` : l.text);
+      } else {
+        ev.done = true;
+        const r = G.finishStory(state, st.id);
+        ev.endAt = ev.t + 0.4;
+        if (r && r.item) {
+          const it = G.SHOP[r.item] || G.HELD[r.item];
+          sim.badgeFx = { item: r.item, t: 0 };
+          toast(`Você recebeu: ${it.name}!`, 4, { kind: 'success', sub: st.got || '' });
+          log(`Você recebeu: ${it.name}!`);
+          ev.endAt = ev.t + BADGE_S;
+        }
+        save(); sync();
+      }
+    }
+    if (ev.done && ev.t >= ev.endAt) { sim.event = null; setPhase('walk'); sim.encounterAt = nextEncounter(); }
+  }
+
+  // ---------- Lendário que se esconde (chase no regions.js, ex.: o Mew na Faraway Island) ----------
+  // Aparece no mato, olha pra equipe e foge; depois de `chase` vezes, aceita a luta. O bicho é sorteado na
+  // primeira aparição (o brilho já vale desde ali) e a contagem recomeça se ele escapar da luta.
+  const CHASE_S = 2.2;
+  function startChase(lg) {
+    if (!sim.chase || sim.chase.zone !== state.zone) sim.chase = { zone: state.zone, n: 0, wild: null };
+    if (!sim.chase.wild || sim.chase.wild.species !== lg.species) sim.chase.wild = G.legendWild(state, state.zone);
+    const w = sim.chase.wild;
+    sim.event = { kind: 'chase', species: w.species, shiny: w.shiny, t: 0, n: sim.chase.n, last: sim.chase.n >= lg.chase, x: snap(wildTargetX + (Math.random() * 60 - 20)) };
+    setPhase('event');
+    bubble('lead', '?', { accent: '#6a6f66', color: '#f2ecd8', life: 0.6 });
+  }
+  function updateChase(ev) {
+    const nm = name(sim.chase.wild);
+    if (!ev.said && ev.t >= 0.45) {
+      ev.said = true;
+      bubble('lead', '!', { accent: '#c0402e', color: '#e06a52', life: 0.8 });
+      if (ev.last) { toast(`${nm} cansou de se esconder!`, 2.4, { kind: 'alert' }); log(`${nm} parou de fugir.`); }
+      else if (ev.n === 0) { toast('Algo se mexeu no mato alto…', 3, { kind: 'alert', sub: `Era um ${nm}! Ele sumiu de novo` }); log(`Um ${nm} apareceu e sumiu no mato!`); }
+      else { toast(`${nm} apareceu e se escondeu de novo!`, 2.4); log(`${nm} apareceu e se escondeu de novo.`); }
+      sync();
+    }
+    if (ev.last && ev.t >= 1.1) { // agora vai: a luta começa de onde ele está
+      const w = sim.chase.wild;
+      sim.chase.n = 0; sim.chase.wild = null;
+      sim.event = null;
+      startEncounter(w, ev.x);
+      return;
+    }
+    if (!ev.last && ev.t >= CHASE_S) { sim.chase.n++; sim.event = null; setPhase('walk'); sim.encounterAt = nextEncounter(); }
+  }
+  function drawChase(ev) {
+    const t = ev.t;
+    let x = ev.x, alpha = 1, dy = (Math.floor(t * 4) % 2) ? -2 : 0, flip = true;
+    if (t < 0.5) { alpha = t / 0.5; dy = -Math.round(Math.sin((Math.PI * t) / 0.5) * 12); } // pula do mato
+    else if (!ev.last && t >= 1.4) { // foge pro outro lado, quicando, e some
+      const k = Math.min(1, (t - 1.4) / 0.6);
+      x += k * 220; alpha = 1 - k; flip = false; dy = -Math.round(Math.abs(Math.sin(k * Math.PI * 3)) * 10);
+    }
+    sprite(ev.species, ev.shiny, snap(x), { flip, dy, alpha });
+  }
+
   function updateEvent(dt) {
     const ev = sim.event;
     if (!ev) { setPhase('walk'); return; }
     ev.t += dt;
+    if (ev.kind === 'story') return updateStory(ev);
+    if (ev.kind === 'chase') return updateChase(ev);
     if (ev.kind === 'item') {
       if (!ev.done && ev.t >= 0.8) {
         ev.done = true;
@@ -1518,6 +1605,7 @@
   /** Desenho do evento por cima dos bichos: a cápsula subindo ao pegar o item, ou a vara de pesca. */
   function drawEventFx() {
     const ev = sim.event;
+    if (ev && ev.kind === 'chase') drawChase(ev);
     if (ev && ev.kind === 'item' && ev.t >= 0.35 && ev.t < 0.9) {
       const k = (ev.t - 0.35) / 0.55;
       drawGroundItem({ ...ev, hidden: false }, ev.x - sim.scroll, snap(k * 28), 1 - k * k);
@@ -1694,6 +1782,7 @@
     sim.scroll = 0;
     sim.doneEvents.clear();
     sim.event = null;
+    sim.chase = null; // lendário que se esconde: a contagem é por visita
     sim.areaBanner = { name: G.zoneById(to).name, t: 0 };
     sim.encounterAt = nextEncounter();
     save(); sync();
@@ -2159,7 +2248,8 @@
   }
   /** Primeira vitória: a insígnia sobe girando no meio do campo, brilha e some. */
   function drawBadgeFx(fx) {
-    const g = fx.gym === 'liga' ? (G.LEAGUE && { id: 'liga', type: null, badge: `CAMPEÃO DA ${G.LEAGUE.name}` }) : G.gymById(fx.gym);
+    const g = fx.item ? { id: fx.item, badge: (G.SHOP[fx.item] || G.HELD[fx.item]).name, sheet: A.item(fx.item) } // item de evento (ticket)
+      : fx.gym === 'liga' ? (G.LEAGUE && { id: 'liga', type: null, badge: `CAMPEÃO DA ${G.LEAGUE.name}` }) : G.gymById(fx.gym);
     if (!g) return;
     const t = fx.t, inK = Math.min(1, t / 0.5), out = Math.max(0, (t - (BADGE_S - 0.5)) / 0.5);
     const size = snap(16 + 32 * (1 - (1 - inK) ** 3)); // cresce de 16 pra 48
@@ -2169,7 +2259,7 @@
     const turn = Math.cos(Math.min(1, t / 0.9) * Math.PI * 4); // gira (achata e volta) no começo
     ctx.translate(Math.round(cx), Math.round(cy));
     ctx.scale(t < 0.9 ? Math.max(0.15, Math.abs(turn)) : 1, 1);
-    A.drawSheet(ctx, badgeSheet(g), 0, -size / 2, -size / 2, size, size);
+    A.drawSheet(ctx, g.sheet || badgeSheet(g), 0, -size / 2, -size / 2, size, size);
     ctx.restore();
     if (t > 0.9 && t < 2 && Math.floor(t * 8) % 2 === 0) { spark(cx - size / 2 - 4, cy - size / 2); spark(cx + size / 2 - 4, cy - 6); }
     ctx.globalAlpha = 1 - out;
@@ -2192,7 +2282,9 @@
     const gym = league || g && { id: g.id, leader: g.leader.toUpperCase(), badge: g.badge, has: G.hasBadge(state, g.id), can: !G.gymBlock(state, g), need: !G.hasBadge(state, g.id) && G.gymBlock(state, g) ? g.need : 0, busy: !!sim.gym || sim.phase !== 'walk' };
     return {
       gym,
-      city: !G.hasWild(zone), range: G.hasWild(zone) ? `${zone.levels[0]}–${zone.levels[1]}` : '—', zone: zone.name.toUpperCase(), mons,
+      city: !G.hasWild(zone), quiet: zone.kind !== 'cidade' && !G.hasWild(zone),
+      note: zone.legend ? (G.legendCaught(state, zone.legend.species) ? 'A ilha ficou em silêncio.' : 'Algo se esconde no mato alto…') : zone.desc || '',
+      range: G.hasWild(zone) ? `${zone.levels[0]}–${zone.levels[1]}` : '—', zone: zone.name.toUpperCase(), mons,
       caught: mons.filter((m) => m.state === 'caught').length, total: mons.length,
     };
   }
@@ -2590,7 +2682,8 @@
   const CONSOLE_HELP = [
     'add <bicho> [nv] [shiny] [equipe]  - coloca no Baú (ou na equipe)',
     'spawn <bicho> [nv] [shiny]  - selvagem agora, captura garantida',
-    'lendario  - o lendário do lugar aparece agora (Seafoam, Power Plant, Mt. Ember, Caverna de Cerulean)',
+    'lendario  - o lendário do lugar aparece agora (Seafoam, Power Plant, Mt. Ember, Cerulean, Faraway Island)',
+    'historia [reset]  - eventos de história (feitos ou não); reset faz acontecerem de novo',
     'catch on|off  - toda captura sai 100%',
     'item <item> [qtd]  - ex.: item ultra-ball 10',
     'level <nv>  - nível do líder (aprende os golpes até lá)',
@@ -2628,6 +2721,11 @@
           say(`${name(cr)} nv ${cr.level} foi pro ${toTeam ? 'time' : 'Baú'}.`);
           break;
         }
+        case 'historia': case 'story': {
+          if (args[0] === 'reset') { state.story = {}; say('Eventos de história zerados (acontecem de novo ao chegar no lugar).'); break; }
+          G.STORY.forEach((e) => say(`${G.storyDone(state, e.id) ? '✓' : '·'} ${e.id} em ${G.zoneById(e.zone).name}${e.give ? ` (dá ${(G.SHOP[e.give] || G.HELD[e.give]).name})` : ''}`));
+          break;
+        }
         case 'lendario': case 'legend': { // o lendário do lugar, como se tivesse aparecido sozinho
           if (!state.starterChosen || !lead) { say('Escolha o inicial primeiro.'); break; }
           const lg = G.legendaryAt(state, state.zone);
@@ -2635,8 +2733,7 @@
           if (lead.hp <= 0) lead.hp = G.maxHp(lead);
           sim.event = null; sim.fly = null;
           endBattle();
-          let forced = false; // só o sorteio do lendário sai 0; o resto (brilho, IVs) é sorte normal
-          startEncounter(G.rollWild(state, () => (forced ? Math.random() : ((forced = true), 0))));
+          startEncounter(G.legendWild(state, state.zone));
           say(`${name(sim.wild)} nv ${sim.wild.level} apareceu.`);
           break;
         }
