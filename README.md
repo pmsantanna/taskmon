@@ -182,6 +182,18 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
 - As insígnias aparecem no topo do MAPA. Ícone: `assets/sprites/badges/<id>.png` (ou a pixel art na cor do
   tipo do ginásio).
 
+### Liga (Elite dos Quatro e Campeão)
+
+No Indigo Plateau (`LEAGUE` no `shared/gyms.js`), com as 8 insígnias: Lorelei, Bruno, Agatha, Lance e o
+Campeão, **em sequência e sem curar** entre as lutas (os remédios da mochila valem). Perder ou desistir em
+qualquer uma volta tudo pro começo. Os times vêm do banco (`ELITE_FOUR_*`, `CHAMPION_FIRST_*`); o Campeão usa
+o time com o inicial que vence o seu (você com Bulbasaur, ele com Charmander), como no FireRed.
+
+- Vitória: título de **Campeão**, moedas (`reward`, padrão nível mais alto × 100; depois, metade) e a equipe
+  entra pro **Hall da Fama** (aparece no MAPA, no Indigo Plateau).
+- Revanche: os times `_2` / `CHAMPION_REMATCH_*` do banco (`rematch`), mas só se todas as espécies existirem
+  no `species.js`; senão repete o time da primeira vez (o `npm run validar` diz quais faltam).
+
 ### Sexo, creche e ovos
 
 - Cada espécie tem uma proporção de fêmeas: iniciais 12,5% (como no original), a maioria 50%, Boitatá sem sexo.

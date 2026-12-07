@@ -23,6 +23,21 @@
 //   win      fala do líder quando você ganha (opcional)
 //   lose     fala do líder quando você perde (opcional)
 //
+// LEAGUE: a Liga (opcional). Os membros lutam em sequência, SEM curar entre uma luta e outra (dá pra usar
+// remédios da mochila); perder ou desistir em qualquer uma volta tudo pro começo.
+//   zone     id do lugar do regions.js onde fica a Liga
+//   need     insígnias pra entrar (padrão: todas as do GYMS)
+//   reward   moedas na primeira vez que vira campeão (padrão: nível mais alto × 100; depois, metade)
+//   members  a ordem das lutas; o último é o campeão:
+//     { trainer: 'ELITE_FOUR_XXXX', rematch: 'ELITE_FOUR_XXXX_2', title: 'Elite dos Quatro' }
+//     trainer  id do treinador no banco (ou uma lista de time, como o team dos ginásios)
+//     rematch  time das revanches, depois de virar campeão (opcional)
+//     title    o que aparece antes do nome (padrão: Elite dos Quatro; o último, Campeão)
+//     leader   nome (padrão: o do banco)
+//     intro, win, lose  falas (opcionais)
+//   O trainer/rematch também pode depender do inicial do jogador, como o rival do jogo original:
+//     trainer: { bulbasaur: 'CHAMPION_FIRST_CHARMANDER', charmander: 'CHAMPION_FIRST_SQUIRTLE', ... }
+//
 // No regions.js, o unlock de um lugar também aceita insígnias:
 //   unlock: 12                                 nível do líder (como antes)
 //   unlock: { badges: 2 }                      precisa de 2 insígnias (quaisquer)
@@ -87,7 +102,25 @@
     },
   ];
 
-  const api = { GYMS };
+  // Liga Pokémon no Indigo Plateau, como no FireRed. O rival (Campeão) usa o time com o inicial que vence o
+  // seu (você com Bulbasaur, ele com Charmander). Revanche: os times _2 do banco (os do pós-jogo).
+  const LEAGUE = {
+    zone: 'indigo-plateau',
+    name: 'Liga',
+    members: [
+      { trainer: 'ELITE_FOUR_LORELEI', rematch: 'ELITE_FOUR_LORELEI_2' },
+      { trainer: 'ELITE_FOUR_BRUNO', rematch: 'ELITE_FOUR_BRUNO_2' },
+      { trainer: 'ELITE_FOUR_AGATHA', rematch: 'ELITE_FOUR_AGATHA_2' },
+      { trainer: 'ELITE_FOUR_LANCE', rematch: 'ELITE_FOUR_LANCE_2' },
+      {
+        title: 'Campeão',
+        trainer: { bulbasaur: 'CHAMPION_FIRST_CHARMANDER', charmander: 'CHAMPION_FIRST_SQUIRTLE', squirtle: 'CHAMPION_FIRST_BULBASAUR' },
+        rematch: { bulbasaur: 'CHAMPION_REMATCH_CHARMANDER', charmander: 'CHAMPION_REMATCH_SQUIRTLE', squirtle: 'CHAMPION_REMATCH_BULBASAUR' },
+      },
+    ],
+  };
+
+  const api = { GYMS, LEAGUE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GymData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

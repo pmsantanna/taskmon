@@ -755,6 +755,19 @@
   // Cada ginásio fica numa cidade; o time vem do banco (trainer: 'LEADER_X', do trainers.h/trainer_parties.h)
   // ou do próprio gyms.js (team). A insígnia conta pro unlock dos lugares (regions.js) e libera os `opens`.
   const TRAINERS = DB.trainers || {};
+  /** Time de treinador (do banco ou do gyms.js) com espécies/golpes/itens que existem aqui. */
+  function buildTeam(raw, warn) {
+    const team = [];
+    for (const m of raw || []) {
+      const sp = SPECIES[m.species] ? m.species : ID_BY_KEY[dbKey(m.species)];
+      if (!sp) { warn(`espécie "${m.species}" não existe no species.js (ficou de fora do time)`); continue; }
+      const moves = Array.isArray(m.moves) ? m.moves.filter((mv) => MOVES[mv]) : null;
+      if (Array.isArray(m.moves) && moves.length < m.moves.length) warn(`golpes que não existem no moves.js (ignorados): ${m.moves.filter((mv) => !MOVES[mv]).join(', ')}`);
+      const held = m.held && (HELD[m.held] || SHOP[m.held]) ? m.held : null;
+      team.push({ species: sp, level: Math.max(1, Math.min(100, Number(m.level) || 5)), moves: moves && moves.length ? moves : null, held, iv: m.iv ?? null });
+    }
+    return team;
+  }
   const GYMS = [];
   (GD.GYMS || []).forEach((g, i) => {
     if (!g || !g.zone) return;
@@ -763,16 +776,7 @@
     const tid = g.trainer ? String(g.trainer).replace(/^TRAINER_/, '') : null;
     const tr = tid ? TRAINERS[tid] : null;
     if (tid && !tr) warn(`treinador "${tid}" não está no banco (coloque o trainers.h e o trainer_parties.h do decomp em db/ e rode npm run db)`);
-    const raw = Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [];
-    const team = [];
-    for (const m of raw) {
-      const sp = SPECIES[m.species] ? m.species : ID_BY_KEY[dbKey(m.species)];
-      if (!sp) { warn(`espécie "${m.species}" não existe no species.js (ficou de fora do time)`); continue; }
-      const moves = Array.isArray(m.moves) ? m.moves.filter((mv) => MOVES[mv]) : null;
-      if (Array.isArray(m.moves) && moves.length < m.moves.length) warn(`golpes que não existem no moves.js (ignorados): ${m.moves.filter((mv) => !MOVES[mv]).join(', ')}`);
-      const held = m.held && (HELD[m.held] || SHOP[m.held]) ? m.held : null;
-      team.push({ species: sp, level: Math.max(1, Math.min(100, Number(m.level) || 5)), moves: moves && moves.length ? moves : null, held, iv: m.iv ?? null });
-    }
+    const team = buildTeam(Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [], warn);
     if (!team.length) warn('time vazio (sem trainer do banco nem team)');
     if (!ZONES.some((z) => z.id === g.zone)) warn(`cidade "${g.zone}" não existe no regions.js`);
     // tipo da insígnia: o do gyms.js ou o mais comum do time
@@ -793,6 +797,65 @@
   const gymAt = (zoneId) => GYMS.find((g) => g.zone === zoneId) || null;
   /** Ginásio cuja insígnia libera o lugar (opens), ou null. */
   const gymOpening = (zoneId) => GYMS.find((g) => g.opens.includes(zoneId)) || null;
+  // Liga (LEAGUE no gyms.js): os membros em sequência, sem curar entre as lutas. O treinador de cada
+  // um pode depender do inicial do jogador ({ inicial: 'TRAINER' }, como o rival) e ter outro time na
+  // revanche (depois de ser campeão).
+  const LEAGUE = (() => {
+    const L = GD.LEAGUE;
+    if (!L || !L.zone || !Array.isArray(L.members) || !L.members.length) return null;
+    const warnL = (msg) => SPECIES_WARNINGS.push(`gyms.js: LEAGUE: ${msg}`);
+    if (!ZONES.some((z) => z.id === L.zone)) warnL(`lugar "${L.zone}" não existe no regions.js`);
+    // { team, leader, missing } de um trainer (id do banco) ou de uma lista pronta; missing = espécies
+    // que não existem aqui (o time fica desfalcado)
+    const side = (src, label, quiet) => {
+      const missing = [];
+      const w = (m) => { const sp = m.match(/^espécie "([^"]+)"/); if (sp) missing.push(sp[1]); else warnL(`${label}: ${m}`); };
+      if (Array.isArray(src)) return { team: buildTeam(src, w), leader: null, missing };
+      const tid = String(src).replace(/^TRAINER_/, ''), tr = TRAINERS[tid];
+      if (!tr) { warnL(`${label}: treinador "${tid}" não está no banco`); return null; }
+      const r = { team: buildTeam(tr.party, w), leader: tr.name, missing };
+      if (missing.length && !quiet) warnL(`${label} (${tid}): espécies que não existem no species.js (ficaram de fora): ${missing.join(', ')}`);
+      return r;
+    };
+    // trainer/rematch: id, lista, ou { inicial: id|lista } (vira um mapa por inicial). Revanche (rematch)
+    // só vale com o time completo; com espécie faltando, a revanche repete o time da primeira vez.
+    const variants = (src, label, rematch) => {
+      if (!src) return null;
+      const entries = typeof src === 'object' && !Array.isArray(src) ? Object.entries(src) : [['*', src]];
+      const out = {}, gaps = new Set();
+      for (const [st, v] of entries) {
+        const sp = st === '*' ? '*' : SPECIES[st] ? st : ID_BY_KEY[dbKey(st)];
+        if (!sp) { warnL(`${label}: inicial "${st}" não existe no species.js`); continue; }
+        const r = side(v, st === '*' ? label : `${label}/${st}`, rematch);
+        if (!r || !r.team.length) continue;
+        if (rematch && r.missing.length) { r.missing.forEach((x) => gaps.add(x)); continue; }
+        out[sp] = r;
+      }
+      if (gaps.size) warnL(`${label}: a revanche precisa de ${[...gaps].join(', ')} no species.js; até lá, repete o time da primeira vez`);
+      return Object.keys(out).length ? out : null;
+    };
+    const members = L.members.map((m, i) => {
+      const tr0 = typeof m.trainer === 'string' && TRAINERS[m.trainer.replace(/^TRAINER_/, '')];
+      const label = m.leader || (tr0 && tr0.name) || m.title || `membro ${i + 1}`;
+      const first = variants(m.trainer || m.team, label);
+      if (!first) { warnL(`${label}: time vazio`); return null; }
+      return {
+        title: m.title || (i === L.members.length - 1 ? 'Campeão' : 'Elite dos Quatro'),
+        leader: m.leader || null, first, again: variants(m.rematch, label, true),
+        intro: m.intro || null, win: m.win || null, lose: m.lose || null,
+      };
+    }).filter(Boolean);
+    if (!members.length) return null;
+    const top = Math.max(...members.flatMap((m) => Object.values(m.first).flatMap((v) => v.team.map((x) => x.level))));
+    return {
+      id: 'liga', zone: L.zone, name: L.name || 'Liga', members,
+      need: L.need != null ? Math.max(0, Number(L.need) || 0) : GYMS.length, // padrão: todas as insígnias
+      reward: Number(L.reward) || top * 100,
+      intro: L.intro || null, win: L.win || null,
+    };
+  })();
+  const leagueAt = (zoneId) => (LEAGUE && LEAGUE.zone === zoneId ? LEAGUE : null);
+
   for (const z of ZONES) if (z.needGym && !gymById(z.needGym)) SPECIES_WARNINGS.push(`regions.js: ${z.id}: unlock.gym "${z.needGym}" não existe no gyms.js`);
 
   // Avisos do species.js (não quebram o jogo, mas algo não vai funcionar como esperado).
@@ -2210,6 +2273,7 @@
     state.team.push(c);
     state.lead = c.uid;
     state.starterChosen = true;
+    state.starter = species; // a Liga escolhe o time do rival por ele
     state.dex.seen[species] = true;
     state.dex.caught[species] = true;
     return c;
@@ -2272,6 +2336,48 @@
    * Venceu o líder: insígnia (na 1ª vez), moedas e a MT de prêmio. Devolve
    * { first, coins, tm, opened: [lugares que abriram] }.
    */
+  // ---------- Liga ----------
+  /** Inicial que o jogador escolheu (a forma básica), pra escolher o time do rival. */
+  function starterOf(state) {
+    if (state.starter && SPECIES[state.starter]) return state.starter;
+    const c = [...state.team, ...state.box].find((x) => x.met && x.met.how === 'inicial');
+    let sp = c ? c.species : null;
+    for (let i = 0; sp && !STARTERS.includes(sp) && i < 5; i++) sp = prevOf(sp);
+    return sp && STARTERS.includes(sp) ? sp : null;
+  }
+  const isChampion = (state) => !!(state.league && state.league.wins > 0);
+  /** Por que ainda não dá pra desafiar a Liga ('' = pode). */
+  function leagueBlock(state) {
+    if (!LEAGUE) return 'Não tem Liga';
+    const n = badgeCount(state);
+    if (n < LEAGUE.need) return `A ${LEAGUE.name} só recebe quem tem ${LEAGUE.need} insígnias (você tem ${n})`;
+    return '';
+  }
+  /**
+   * As lutas da Liga pra esse jogador: [{ title, leader, team: [criaturas], intro, win, lose }].
+   * Depois de ser campeão, quem tem time de revanche usa ele.
+   */
+  function leagueRoster(state) {
+    if (!LEAGUE) return [];
+    const st = starterOf(state), again = isChampion(state);
+    return LEAGUE.members.map((m) => {
+      const pool = (again && m.again) || m.first;
+      const v = pool[st] || pool['*'] || Object.values(pool)[0];
+      return { title: m.title, leader: m.leader || v.leader || m.title, team: v.team, intro: m.intro, win: m.win, lose: m.lose };
+    });
+  }
+  const leagueStages = (state, rng = Math.random) => leagueRoster(state).map((r) => ({ ...r, team: gymTeam({ team: r.team }, rng) }));
+  /** Venceu todo mundo: Hall da Fama (a equipe de agora), moedas e o título. */
+  function winLeague(state) {
+    const first = !isChampion(state);
+    state.league = { wins: (state.league ? state.league.wins : 0) + 1, first: (state.league && state.league.first) || Date.now() };
+    const coins = first ? LEAGUE.reward : Math.round(LEAGUE.reward / 2);
+    state.coins += coins;
+    state.hallOfFame = [...(state.hallOfFame || []), { at: Date.now(), team: state.team.map((c) => ({ species: c.species, level: c.level, shiny: !!c.shiny })) }].slice(-20);
+    state.stats.leagueWins = (state.stats.leagueWins || 0) + 1;
+    return { first, coins, wins: state.league.wins };
+  }
+
   /** Por que ainda não dá pra desafiar esse ginásio ('' = pode). */
   function gymBlock(state, g) {
     if (!g) return 'Ginásio não existe';
@@ -3036,6 +3142,14 @@
     gymTeam,
     winGym,
     gymBlock,
+    LEAGUE,
+    leagueAt,
+    leagueBlock,
+    leagueStages,
+    leagueRoster,
+    winLeague,
+    isChampion,
+    starterOf,
     hasBadge,
     badgeCount,
     zoneNeeds,

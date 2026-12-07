@@ -470,6 +470,20 @@
         return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'}" title="${sn ? `${esc(G.SPECIES[m.species].name)} NV${m.level}` : `??? NV${m.level}`}">${spr(m.species, { size: 32, silhouette: !sn })}</span>`;
       }).join('')}</div></div>`;
   }
+  /** Quadro da Liga no MAPA: o ás de cada membro (o último do time), na ordem das lutas. */
+  function leagueBox() {
+    const L = G.LEAGUE, roster = G.leagueRoster(state), champ = G.isChampion(state);
+    return `<div style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="lbl">${esc(L.name.toUpperCase())} · ${champ ? `CAMPEÃO ${state.league.wins}×` : `${roster.length} LUTAS SEGUIDAS`}</span>
+      <div style="display:flex;gap:6px;align-items:center">${roster.map((r) => {
+        const ace = r.team[r.team.length - 1], sn = state.dex.seen[ace.species];
+        return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'}" title="${esc(`${r.title} ${r.leader} · ${r.team.length} bichos até o NV ${Math.max(...r.team.map((m) => m.level))}`)}">${spr(ace.species, { size: 32, silhouette: !sn })}</span>`;
+      }).join('')}</div></div>`;
+  }
+  function leagueBtn() {
+    const block = G.leagueBlock(state), champ = G.isChampion(state);
+    return `<button class="tab tab-on" data-cmd="gym" data-id="liga" ${block ? 'disabled' : ''} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
+      <span style="font-size:14px;line-height:1">${champ ? 'REVANCHE' : 'DESAFIAR'}</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${block ? `${G.LEAGUE.need} insígnias` : 'a Liga'}</span></button>`;
+  }
   function gymBtn(g) {
     const got = G.hasBadge(state, g.id), block = G.gymBlock(state, g), can = !block;
     return `<button class="tab tab-on" data-cmd="gym" data-id="${esc(g.id)}" ${can ? '' : 'disabled'} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
@@ -546,7 +560,7 @@
     const regLocked = (z) => G.regionOf(z).locked;
     const here = state.zone === zsel.id, locked = !open.includes(zsel.id);
     const wild = G.hasWild(zsel);
-    const gym = G.gymAt(zsel.id);
+    const league = G.leagueAt(zsel.id), gym = !league && G.gymAt(zsel.id);
     const ids = areaOf(zsel);
     const caught = ids.filter((id) => state.dex.caught[id]).length;
     const [dName, dColor] = diffOf(zsel);
@@ -627,7 +641,7 @@
       if (!showLabels || pos === 'none') return '';
       const ok = open.includes(z.id);
       const lk = !ok && !regLocked(z) ? `🔒 ${esc(G.lockText(state, z).toUpperCase())}` : '';
-      const sub = G.hasWild(z) ? `<span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : lk || '🔒'}</span>` : lk ? `<span>${lk}</span>` : G.gymAt(z.id) ? `<span>${G.hasBadge(state, G.gymAt(z.id).id) ? '★ ' : ''}GINÁSIO</span>` : '';
+      const sub = G.hasWild(z) ? `<span>${ok ? `NV ${z.levels[0]}–${z.levels[1]}` : lk || '🔒'}</span>` : lk ? `<span>${lk}</span>` : G.leagueAt(z.id) ? `<span>${G.isChampion(state) ? '★ ' : ''}${esc(G.LEAGUE.name.toUpperCase())}</span>` : G.gymAt(z.id) ? `<span>${G.hasBadge(state, G.gymAt(z.id).id) ? '★ ' : ''}GINÁSIO</span>` : '';
       const st = pos === 'left' ? `right:${MAP_W - x + 12}px;width:auto;top:${y - 7}px;align-items:flex-end`
         : pos === 'up' ? `left:${x - 75}px;top:${y - (sub ? 34 : 22)}px;align-items:center`
         : pos === 'down' ? `left:${x - 75}px;top:${y + 12}px;align-items:center`
@@ -680,15 +694,15 @@
       <div class="inset zinfo">
         <div style="display:flex;align-items:center;gap:8px"><h3 class="ss sh" style="margin:0;font-size:15px;font-weight:400;letter-spacing:1px;color:#ead9b0">${esc(zsel.name.toUpperCase())}</h3>
           <span class="diff" style="background:${dColor}">${dName}</span>${wild ? `<span class="ss gold" style="margin-left:auto;font-size:13px">NV ${zsel.levels[0]}–${zsel.levels[1]}</span>` : ''}</div>
-        <span style="font-size:13px;color:#a8b0a8;line-height:1.2">${here && !gym ? 'Você está aqui.' : regLocked(zsel) ? 'Essa região ainda está bloqueada.' : locked ? esc(G.lockText(state, zsel, true)) : gym ? `${here ? 'Você está aqui. ' : ''}Ginásio de ${esc(gym.leader)}${gym.type ? ` (tipo ${esc(G.TYPE_LABEL[gym.type] || gym.type)})` : ''} · ${gym.team.length} ${gym.team.length > 1 ? 'bichos' : 'bicho'} até o NV ${gym.top}.` : wild ? `${KIND_LABEL[zsel.kind] || 'Lugar'} · ${Object.keys(zsel.pool).length} espécies por aqui` : 'Cidade: sem bichos selvagens, a equipe só passeia e descansa.'}</span>
+        <span style="font-size:13px;color:#a8b0a8;line-height:1.2">${here && !gym && !league ? 'Você está aqui.' : regLocked(zsel) ? 'Essa região ainda está bloqueada.' : locked ? esc(G.lockText(state, zsel, true)) : league ? `${here ? 'Você está aqui. ' : ''}${esc(league.name)}: ${G.leagueRoster(state).map((r) => esc(r.leader)).join(', ')}. Sem descanso entre as lutas.${state.hallOfFame && state.hallOfFame.length ? ' Hall da Fama: ' + esc(state.hallOfFame[state.hallOfFame.length - 1].team.map((m) => G.SPECIES[m.species] ? G.SPECIES[m.species].name : m.species).join(', ')) + '.' : ''}` : gym ? `${here ? 'Você está aqui. ' : ''}Ginásio de ${esc(gym.leader)}${gym.type ? ` (tipo ${esc(G.TYPE_LABEL[gym.type] || gym.type)})` : ''} · ${gym.team.length} ${gym.team.length > 1 ? 'bichos' : 'bicho'} até o NV ${gym.top}.` : wild ? `${KIND_LABEL[zsel.kind] || 'Lugar'} · ${Object.keys(zsel.pool).length} espécies por aqui` : 'Cidade: sem bichos selvagens, a equipe só passeia e descansa.'}</span>
         <div style="display:flex;align-items:flex-end;gap:8px;margin-top:auto">
           ${wild ? `<div style="display:flex;flex-direction:column;gap:5px"><span class="lbl">BICHOS DA ÁREA · DEX ${caught}/${ids.length}</span>
             <div style="display:flex;gap:6px">${ids.map((id) => {
               const sn = state.dex.seen[id];
               return `<span class="acell" style="background:${sn ? '#9fb8b8' : '#20262b'}" title="${sn ? esc(G.SPECIES[id].name) : '???'}">${spr(id, { size: 32, silhouette: !sn })}${state.dex.caught[id] ? '<span class="got"></span>' : ''}</span>`;
-            }).join('')}</div></div>` : gym ? gymBox(gym) : `<span class="lbl">${esc(G.regionOf(zsel).name.toUpperCase())}</span>`}
-          ${gym && here ? gymBtn(gym) : `<button class="tab tab-on" data-cmd="zone" data-id="${zsel.id}" ${here || locked ? 'disabled' : ''} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
-            <span style="font-size:14px;line-height:1">VIAJAR</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${here ? 'você está aqui' : locked ? 'bloqueado' : gym ? 'pra desafiar o líder' : 'vai agora mesmo'}</span></button>`}
+            }).join('')}</div></div>` : league ? leagueBox() : gym ? gymBox(gym) : `<span class="lbl">${esc(G.regionOf(zsel).name.toUpperCase())}</span>`}
+          ${league && here ? leagueBtn() : gym && here ? gymBtn(gym) : `<button class="tab tab-on" data-cmd="zone" data-id="${zsel.id}" ${here || locked ? 'disabled' : ''} style="margin-left:auto;height:44px;padding:0 14px;flex-direction:column;gap:3px">
+            <span style="font-size:14px;line-height:1">VIAJAR</span><span style="font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:0;line-height:1">${here ? 'você está aqui' : locked ? 'bloqueado' : gym ? 'pra desafiar o líder' : league ? 'pra desafiar a Liga' : 'vai agora mesmo'}</span></button>`}
         </div>
       </div>`;
   }
@@ -1087,7 +1101,7 @@
     // só o que a janela mostra: o MAPA não depende de HP/EXP/moedas, que mudam a cada golpe na faixa
     // (refazer o mapa inteiro com a faixa lutando fazia ele piscar)
     const slim = KIND === 'topbar' ? [s.coins, caps(), s.settings.ball, pinned, store.get('taskmon-mute', false), A.version]
-      : KIND === 'mapa' ? [s.zone, s.badges, s.settings, Object.keys(s.dex.seen).length, Object.keys(s.dex.caught).length, G.ZONES.map((z) => G.lockText(s, z)).join('|'), ui, A.version, pinned] : {
+      : KIND === 'mapa' ? [s.zone, s.badges, s.league, s.settings, Object.keys(s.dex.seen).length, Object.keys(s.dex.caught).length, G.ZONES.map((z) => G.lockText(s, z)).join('|'), ui, A.version, pinned] : {
       ...s, battle: null, resting: null, lastSaved: null, today: null,
       team: s.team.map((c) => [c.uid, c.species, c.level, c.xp, Math.round(c.hp), c.moves, c.known, c.status, c.effort, c.held, c.locked, c.pp]),
       box: s.box.map((c) => [c.uid, c.level, c.locked, c.held, c.moves]),
@@ -1276,8 +1290,8 @@
     const ok = G.unlockedZones(state).some((u) => u.id === z.id);
     const ids = areaOf(z);
     const line = !G.hasWild(z) ? 'Cidade · sem selvagens' : `${KIND_LABEL[z.kind] || 'Lugar'} · NV ${z.levels[0]}–${z.levels[1]}`;
-    const gym = G.gymAt(z.id);
-    const lock = G.regionOf(z).locked ? '🔒 Região bloqueada' : !ok ? `🔒 ${esc(G.lockText(state, z, true))}` : gym ? `Ginásio de ${esc(gym.leader)} · ${esc(gym.badge)}${G.hasBadge(state, gym.id) ? ' ✓' : ''}` : '';
+    const gym = G.gymAt(z.id), lg = G.leagueAt(z.id);
+    const lock = G.regionOf(z).locked ? '🔒 Região bloqueada' : !ok ? `🔒 ${esc(G.lockText(state, z, true))}` : lg ? `${esc(lg.name)}${G.isChampion(state) ? ' · campeão ✓' : ` · ${lg.need} insígnias`}` : gym ? `Ginásio de ${esc(gym.leader)} · ${esc(gym.badge)}${G.hasBadge(state, gym.id) ? ' ✓' : ''}` : '';
     return `<b class="ss">${esc(z.name.toUpperCase())}</b><span>${line}</span>${lock ? `<span>${lock}</span>` : ''}
       ${ids.length ? `<span class="tipmons">${ids.map((id) => {
         const sn = state.dex.seen[id];

@@ -167,7 +167,7 @@
     const Ar = v.area;
     if (Ar.gym) { // lugar com ginásio: o desafio no lugar do resto
       return `<div style="display:flex;flex-direction:column;gap:5px">
-      <div class="row"><span class="k9 ss" style="overflow:hidden;text-overflow:ellipsis">GINÁSIO · ${esc(Ar.zone)}</span></div>
+      <div class="row"><span class="k9 ss" style="overflow:hidden;text-overflow:ellipsis">${esc(Ar.gym.title || 'GINÁSIO')} · ${esc(Ar.zone)}</span></div>
       ${gymRow(Ar.gym)}</div>`;
     }
     if (Ar.city) { // cidade: sem selvagens
