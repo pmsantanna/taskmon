@@ -2821,6 +2821,7 @@
     if (st.showTeam === undefined) st.showTeam = true; // faixa: equipe toda andando ou só o líder
     // evolução: sozinha ao subir de nível, ou manual (fica na forma atual com ▲ e você evolui pelo STATUS)
     if (st.autoEvolve === undefined) st.autoEvolve = true;
+    if (st.battleFx === undefined) st.battleFx = true; // efeito do golpe (fx/<tipo>.png) em cima do alvo
     // modo debug: Doce Raro e Pedra Coringa infinitos na mochila e multiplicador de XP
     if (st.debug === undefined) st.debug = false;
     if (![1, 2, 5, 10, 100].includes(st.xpMult)) st.xpMult = 1;

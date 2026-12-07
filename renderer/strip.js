@@ -119,7 +119,7 @@
     wild: null, wildX: 0, wildAlpha: 1,
     turnT: 0, queue: [], bl: null, bw: null, log: [], ppT: 0, defeated: false, catchTries: 0, prompt: null,
     walkT: 0, walkFlip: false, lastReward: null, xpGain: 0, xpGainT: 0, alertT: 0, sparkT: 0,
-    lunge: null, floaters: [], bubbles: {}, statFx: {}, capsule: null, fled: false,
+    lunge: null, floaters: [], bubbles: {}, statFx: {}, moveFx: [], capsule: null, fled: false,
     event: null, doneEvents: new Set(), // eventos do caminho (shared/world.js)
     evoQueue: [], evoAnim: null, evoReady: {}, // animação de evolução e avisos de "pode evoluir"
     toasts: [], toast: null, flash: 0, scroll: 0, anim: 0,
@@ -497,8 +497,34 @@
     sync();
   }
 
+  // ---------- Efeito do golpe (fx/<tipo>.png) ----------
+  // Eventos que mostram o efeito (no e.who deles) e os que cancelam (errou, não afeta, falhou).
+  const FX_ON = new Set(['damage', 'stat', 'status', 'confused', 'trap', 'screen', 'protect', 'endure', 'critUp', 'haze', 'bellyDrum', 'painSplit', 'heal', 'seed']);
+  const FX_OFF = new Set(['miss', 'immune', 'fail', 'nothing', 'cant', 'protected']);
+  // Toca uma vez em cima de quem leva o golpe (ou de quem usa, num golpe em si mesmo). Ajustes >
+  // "Efeitos de batalha" desliga.
+  function moveFx(who, type) {
+    if (state.settings.battleFx === false || !A.fx(type)) return;
+    sim.moveFx = sim.moveFx.filter((f) => f.who !== who); // golpe de vários acertos: recomeça
+    sim.moveFx.push({ who, type, t: 0, flip: who === 'lead' }); // no líder o golpe vem da direita
+  }
+  const moveFxDone = (f) => { const sh = A.fx(f.type); return !sh || f.t >= sh.frames / sh.fps; };
+  function drawMoveFx() {
+    for (const f of sim.moveFx) {
+      const sh = A.fx(f.type);
+      if (!sh || !sim.wild) continue;
+      const frame = Math.min(sh.frames - 1, Math.floor(f.t * sh.fps));
+      const size = 64, x = snap(posOf(f.who) - size / 2) + (f.who === 'wild' ? -lungeOffset('wild') : lungeOffset('lead'));
+      A.drawSheet(ctx, sh, frame, x, FEET + 4 - size, size, size, { flip: f.flip !== sh.facesLeft });
+    }
+  }
+
   function showEvents(events) {
+    let fxType = null, fxShown = false; // tipo do último golpe usado nesta ação
     for (const e of events) {
+      if (fxType && !fxShown && FX_ON.has(e.kind) && e.who) { moveFx(e.who, fxType); fxShown = true; }
+      else if (fxType && e.kind === 'damage') moveFx(e.who, fxType); // os outros acertos do mesmo golpe
+      if (FX_OFF.has(e.kind)) fxType = null;
       // números saem do corpo do bicho e sobem (em cima da cabeça ficam as barrinhas)
       const x = posOf(e.who), y = 106, ty = 100;
       const who = nameSide(e.who);
@@ -506,6 +532,7 @@
         case 'use': {
           const m = G.MOVES[e.move];
           bubble(e.who, `${m.name.toUpperCase()}!`, { accent: TYPE_B[m.type] || '#6a6f66', color: TYPE_TXT[m.type] || '#f2ecd8', life: 1.2, y: e.who === 'wild' ? 38 : 36 });
+          fxType = m.type; fxShown = false;
           if (m.cat !== 'status') sim.lunge = { who: e.who, t: 0 };
           else sim.glow = { who: e.who, t: 0, color: G.TYPE_COLOR[m.type] };
           log(`${who} usou ${m.name}!`);
@@ -845,6 +872,7 @@
     if (sim.lunge && (sim.lunge.t += dt) > 0.25) sim.lunge = null;
     if (sim.glow && (sim.glow.t += dt) > 0.5) sim.glow = null;
     if (sim.hit && (sim.hit.t += dt) > 0.3) sim.hit = null;
+    if (sim.moveFx.length) sim.moveFx = sim.moveFx.filter((f) => !moveFxDone(f) && (f.t += dt, true));
     for (const who of Object.keys(sim.statFx)) if ((sim.statFx[who].t += dt) > STAT_FX_S) delete sim.statFx[who];
     sim.flash = Math.max(0, sim.flash - dt * 0.8);
     sim.alertT = Math.max(0, sim.alertT - dt);
@@ -2048,6 +2076,7 @@
       });
     }
 
+    drawMoveFx();
     if (sim.gym && w) drawGymBar(w);
     drawProps('front');   // enfeites na frente dos pés
     drawFrontTufts();
@@ -2527,7 +2556,7 @@
     bridge.stripScale(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   // só leitura, pra diagnóstico/testes: o que está embaixo de um ponto da faixa
-  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, flyT: () => (sim.fly ? sim.fly.t : null), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
+  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), moveFx: () => sim.moveFx.map((f) => `${f.type}@${f.who}`), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, flyT: () => (sim.fly ? sim.fly.t : null), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
   bridge.onPress((p) => {
     if (DRAG_HITS.has(hitTest(p.x, p.y))) startDrag(p.x, p.y);
     else act(p.x, p.y, 'windows');
@@ -2840,6 +2869,7 @@
         break;
       case 'evoSettings':
         if ('autoEvolve' in cmd) state.settings.autoEvolve = !!cmd.autoEvolve;
+        if ('battleFx' in cmd) { state.settings.battleFx = !!cmd.battleFx; if (!cmd.battleFx) sim.moveFx = []; }
         if ('debug' in cmd) state.settings.debug = !!cmd.debug;
         if ([1, 2, 5, 10, 100].includes(cmd.xpMult)) state.settings.xpMult = cmd.xpMult;
         break;

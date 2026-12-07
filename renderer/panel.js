@@ -931,6 +931,7 @@
         <div class="setrow"><span class="t"><b>Som</b><small>Grito dos bichos na Dex</small></span>${tg('mute', !store.get('taskmon-mute', false))}</div>
         <div class="setrow"><span class="t"><b>Equipe toda na faixa</b><small>Desligado: só o líder anda</small></span>${tg('showTeam', s.showTeam !== false)}</div>
         <div class="setrow"><span class="t"><b>Faixa recolhida</b><small>Só a barrinha com o líder</small></span>${tg('collapse', s.collapsed)}</div>
+        <div class="setrow"><span class="t"><b>Efeitos de batalha</b><small>Animação do tipo do golpe em cima de quem leva</small></span>${tg('battleFx', s.battleFx !== false)}</div>
         <div class="setrow"><span class="t"><b>Evoluir sozinho</b><small>Desligado: fica na forma atual com ▲ e você evolui no STATUS</small></span>${tg('autoEvolve', s.autoEvolve !== false)}</div>
         <div class="setrow"><span class="t"><b>Modo debug</b><small>Doce Raro e Pedra Coringa infinitos na mochila${s.debug ? '' : ', multiplicador de XP'}</small></span>${tg('debug', s.debug)}</div>
         ${s.debug ? `<div class="setrow"><span class="t"><b>XP ganho (debug)</b><small>Multiplica a experiência das batalhas</small></span><select id="xpMult">${[1, 2, 5, 10, 100].map((m) => opt(String(m), `${m}×`, String(s.xpMult))).join('')}</select></div>` : ''}
@@ -1301,6 +1302,7 @@
       case 'autoBuy': send({ type: 'autoBuy', value: !state.settings.autoBuy }); break;
       case 'autoMoves': send({ type: 'autoMoves', value: state.settings.autoMoves === false }); break;
       case 'autoEvolve': send({ type: 'evoSettings', autoEvolve: state.settings.autoEvolve === false }); break;
+      case 'battleFx': send({ type: 'evoSettings', battleFx: state.settings.battleFx === false }); break;
       case 'debug': send({ type: 'evoSettings', debug: !state.settings.debug }); break;
       case 'evolveStart': { // botão ▲ EVOLUIR: com mais de um caminho, escolhe
         const c = byUid(d.uid), opts = readyEvos(c).map((e) => e.to);

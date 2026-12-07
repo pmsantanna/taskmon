@@ -25,6 +25,7 @@
       });
       (G.REGIONS || []).forEach((r) => { if (r.image) out.push(String(r.image).toLowerCase()); });
       Object.keys(G.SHOP || {}).forEach((id) => out.push(`items/${id}.png`, `items/${id.replace(/_/g, '-')}.png`)); // cápsulas, pedras... (sun_stone ou sun-stone)
+      Object.keys(G.TYPE_LABEL || {}).forEach((t) => out.push(`fx/${t}.png`)); // efeito do golpe por tipo
       G.ZONES.forEach((z) => out.push(`tiles/${z.id}_ground.png`, `tiles/${z.id}_bg.png`, `tiles/${z.biome}_ground.png`, `tiles/${z.biome}_bg.png`));
     }
     return out;

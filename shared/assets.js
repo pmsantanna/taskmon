@@ -11,6 +11,7 @@
 //   ui/card.png, ui/button.png     molduras 9-slice do painel
 //   ui/background.png              textura que repete no fundo do painel
 //   ui/coin.png, ui/capsule.png    ícones
+//   fx/<tipo>.png                  efeito do golpe na luta (5 quadros 32×32 por tipo)
 //   sprites.json                   ajustes opcionais por arquivo (frames, fps, scale, slice...)
 
 (function (root) {
@@ -385,12 +386,25 @@
     return sheet;
   }
 
+  /**
+   * Efeito de golpe de um tipo (fx/<tipo>.png: quadros lado a lado, tocados uma vez no alvo).
+   * Sem o arquivo do tipo, usa o fx/normal.png; sem nenhum, null (a luta segue sem efeito).
+   */
+  function fx(type) {
+    const ck = `fx:${type}`;
+    if (cache.has(ck)) return cache.get(ck);
+    const key = [`fx/${type}.png`, 'fx/normal.png'].find((k) => files[k]);
+    const sheet = key ? makeSheet(files[key], key, { fps: 12, facing: 'right' }) : null;
+    cache.set(ck, sheet);
+    return sheet;
+  }
+
   const has = (key) => !!files[key.toLowerCase()];
   const list = () => Object.keys(files).sort();
 
   root.Assets = {
     load, onChange, get version() { return version; },
-    creature, item, badge, tile, ui, prop, image, has, list, cfgOf,
+    creature, item, badge, fx, tile, ui, prop, image, has, list, cfgOf,
     PALETTES, setPalette, get palette() { return palette; }, get paletteId() { return paletteId; },
     frameAt, drawSheet, drawTiled, drawNine, sheetUrl, silhouetteUrl,
   };

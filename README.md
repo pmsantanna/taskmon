@@ -172,6 +172,9 @@ empatando, o mais **rápido**. Os dois lados lutam sozinhos (uma IA pontua os go
   Fogo não se queima, Elétrico não paralisa, Planta é imune a pós. O status some depois da batalha.
 - **PP**: cada golpe gasta 1. Voltam aos poucos andando e de vez depois de desmaiar. Sem nenhum PP: Debater-se.
 - Com 4 golpes e um novo aprendido, troca o mais fraco sozinho (dá pra desligar em Ajustes).
+- **Efeitos de batalha**: cada golpe toca a animação do seu tipo (`assets/sprites/fx/<tipo>.png`, 5 quadros)
+  em cima de quem leva, ou de quem usa num golpe em si mesmo (Swords Dance, Recover...). Golpe que erra,
+  não afeta ou falha fica sem efeito. Desliga em **Ajustes → Efeitos de batalha**.
 
 Golpes e quem aprende o quê ficam em `shared/moves.js`.
 
@@ -360,6 +363,7 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 | `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |
 | `ui/coin.png`, `ui/capsule.png` | Ícones |
 | `badges/<id>.png` | Insígnia de um ginásio (`id` do `gyms.js`) |
+| `fx/<tipo>.png` | Efeito do golpe na luta, tocado uma vez (`normal`, `fogo`, `agua`, `planta`, `eletrico`, `gelo`, `lutador`, `veneno`, `terra`, `voador`, `psiquico`, `inseto`, `pedra`, `fantasma`, `dragao`, `sombrio`, `aco`, `fada`). Quadros quadrados lado a lado (ex.: 5×32px = 160×32), desenhados em 2× e virados quando o golpe vem da direita. Tipo sem PNG usa o `fx/normal.png` |
 
 Os PNGs não pesam na abertura das janelas: o app lê só o tamanho de cada um (cabeçalho do PNG) uma vez e
 cada janela baixa (por `tmsprite://`) apenas o que desenha. O Cabo de Ligação usa `items/link-cable.png`
