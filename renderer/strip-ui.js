@@ -202,7 +202,7 @@
     }
     set('t-battle', 'tbattle', v.turn, (el, on) => {
       el.innerHTML = `${ICON.sword}<span>${on ? 'TURNO' : 'AUTO'}</span>`;
-      el.className = `tool lmode ss ${on ? 'turn' : 'auto'}`;
+      el.className = `tool lmode ss ${on ? 'm-turn' : 'm-auto'}`; // não usar .auto: é a classe do AUTO da captura
       el.title = on ? 'Luta por turnos (clique pra luta automática)' : 'Luta automática (clique pra luta por turnos)';
     });
     set('c-auto', 'cauto', v.auto, (el, on) => { el.textContent = on ? 'AUTO ON' : 'AUTO OFF'; el.className = `auto ss ${on ? 'on' : 'off'}`; });
@@ -337,14 +337,14 @@
     show('btip', 'bts', M && M.tip);
     if (!M) return;
     const el = els.bmenu, ac = els.bacts;
-    set('bmenu', 'bmhtml', JSON.stringify([M.title, M.turn, M.rows.map((r) => [r.hit, r.n, r.name, r.off, r.bar, r.sub, r.right, r.rightColor, r.color]), M.empty, !!M.info]), () => {
+    set('bmenu', 'bmhtml', JSON.stringify([M.title, M.turn, M.rows.map((r) => [r.hit, r.n, r.icon ? r.icon.length : 0, r.name, r.off, r.bar, r.sub, r.right, r.rightColor, r.color]), M.empty, M.rows.some((r) => r.info)]), () => {
       const row = (r) => `<div class="brow${r.off ? ' off' : ''}" data-hit="${r.off ? 'none' : esc(r.hit)}" style="--c:${r.color}" aria-label="${esc(`${r.n}, ${r.name}, ${r.right}`)}">
-          <span class="l1"><span class="n ss">${r.n}</span><span class="nm">${esc(r.name)}</span><span class="rt ss" style="color:${r.rightColor}">${esc(r.right)}</span></span>
+          <span class="l1"><span class="n ss">${r.n}</span>${r.icon ? `<img class="px ico" src="${r.icon}" width="10" height="10" alt="">` : ''}<span class="nm">${esc(r.name)}</span><span class="rt ss" style="color:${r.rightColor}">${esc(r.right)}</span></span>
           ${r.bar ? `<span class="pp"><i style="width:${r.bar.pct}%;background:${r.bar.fill}"></i></span>` : `<span class="sb ss">${esc(r.sub || '')}</span>`}
         </div>`;
       el.innerHTML = `<div class="hd"><span class="tt ss">${esc(M.title)}</span><span class="tn ss">${esc(M.turn || '')}</span></div>
         <div class="rows">${M.rows.map(row).join('')}${M.empty ? `<span class="empty">${esc(M.empty)}</span>` : ''}</div>
-        ${M.info ? '<div class="info"><div class="ih"><span class="it ss"></span><span class="tchip flat"></span></div><span class="ie ss"></span></div>' : ''}`;
+        ${M.rows.some((r) => r.info) ? '<div class="info"><div class="ih"><span class="it ss"></span><span class="tchip flat"></span></div><span class="ie ss"></span></div>' : ''}`;
       last.bmsel = last.bminfo = last.bmpos = null;
       last.hot = undefined; // as linhas foram refeitas
     });
@@ -353,10 +353,11 @@
     });
     if (M.info) {
       const I = M.info;
-      set('bmenu', 'bminfo', `${I.title}|${I.chip.label}|${I.eff}|${I.effColor}`, () => {
+      set('bmenu', 'bminfo', `${I.title}|${I.chip ? I.chip.label : ''}|${I.eff}|${I.effColor}`, () => {
         el.querySelector('.it').textContent = I.title;
         const ch = el.querySelector('.info .tchip');
-        ch.textContent = I.chip.label; ch.style.background = I.chip.base;
+        ch.classList.toggle('hide', !I.chip);
+        if (I.chip) { ch.textContent = I.chip.label; ch.style.background = I.chip.base; }
         const ie = el.querySelector('.ie');
         ie.textContent = I.eff; ie.style.color = I.effColor;
       });

@@ -66,7 +66,10 @@ Programas; os atalhos apontam direto pro ícone do jogo (`resources\icon.ico`). 
   com poder e se é efetivo contra o selvagem) e, ao lado, os botões **CÁPSULA**, **ITEM** (remédios que ajudam
   agora), **TROCAR** (outro bicho da equipe entra; o selvagem ataca de graça) e **FUGIR** (sempre foge se for mais
   rápido; senão a chance sobe a cada tentativa). Passando o mouse num botão, uma dica mostra a chance de captura,
-  de fuga, os remédios ou a reserva. Nesse modo a faixa fica um pouco mais larga, se precisar, pro painel caber. Se o líder desmaiar e tiver alguém de pé na equipe, você escolhe quem entra (ou desiste e
+  de fuga, os remédios ou a reserva. Nesse modo a faixa fica um pouco mais larga, se precisar, pro painel caber.
+  **CÁPSULA** abre a lista das cápsulas que você tem, com a chance de cada uma, pra escolher qual lançar. Na luta
+  por turnos o XP é o **padrão dos portáteis** (XP base × nível ÷ 7, na curva média-rápida); na automática ele
+  continua reduzido (a curva lenta do idle). Se o líder desmaiar e tiver alguém de pé na equipe, você escolhe quem entra (ou desiste e
   descansa). Recolhida, a faixa abre sozinha na sua vez. A equipe toda se recupera andando.
 - **Cápsulas**: Pokeball, Premier, Great, Ultra, Quick (4× nos primeiros 5 s), Timer (melhora com a luta),
   Dusk (de noite ou na caverna), Net (água e inseto), Heal (sai com HP cheio), Luxury, Dive (pescando na

@@ -304,6 +304,7 @@
         break;
       }
       case 'item': case 'swap': case 'back':
+        if (kind === 'back' && sim.choosing === 'ball') { sim.choosing = 'moves'; break; }
         sim.choosing = kind === 'back' ? (sim.choosing === 'faint' ? 'faint' : 'moves') : kind;
         break;
       case 'it': { // usar remédio no líder
@@ -336,11 +337,14 @@
         save();
         break;
       }
-      case 'ball': { // cápsula no meio da luta (o mesmo que clicar no selvagem)
-        const item = pickCapsule(sim.wild);
-        if (!item) { toast('Sem cápsulas! Compre no painel.'); return; }
+      case 'ball': // cápsula: escolher qual usar
+        if (!G.BALLS.some((id) => (state.items[id] || 0) > 0)) { toast('Sem cápsulas! Compre no painel.'); return; }
+        sim.choosing = 'ball';
+        break;
+      case 'bl': { // lança a cápsula escolhida
+        if (!G.SHOP[arg] || !G.SHOP[arg].ball || !((state.items[arg] || 0) > 0)) return;
         sim.choosing = null;
-        throwCapsule(item);
+        throwCapsule(arg);
         break;
       }
       case 'run': { // fugir
@@ -519,7 +523,7 @@
 
   function win() {
     const lead = G.getLead(state);
-    const res = G.rewardWin(state, sim.wild);
+    const res = G.rewardWin(state, sim.wild, Math.random, { manual: G.isTurnBased(state) }); // por turnos: XP padrão
     sim.lastReward = res;
     sim.xpGain = res.xp;
     sim.xpGainT = 3; // "+XP" ao lado da barra de EXP
@@ -641,7 +645,7 @@
     const w = sim.wild;
     if (sim.capsule.success) {
       if (!sim.defeated) { // capturou no meio da luta (clique): ainda não tinha ganhado a XP
-        const res = G.rewardWin(state, w);
+        const res = G.rewardWin(state, w, Math.random, { manual: G.isTurnBased(state) });
         sim.lastReward = res;
         handleXpEvents(res.events, G.getLead(state));
         if (res.tm) toast(`Achou a ${res.tm.toUpperCase()}: ${G.MOVES[G.TMS[res.tm].move].name}! (exclusiva)`, 4.5);
@@ -1944,6 +1948,23 @@
         { hit: 'bt:swap', icon: 'swap', label: 'TROCAR', off: !mates.length, tip: { title: 'TROCAR', stats: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', desc: `Chama outro bicho. ${G.SPECIES[w.species].name} ataca quem entrar.` } },
         { hit: 'bt:run', icon: 'run', label: 'FUGIR', tip: { title: 'FUGIR', stats: `CHANCE ~${flee}% · SEM EXP`, desc: 'Sai da luta e volta a andar.' } },
       ];
+    } else if (sim.choosing === 'ball') {
+      m.title = 'CÁPSULAS';
+      m.turn = `TURNO ${sim.round || 1}`;
+      const main = state.settings.ball;
+      const owned = G.BALLS.filter((id) => (state.items[id] || 0) > 0)
+        .sort((a, b) => (b === main) - (a === main) || G.SHOP[a].price - G.SHOP[b].price); // a principal primeiro
+      const withInfo = owned.length <= 4; // o painel cabe 4 linhas + a descrição, ou 5 sem ela
+      m.rows = owned.slice(0, withInfo ? 4 : 5).map((id, i) => {
+        const pct = Math.round(100 * G.catchChance(w, id, { fightSeconds: sim.fightT, zone: state.zone, caught: !!state.dex.caught[w.species], leadLevel: lead.level }));
+        return {
+          hit: `bt:bl:${id}`, n: i + 1, icon: ballIconUrl(id), name: G.SHOP[id].name, color: id === main ? '#e0a040' : '#6a6f66',
+          bar: { pct, fill: pct >= 60 ? '#6f9a4a' : pct >= 25 ? '#e0a040' : '#c0402e' }, right: `×${state.items[id]} · ~${pct}%`, rightColor: '#a8b0a8',
+          info: withInfo ? { title: `${G.SHOP[id].name.toUpperCase()} · ~${pct}%`, eff: G.ballText(id).toUpperCase(), effColor: '#d8dcd6' } : null,
+        };
+      });
+      if (owned.length > 5) m.turn = `${owned.length} TIPOS`;
+      m.acts = [backAct];
     } else if (sim.choosing === 'item') {
       m.title = 'MOCHILA';
       m.turn = `TURNO ${sim.round || 1}`;
@@ -2123,7 +2144,7 @@
     const hit = cursor ? hitTest(x, y) : null;
     // cursor normal em tudo; só em cima do selvagem que dá pra capturar vira a cápsula
     document.body.style.cursor = hit === 'wild' ? captureCursor() : 'default';
-    if (hit && /^bt:(mv|it|sw):/.test(hit)) sim.selHit = hit; // Turno B: o golpe apontado fica escolhido
+    if (hit && /^bt:(mv|it|sw|bl):/.test(hit)) sim.selHit = hit; // Turno B: o golpe apontado fica escolhido
     if (!!hit === clickThrough) {
       clickThrough = !hit;
       bridge.setClickThrough(clickThrough);

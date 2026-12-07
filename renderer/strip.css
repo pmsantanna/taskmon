@@ -136,8 +136,8 @@ dl.today dt { font-size: 9px; color: #a8b0a8; } dl.today dd { margin: 0; font-si
 
 /* modo de luta (botão dos tools): AUTO (verde, como o AUTO da captura) ou TURNO (dourado) */
 .tool.lmode { width: 48px; flex-direction: column; gap: 2px; font-size: 8px; line-height: 1; }
-.tool.lmode.auto { background: #6f9a4a; color: #1c2030; }
-.tool.lmode.turn { background: #3a2f18; color: #e0a040; }
+.tool.lmode.m-auto { background: #6f9a4a; color: #1c2030; }
+.tool.lmode.m-turn { background: #3a2f18; color: #e0a040; }
 
 /* luta por turnos (Turno H): painel GOLPES num lado do campo e as ações em botões embaixo, ao lado dele */
 #bmenu {
@@ -154,6 +154,7 @@ dl.today dt { font-size: 9px; color: #a8b0a8; } dl.today dd { margin: 0; font-si
 }
 .brow .l1 { display: flex; align-items: baseline; gap: 5px; min-width: 0; }
 .brow .n { font-size: 8px; color: #8a8f86; line-height: 1; }
+.brow .ico { align-self: center; object-fit: contain; flex-shrink: 0; }
 .brow .nm { font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .brow .rt { margin-left: auto; font-size: 7px; line-height: 1; flex-shrink: 0; }
 .brow .pp { display: block; height: 3px; background: #2a3036; } .brow .pp > i { display: block; height: 100%; }
@@ -165,7 +166,7 @@ dl.today dt { font-size: 9px; color: #a8b0a8; } dl.today dd { margin: 0; font-si
 #bmenu .info { display: flex; flex-direction: column; gap: 3px; min-height: 22px; }
 #bmenu .ih { display: flex; align-items: center; gap: 5px; }
 #bmenu .it { font-size: 8px; color: #e0a040; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#bmenu .ie { font-size: 8px; line-height: 1; }
+#bmenu .ie { font-size: 8px; line-height: 1.15; max-height: 19px; overflow: hidden; } /* até 2 linhas */
 .tchip.flat { width: auto; height: auto; padding: 1px 4px; font-size: 8px; line-height: 1.1; color: #fff; background: #6a6f66; box-shadow: none; border: 1px solid #0a0c0e; clip-path: none; text-shadow: none; flex-shrink: 0; }
 #bacts { position: absolute; display: flex; gap: 4px; }
 .btool {

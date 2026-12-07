@@ -2021,6 +2021,27 @@
     return events;
   }
 
+  // XP padrão (luta manual, por turnos): a fórmula dos portáteis (XP base × nível / 7) na curva média-rápida
+  // (nível³ no total). A curva do jogo (xpToNext) é bem mais lenta, feita pro idle; aqui o XP padrão é convertido
+  // pra ela nível a nível, então cada vitória manual anda na barra o mesmo tanto que andaria nos portáteis.
+  const stdToNext = (level) => 3 * level * level + 3 * level + 1; // (n+1)³ - n³
+  function gainStdXp(c, std, autoReplace = true, ctx = {}) {
+    let events = [];
+    let left = std;
+    while (left > 0 && c.level < 100) {
+      const need = xpToNext(c.level), frac = (need - c.xp) / need; // fração do nível que falta
+      const stdNeed = frac * stdToNext(c.level);
+      if (left >= stdNeed) { // fecha o nível (gainXp sobe, aprende golpe e evolui)
+        events = events.concat(gainXp(c, need - c.xp, autoReplace, ctx));
+        left -= stdNeed;
+      } else {
+        events = events.concat(gainXp(c, Math.max(1, Math.round((left / stdToNext(c.level)) * need)), autoReplace, ctx));
+        left = 0;
+      }
+    }
+    return events;
+  }
+
   function xpReward(wild) {
     return Math.max(1, Math.floor((SPECIES[wild.species].xp * wild.level) / 7));
   }
@@ -2209,8 +2230,10 @@
   }
 
   /** XP pro líder e uma parte (30%) pro resto da equipe. Devolve os eventos do líder. */
-  function rewardWin(state, wild, rng = Math.random) {
+  /** opts.manual = luta por turnos: XP padrão (gainStdXp) em vez da curva reduzida do idle. */
+  function rewardWin(state, wild, rng = Math.random, opts = {}) {
     const st = ensureSettings(state);
+    const give = opts.manual ? gainStdXp : gainXp;
     const xp = xpReward(wild) * (st.debug ? st.xpMult : 1); // multiplicador do modo debug
     let coins = coinReward(wild, rng);
     const lead = getLead(state);
@@ -2226,12 +2249,12 @@
       });
     if (lead) gainFriendship(lead, 1); // vencer junto aumenta o carinho
     const events = lead
-      ? gainXp(lead, Math.ceil(xp * xpOf(lead)), auto, ctx)
+      ? give(lead, Math.ceil(xp * xpOf(lead)), auto, ctx)
       : [];
     markEvolved(events);
     for (const c of state.team) {
       if (c !== lead)
-        markEvolved(gainXp(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx));
+        markEvolved(give(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx));
     }
     const coinMult = (lead && lead.held && HELD[lead.held].coinMult) || 1; // Moeda da Sorte
     coins *= coinMult;
@@ -2805,6 +2828,7 @@
     xpToNext,
     createCreature,
     typeMult,
+    gainStdXp,
     typesOf,
     gainXp,
     xpReward,
