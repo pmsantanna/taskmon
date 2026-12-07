@@ -49,11 +49,15 @@ tiles\default_ground.png / default_bg.png
 ui\capsule.png                  Ícone de cápsula (faixa e painéis).
 
 fx\<tipo>.png                   Efeito do golpe na luta, tocado uma vez em cima do alvo.
-                                Quadros quadrados lado a lado (ex.: 5 de 32x32 = 160x32),
-                                desenhado olhando pra DIREITA (golpe do líder no selvagem);
+                                Também vale fx\fx_<tipo>.png. Quadros quadrados lado a
+                                lado (6 de 32x32 = 192x32) OU um embaixo do outro (32x192):
+                                o formato é detectado sozinho. Desenhado olhando pra
+                                DIREITA (golpe do líder no selvagem);
                                 vira sozinho quando o golpe vem do outro lado. 12 fps
                                 (mude com "fps" no sprites.json). Tipo sem PNG usa o
                                 fx\normal.png. Ajustes > "Efeitos de batalha" desliga.
+                                A primeira versão (5 quadros) está em _exemplos\fx-v1\:
+                                copie de volta pra fx\ se preferir ela.
 
   Tipos: normal, fogo, agua, planta, eletrico, gelo, lutador, veneno, terra,
          voador, psiquico, inseto, pedra, fantasma, dragao, sombrio, aco, fada

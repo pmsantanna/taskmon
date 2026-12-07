@@ -11,7 +11,7 @@
 //   ui/card.png, ui/button.png     molduras 9-slice do painel
 //   ui/background.png              textura que repete no fundo do painel
 //   ui/coin.png, ui/capsule.png    ícones
-//   fx/<tipo>.png                  efeito do golpe na luta (5 quadros 32×32 por tipo)
+//   fx/<tipo>.png                  efeito do golpe na luta (quadros 32×32 na horizontal ou vertical)
 //   sprites.json                   ajustes opcionais por arquivo (frames, fps, scale, slice...)
 
 (function (root) {
@@ -95,11 +95,15 @@
   // ---------- Folhas de sprite ----------
   function makeSheet(img, key, defaults = {}) {
     const c = { ...defaults, ...cfgOf(key) };
-    const autoFrames = img.width > img.height && img.width % img.height === 0 ? img.width / img.height : 1;
+    // tira vertical (um quadro embaixo do outro): "vertical": true no sprites.json, ou "auto" (só nos
+    // efeitos: mais alta que larga e altura múltipla da largura)
+    const vertical = c.vertical === 'auto' ? img.height > img.width && img.height % img.width === 0 : !!c.vertical;
+    const [long, short] = vertical ? [img.height, img.width] : [img.width, img.height];
+    const autoFrames = long > short && long % short === 0 ? long / short : 1;
     const frames = Math.max(1, c.frames || autoFrames);
     return {
-      src: img, frames, fps: c.fps || 6,
-      fw: Math.floor(img.width / frames), fh: img.height,
+      src: img, frames, fps: c.fps || 6, vertical,
+      fw: vertical ? img.width : Math.floor(img.width / frames), fh: vertical ? Math.floor(img.height / frames) : img.height,
       size: c.size || 1, // multiplicador do tamanho na faixa
       // PNG de criatura: por padrão desenhado olhando pra ESQUERDA; "facing": "right" no sprites.json quando não
       facesLeft: c.facing ? c.facing === 'left' : String(key).startsWith('creatures/'),
@@ -230,12 +234,13 @@
     ctx.save();
     ctx.globalAlpha *= alpha;
     ctx.imageSmoothingEnabled = false;
+    const sx = sheet.vertical ? 0 : frame * sheet.fw, sy = sheet.vertical ? frame * sheet.fh : 0;
     if (flip) {
       ctx.translate(dx + dw, dy);
       ctx.scale(-1, 1);
-      ctx.drawImage(sheet.src, frame * sheet.fw, 0, sheet.fw, sheet.fh, 0, 0, dw, dh);
+      ctx.drawImage(sheet.src, sx, sy, sheet.fw, sheet.fh, 0, 0, dw, dh);
     } else {
-      ctx.drawImage(sheet.src, frame * sheet.fw, 0, sheet.fw, sheet.fh, dx, dy, dw, dh);
+      ctx.drawImage(sheet.src, sx, sy, sheet.fw, sheet.fh, dx, dy, dw, dh);
     }
     ctx.restore();
   }
@@ -387,14 +392,15 @@
   }
 
   /**
-   * Efeito de golpe de um tipo (fx/<tipo>.png: quadros lado a lado, tocados uma vez no alvo).
-   * Sem o arquivo do tipo, usa o fx/normal.png; sem nenhum, null (a luta segue sem efeito).
+   * Efeito de golpe de um tipo (fx/<tipo>.png ou fx/fx_<tipo>.png), tocado uma vez no alvo. Quadros
+   * quadrados lado a lado ou um embaixo do outro. Sem o arquivo do tipo, usa o normal; sem nenhum,
+   * null (a luta segue sem efeito).
    */
   function fx(type) {
     const ck = `fx:${type}`;
     if (cache.has(ck)) return cache.get(ck);
-    const key = [`fx/${type}.png`, 'fx/normal.png'].find((k) => files[k]);
-    const sheet = key ? makeSheet(files[key], key, { fps: 12, facing: 'right' }) : null;
+    const key = [type, 'normal'].flatMap((t) => [`fx/${t}.png`, `fx/fx_${t}.png`]).find((k) => files[k]);
+    const sheet = key ? makeSheet(files[key], key, { fps: 12, facing: 'right', vertical: 'auto' }) : null;
     cache.set(ck, sheet);
     return sheet;
   }
