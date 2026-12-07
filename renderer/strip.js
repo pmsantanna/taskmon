@@ -124,6 +124,7 @@
     evoQueue: [], evoAnim: null, evoReady: {}, // animação de evolução e avisos de "pode evoluir"
     toasts: [], toast: null, flash: 0, scroll: 0, anim: 0,
   };
+  queuePendingEvolutions(); // evolução que ficou pendente (o jogo fechou antes da animação)
 
   const name = (c) => G.SPECIES[c.species].name + (c.shiny ? ' ✨' : '');
   const nextEncounter = () => G.rand(Math.random, 5, 10);
@@ -523,7 +524,8 @@
 
   function win() {
     const lead = G.getLead(state);
-    const res = G.rewardWin(state, sim.wild, Math.random, { manual: G.isTurnBased(state) }); // por turnos: XP padrão
+    const res = G.rewardWin(state, sim.wild, Math.random, { manual: G.isTurnBased(state), deferEvolve: true }); // por turnos: XP padrão
+    queuePendingEvolutions(); // evolui depois da luta, com a animação (o bicho só muda nela)
     sim.lastReward = res;
     sim.xpGain = res.xp;
     sim.xpGainT = 3; // "+XP" ao lado da barra de EXP
@@ -583,6 +585,15 @@
     if (!yes) { log(`Você deixou ${name(sim.wild)} ir.`); setPhase('win'); sync(); return; }
     if (!pickCapsule(sim.wild)) { toast('Sem cápsulas! Compre no painel.'); setPhase('win'); sync(); return; }
     autoThrow();
+  }
+
+  /** Evoluções por nível adiadas (state.pendingEvo) entram na fila da animação; o bicho muda só nela. */
+  function queuePendingEvolutions() {
+    for (const p of state.pendingEvo || []) {
+      if (sim.evoQueue.some((q) => q.uid === p.uid) || (sim.evoAnim && sim.evoAnim.uid === p.uid)) continue;
+      const c = [...state.team, ...state.box].find((x) => x.uid === p.uid);
+      if (c) sim.evoQueue.push({ uid: p.uid, from: p.from, to: p.to, shiny: c.shiny, apply: true });
+    }
   }
 
   function handleXpEvents(events, c) {
@@ -645,7 +656,8 @@
     const w = sim.wild;
     if (sim.capsule.success) {
       if (!sim.defeated) { // capturou no meio da luta (clique): ainda não tinha ganhado a XP
-        const res = G.rewardWin(state, w, Math.random, { manual: G.isTurnBased(state) });
+        const res = G.rewardWin(state, w, Math.random, { manual: G.isTurnBased(state), deferEvolve: true });
+        queuePendingEvolutions();
         sim.lastReward = res;
         handleXpEvents(res.events, G.getLead(state));
         if (res.tm) toast(`Achou a ${res.tm.toUpperCase()}: ${G.MOVES[G.TMS[res.tm].move].name}! (exclusiva)`, 4.5);
@@ -726,7 +738,8 @@
     // evolução: começa quando não tem luta acontecendo e segura o resto do jogo até acabar
     if (!sim.evoAnim && sim.evoQueue.length && sim.phase === 'walk') {
       const q = sim.evoQueue.shift();
-      if ([...state.team, ...state.box].some((x) => x.uid === q.uid)) {
+      const who = [...state.team, ...state.box].find((x) => x.uid === q.uid);
+      if (who && (!q.apply || who.species === q.from)) {
         sim.evoAnim = { ...q, t: 0 };
         toast(`O quê? ${G.SPECIES[q.from].name} está evoluindo!`, 3);
       }
@@ -736,7 +749,11 @@
       a.t += dt;
       if (a.t >= EVO_S && !a.done) { // fim da animação: parabéns e o bicho novo fica um pouco à mostra
         a.done = true;
+        // evolução adiada (subiu de nível na luta): é aqui que o bicho muda de verdade
+        const evs = a.apply ? G.applyPendingEvolution(state, a.uid) : [];
+        const c = [...state.team, ...state.box].find((x) => x.uid === a.uid);
         toast(`Parabéns! ${G.SPECIES[a.from].name} evoluiu para ${G.SPECIES[a.to].name}!`, 4, { kind: 'success' });
+        if (evs && c) handleXpEvents(evs.filter((e) => e.type !== 'evolve'), c); // golpes novos da forma nova
         save(); sync();
       }
       if (a.t >= EVO_S + EVO_HOLD) { sim.evoAnim = null; sync(); }
