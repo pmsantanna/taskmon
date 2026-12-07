@@ -113,7 +113,7 @@
       { trainer: 'ELITE_FOUR_AGATHA', rematch: 'ELITE_FOUR_AGATHA_2' },
       { trainer: 'ELITE_FOUR_LANCE', rematch: 'ELITE_FOUR_LANCE_2' },
       {
-        title: 'Campeão',
+        title: 'Campeão', leader: 'Gary', // no banco o rival se chama TERRY
         trainer: { bulbasaur: 'CHAMPION_FIRST_CHARMANDER', charmander: 'CHAMPION_FIRST_SQUIRTLE', squirtle: 'CHAMPION_FIRST_BULBASAUR' },
         rematch: { bulbasaur: 'CHAMPION_REMATCH_CHARMANDER', charmander: 'CHAMPION_REMATCH_SQUIRTLE', squirtle: 'CHAMPION_REMATCH_BULBASAUR' },
       },

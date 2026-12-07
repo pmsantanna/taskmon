@@ -182,6 +182,15 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
 - As insígnias aparecem no topo do MAPA. Ícone: `assets/sprites/badges/<id>.png` (ou a pixel art na cor do
   tipo do ginásio).
 
+### Equipe e Baú (arrastar e soltar)
+
+- Na EQUIPE, arraste um slot pra outro pra mudar a ordem (é a ordem da fila atrás do líder na faixa).
+- No BAÚ, a equipe aparece em cima: arraste do Baú pra um slot (vazio: entra ali; com a equipe cheia, troca
+  de lugar com quem estava, que vai pro Baú) ou de um slot pro Baú. Também dá pra reordenar ali.
+- O líder (★) continua sendo escolhido no botão ★ LÍDER. Se ele for pro Baú, a liderança passa pro primeiro
+  da equipe; se for trocado por um bicho do Baú, o que chegou vira o líder. Mexer no líder no meio de uma luta
+  faz o selvagem fugir; no meio de um desafio (ginásio/Liga) só dá pra reordenar.
+
 ### Liga (Elite dos Quatro e Campeão)
 
 No Indigo Plateau (`LEAGUE` no `shared/gyms.js`), com as 8 insígnias: Lorelei, Bruno, Agatha, Lance e o

@@ -2953,6 +2953,42 @@
   }
 
   /**
+   * Arrastar e soltar nos painéis: põe a criatura na equipe na posição `index` (reordena, ou traz do Baú;
+   * com a equipe cheia, troca de lugar com quem estava ali, que vai pro Baú) ou manda pro Baú.
+   * Devolve { ok, msg, swapped, leadChanged }.
+   */
+  function placeCreature(state, uid, to, index = Infinity) {
+    const ti = state.team.findIndex((c) => c.uid === uid), bi = state.box.findIndex((c) => c.uid === uid);
+    if (ti < 0 && bi < 0) return { ok: false, msg: 'Bicho não encontrado' };
+    const lead0 = state.lead;
+    const fixLead = () => { if (!state.team.some((c) => c.uid === state.lead)) state.lead = state.team[0].uid; };
+    if (to === 'box') {
+      if (bi >= 0) return { ok: false };
+      if (state.team.length <= 1) return { ok: false, msg: 'Precisa ter alguém na equipe' };
+      const [c] = state.team.splice(ti, 1);
+      state.box.push(c);
+      fixLead();
+      return { ok: true, leadChanged: state.lead !== lead0 };
+    }
+    const at = Math.max(0, Math.min(Number.isFinite(index) ? index : state.team.length, TEAM_MAX - 1));
+    if (ti >= 0) { // reordenar
+      const [c] = state.team.splice(ti, 1);
+      state.team.splice(Math.min(at, state.team.length), 0, c);
+      return { ok: true, leadChanged: false };
+    }
+    const [c] = state.box.splice(bi, 1);
+    if (state.team.length < TEAM_MAX) {
+      state.team.splice(Math.min(at, state.team.length), 0, c);
+      return { ok: true, leadChanged: false };
+    }
+    // equipe cheia: troca com quem está no lugar (o líder trocado passa a liderança pro que chegou)
+    const [out] = state.team.splice(at, 1, c);
+    state.box.push(out);
+    if (state.lead === out.uid) state.lead = c.uid;
+    return { ok: true, swapped: out.uid, leadChanged: state.lead !== lead0 };
+  }
+
+  /**
    * Progresso enquanto o app estava fechado. Versão simplificada: uma batalha a cada ~20 s,
    * sempre vencida, sem capturas. Devolve um resumo pra mostrar na tela.
    */
@@ -3159,6 +3195,7 @@
     rewardWin,
     buy,
     moveCreature,
+    placeCreature,
     simulateOffline,
     clamp,
     rand,

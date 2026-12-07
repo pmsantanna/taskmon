@@ -2710,6 +2710,14 @@
           endBattle();
         }
         break;
+      case 'place': { // arrastar e soltar nos painéis (EQUIPE e BAÚ)
+        if (sim.gym && (cmd.to === 'box' || !state.team.some((c) => c.uid === cmd.uid))) { toast('No meio do desafio não dá pra mexer na equipe', 3); break; }
+        const r = G.placeCreature(state, cmd.uid, cmd.to, cmd.index);
+        if (!r.ok) { if (r.msg) toast(r.msg); break; }
+        if (r.leadChanged && sim.wild) { toast('Trocou de líder, o selvagem fugiu'); endBattle(); }
+        layout(); // a fila atrás do líder muda de tamanho/ordem
+        break;
+      }
       case 'move':
         if (!G.moveCreature(state, cmd.uid, cmd.to)) toast(cmd.to === 'team' ? 'Equipe cheia (máx. 6)' : 'Precisa ter alguém na equipe');
         break;

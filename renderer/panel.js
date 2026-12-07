@@ -308,6 +308,22 @@
     };
   }
 
+  /**
+   * Os 6 slots da equipe. Arrastar um slot pra outro muda a ordem (a fila atrás do líder na faixa); no
+   * BAÚ, dá pra soltar bicho do Baú num slot (vazio: entra; ocupado com a equipe cheia: troca).
+   */
+  function partyRow(selUid, cls = '') {
+    const lead = G.getLead(state);
+    return `<div class="party${cls}">${Array.from({ length: G.TEAM_MAX }, (_, i) => {
+      const m = state.team[i];
+      if (!m) return `<div class="slot empty" data-drop="team:${i}"></div>`;
+      const rr = m.hp / G.maxHp(m);
+      return `<button class="slot${m.uid === lead?.uid ? ' lead' : ''}${m.uid === selUid ? ' on pulse' : ''}" data-cmd="select" data-uid="${m.uid}" draggable="true" data-drag="team:${m.uid}" data-drop="team:${i}" title="${esc(G.SPECIES[m.species].name)} NV${m.level} · arraste pra mudar a ordem">
+        ${m.uid === lead?.uid ? '<span class="crown">★</span>' : ''}${readyEvos(m).length ? '<span class="evoup" title="Pode evoluir">▲</span>' : ''}${spr(m.species, { shiny: m.shiny, size: 32 })}
+        <span class="hp"><i style="width:${pct(rr)};background:${hpColor(rr)}"></i></span></button>`;
+    }).join('')}</div>`;
+  }
+
   function viewEquipe() {
     if (!state.starterChosen) return viewStarters();
     const c = current();
@@ -344,14 +360,7 @@
           </div>
         </div>
       </div>
-      <div class="party">${Array.from({ length: G.TEAM_MAX }, (_, i) => {
-        const m = state.team[i];
-        if (!m) return '<div class="slot empty"></div>';
-        const rr = m.hp / G.maxHp(m);
-        return `<button class="slot${m.uid === lead?.uid ? ' lead' : ''}${m.uid === c.uid ? ' on pulse' : ''}" data-cmd="select" data-uid="${m.uid}" title="${esc(G.SPECIES[m.species].name)} NV${m.level}">
-          ${m.uid === lead?.uid ? '<span class="crown">★</span>' : ''}${readyEvos(m).length ? '<span class="evoup" title="Pode evoluir">▲</span>' : ''}${spr(m.species, { shiny: m.shiny, size: 32 })}
-          <span class="hp"><i style="width:${pct(rr)};background:${hpColor(rr)}"></i></span></button>`;
-      }).join('')}</div>
+      ${partyRow(c.uid)}
       <div class="bagbar">
         <div class="bagcats" role="tablist">${cats.map((k) => `<button class="pk sm${bk === k ? ' on' : ''}" role="tab" data-cmd="bag" data-bag="${k}" aria-pressed="${bk === k}">${BAG_LABEL[k]}${k === 'tudo' || bk === k ? '' : `<i>${pockets[k].length}</i>`}</button>`).join('')}</div>
         <button class="vt${ui.view === 'grid' ? ' on' : ''}" data-cmd="view" data-view="grid" aria-label="Ver em grade">${svg('grid', 14)}</button>
@@ -733,8 +742,9 @@
         IV <input type="number" min="0" max="100" placeholder="0" data-f="minIv" value="${esc(boxFilter.minIv)}"> A <input type="number" min="0" max="100" placeholder="100" data-f="maxIv" value="${esc(boxFilter.maxIv)}">
         <select data-sort>${opt('recent', 'Recentes', boxSort)}${opt('species', 'Espécie', boxSort)}${opt('level', 'Nível', boxSort)}${opt('iv', 'IV', boxSort)}</select>
       </div>
-      <div class="inset scroll" style="flex:1;min-height:0">
-        ${list.length ? `<div class="boxgrid">${list.slice(0, 280).map((m) => `<button class="cell${marked.has(m.uid) ? ' sel' : ''}${m.uid === sel ? ' on' : ''}" data-cmd="boxCell" data-uid="${m.uid}" title="${esc(G.SPECIES[m.species].name)} NV${m.level} · IV ${G.ivPercent(m)}%${m.locked ? ' · trancado' : ''}">
+      <div class="inset boxteam"><span class="lbl">EQUIPE ${state.team.length}/${G.TEAM_MAX} · ARRASTE ENTRE A EQUIPE E O BAÚ</span>${partyRow(sel, ' sm')}</div>
+      <div class="inset scroll" style="flex:1;min-height:0" data-drop="box">
+        ${list.length ? `<div class="boxgrid">${list.slice(0, 280).map((m) => `<button class="cell${marked.has(m.uid) ? ' sel' : ''}${m.uid === sel ? ' on' : ''}" data-cmd="boxCell" data-uid="${m.uid}" draggable="true" data-drag="box:${m.uid}" title="${esc(G.SPECIES[m.species].name)} NV${m.level} · IV ${G.ivPercent(m)}%${m.locked ? ' · trancado' : ''}">
             <span class="lv">${m.level}</span>${spr(m.species, { shiny: m.shiny, size: 32 })}<span class="mk">${m.locked ? '🔒' : marked.has(m.uid) ? '✓' : ''}</span></button>`).join('')}</div>`
           : `<p class="muted" style="margin:12px;font-size:14px">${box.length ? 'Nada passa nesse filtro.' : 'O Baú está vazio. Quando a equipe enche, as capturas vêm pra cá.'}</p>`}
       </div>
@@ -743,7 +753,7 @@
           <button class="pk sm" data-cmd="lock" data-uid="${c.uid}">${c.locked ? 'DESTRANCAR' : 'TRANCAR'}</button>
           <button class="pk sm green" data-cmd="toTeam" data-uid="${c.uid}" ${state.team.length >= G.TEAM_MAX ? 'disabled' : ''}>→ EQUIPE</button>
           <button class="pk sm" data-cmd="open" data-to="status">STATUS</button>`
-          : '<span class="muted grow" style="font-size:13px">Clique num bicho pra ver ou mover. Ligue MARCAR pra escolher quem soltar.</span>'}
+          : '<span class="muted grow" style="font-size:13px">Clique num bicho pra ver. Arraste pra equipe (ou de lá pra cá) pra mover. MARCAR escolhe quem soltar.</span>'}
       </div>
       <div class="foot">
         <span class="ss muted grow" style="font-size:10px">${marked.size} ✓ · ${list.length} NO FILTRO · ${box.length} NO BAÚ</span>
@@ -1093,10 +1103,12 @@
   }
 
   let drawnOnce = false;
+  let drag = null; // arrastando um bicho (EQUIPE/BAÚ): { from, uid, el }
   function onState(s) {
     state = s;
     // janela escondida (pré-carregada): desenha uma vez pra aquecer e depois só quando aparecer
     if (document.hidden && drawnOnce) { lastKey = ''; return; }
+    if (drag) { lastKey = ''; return; } // arrastando: refazer o HTML cancelaria o arrasto; desenha no fim
     drawnOnce = true;
     // só o que a janela mostra: o MAPA não depende de HP/EXP/moedas, que mudam a cada golpe na faixa
     // (refazer o mapa inteiro com a faixa lutando fazia ele piscar)
@@ -1114,6 +1126,61 @@
     render();
     renderModal();
   }
+
+  // ---------- arrastar e soltar (EQUIPE e BAÚ) ----------
+  // data-drag="team:uid" | "box:uid" no que arrasta; data-drop="team:índice" | "box" onde solta.
+  const dropOk = (src, dst) => {
+    if (!src || !dst) return false;
+    if (dst === 'box') return src.from === 'team' && state.team.length > 1;
+    return dst.startsWith('team:');
+  };
+  let dropEl = null;
+  const setDrop = (el) => {
+    if (dropEl === el) return;
+    if (dropEl) dropEl.classList.remove('dropon');
+    dropEl = el;
+    if (el) el.classList.add('dropon');
+  };
+  document.addEventListener('dragstart', (e) => {
+    const el = e.target.closest && e.target.closest('[data-drag]');
+    if (!el) return;
+    const [from, uid] = el.dataset.drag.split(':');
+    drag = { from, uid, el };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', uid);
+    const ic = el.querySelector('.spr-box');
+    if (ic) e.dataTransfer.setDragImage(ic, ic.offsetWidth / 2, ic.offsetHeight / 2);
+    requestAnimationFrame(() => { el.classList.add('dragsrc'); document.body.classList.add('dragging'); });
+  });
+  document.addEventListener('dragover', (e) => {
+    if (!drag) return;
+    const t = e.target.closest && e.target.closest('[data-drop]');
+    if (t && dropOk(drag, t.dataset.drop)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setDrop(t);
+    } else setDrop(null);
+  });
+  document.addEventListener('drop', (e) => {
+    if (!drag) return;
+    const t = e.target.closest && e.target.closest('[data-drop]');
+    if (!t || !dropOk(drag, t.dataset.drop)) return;
+    e.preventDefault();
+    const dst = t.dataset.drop;
+    if (dst === 'box') send({ type: 'place', uid: drag.uid, to: 'box' });
+    else {
+      const index = Number(dst.split(':')[1]);
+      if (!(drag.from === 'team' && state.team[index] && state.team[index].uid === drag.uid)) send({ type: 'place', uid: drag.uid, to: 'team', index });
+    }
+  });
+  document.addEventListener('dragend', () => {
+    if (!drag) return;
+    drag.el.classList.remove('dragsrc');
+    document.body.classList.remove('dragging');
+    setDrop(null);
+    drag = null;
+    rerender();
+  });
 
   // ---------- eventos ----------
   function onClick(e) {
