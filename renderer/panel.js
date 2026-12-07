@@ -426,20 +426,30 @@
     return { mapZoom: s / F.base, mapPan: [(MAP_W / 2 - ox) / s - F.bcx, (MAP_H / 2 - oy) / s - F.bcy] };
   }
   // Imagem de fundo da região: region.image = 'maps/<arquivo>.png' da pasta de sprites,
-  // esticada no retângulo imageArea (ou na area da região). Vira blob: URL uma vez só (o mapa redesenha muito).
-  const mapImgUrl = {};
+  // esticada no retângulo imageArea (ou na area da região). Vira blob: URL uma vez por imagem carregada.
+  // Não depende do A.version: ele sobe a cada sprite que termina de carregar nesta janela (os bichos da
+  // área, por exemplo), e refazer o blob a cada vez tirava o fundo do mapa por uns quadros (piscava).
+  const mapImg = {}; // r.image -> { img, url } (url null enquanto o blob sai; mostra o anterior)
   function regionImage(r) {
     if (!r.image) return null;
-    const key = `${r.image}:${A.version}`;
-    if (mapImgUrl[key]) return mapImgUrl[key] === 'loading' ? null : mapImgUrl[key];
     const img = A.image(r.image);
-    if (!img) return null;
-    mapImgUrl[key] = 'loading';
+    const cur = mapImg[r.image];
+    if (!img) return cur ? cur.url : null;
+    if (cur && cur.img === img) return cur.url || cur.prev || null;
+    if (!img.complete || !img.naturalWidth) return cur ? cur.url || cur.prev || null : null; // ainda baixando (sob demanda): volta no A.onChange
+    const entry = mapImg[r.image] = { img, url: null, prev: cur ? cur.url || cur.prev : null };
     const c = document.createElement('canvas');
-    c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
     c.getContext('2d').drawImage(img, 0, 0);
-    c.toBlob((b) => { if (b) { mapImgUrl[key] = URL.createObjectURL(b); rerender(); } else delete mapImgUrl[key]; });
-    return null;
+    c.toBlob((b) => {
+      if (mapImg[r.image] !== entry) return;
+      if (!b) { delete mapImg[r.image]; return; }
+      entry.url = URL.createObjectURL(b);
+      if (entry.prev) setTimeout(() => URL.revokeObjectURL(entry.prev), 5000);
+      entry.prev = null;
+      rerender();
+    });
+    return entry.prev;
   }
   // Insígnias: ícone (badges/<id>.png ou a pixel art na cor do tipo), cinza enquanto não ganhou.
   const badgeUrls = {};
@@ -467,7 +477,7 @@
     if (!G.GYMS.length) return '';
     return `<span class="badgerow" aria-label="Insígnias: ${G.badgeCount(state)} de ${G.GYMS.length}">${G.GYMS.map((g) => {
       const got = G.hasBadge(state, g.id), z = G.zoneById(g.zone);
-      return `<button class="bslot${got ? ' got' : ''}" data-cmd="zsel" data-id="${esc(g.zone)}" title="${esc(`${g.badge}${got ? '' : ' (falta)'} · ${g.leader}${z ? `, ${z.name}` : ''}`)}">${badgeIcon(g)}</button>`;
+      return `<button class="bslot${got ? ' got' : ''}" data-cmd="zsel" data-id="${esc(g.zone)}" title="${esc(`${g.badge}${got ? '' : ' (falta)'} · ${g.leader}${z ? `, ${z.name}` : ''}`)}">${badgeIcon(g, 16)}</button>`;
     }).join('')}</span>`;
   }
   /** Quadro do ginásio no MAPA: insígnia, líder e o time (o que já viu na Dex aparece). */
@@ -1082,13 +1092,26 @@
     // imagens marcadas com data-keep (a imagem de fundo das regiões no MAPA) passam pro HTML novo já
     // carregadas: um <image> de SVG recriado recarrega sempre e some por uns quadros (o mapa piscava)
     const kept = new Map([...body.querySelectorAll('[data-keep]')].map((el) => [el.dataset.keep, el]));
+    // os outros <img> com o mesmo src também (insígnias, bichos da área): um <img> recriado pode sumir
+    // por um quadro até decodificar de novo
+    const pool = new Map();
+    for (const el of body.querySelectorAll('img:not([data-keep])')) {
+      const k = el.getAttribute('src');
+      if (k && el.complete) (pool.get(k) || pool.set(k, []).get(k)).push(el);
+    }
     body.innerHTML = (VIEWS[KIND] || viewEquipe)();
-    for (const el of body.querySelectorAll('[data-keep]')) {
-      const old = kept.get(el.dataset.keep);
-      if (!old || old.getAttribute('href') !== el.getAttribute('href') || old.getAttribute('src') !== el.getAttribute('src')) continue;
+    const reuse = (el, old) => {
       for (const a of [...old.attributes]) if (!el.hasAttribute(a.name)) old.removeAttribute(a.name);
       for (const a of [...el.attributes]) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
       el.replaceWith(old);
+    };
+    for (const el of body.querySelectorAll('[data-keep]')) {
+      const old = kept.get(el.dataset.keep);
+      if (old && old.getAttribute('href') === el.getAttribute('href') && old.getAttribute('src') === el.getAttribute('src')) reuse(el, old);
+    }
+    if (pool.size) for (const el of body.querySelectorAll('img:not([data-keep])')) {
+      const old = (pool.get(el.getAttribute('src')) || []).shift();
+      if (old) reuse(el, old);
     }
     body.querySelectorAll('.scroll').forEach((el, i) => { if (keep[i]) el.scrollTop = keep[i]; });
     const ci2 = $('conIn');

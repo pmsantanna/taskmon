@@ -362,7 +362,7 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 | `tiles/<zona>_bg.png` | Faixa de fundo atrás do chão (40 px), rola na metade da velocidade. `default_ground/bg.png` valem pra todas as zonas |
 | `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |
 | `ui/coin.png`, `ui/capsule.png` | Ícones |
-| `badges/<id>.png` | Insígnia de um ginásio (`id` do `gyms.js`) |
+| `badges/<id>.png` | Insígnia de um ginásio (`id` do `gyms.js`). As 8 de Kanto já vêm em `assets/sprites/badges/` (16×16); sem o PNG, é desenhada uma na cor do tipo |
 | `fx/<tipo>.png` | Efeito do golpe na luta, tocado uma vez (`normal`, `fogo`, `agua`, `planta`, `eletrico`, `gelo`, `lutador`, `veneno`, `terra`, `voador`, `psiquico`, `inseto`, `pedra`, `fantasma`, `dragao`, `sombrio`, `aco`, `fada`). Também vale `fx/fx_<tipo>.png`. Quadros quadrados lado a lado (160×32) ou um embaixo do outro (32×192), detectado pelo formato; desenhados em 2× e virados quando o golpe vem da direita. Tipo sem PNG usa o normal. A primeira versão (5 quadros) ficou em `_exemplos/fx-v1/` |
 
 Os PNGs não pesam na abertura das janelas: o app lê só o tamanho de cada um (cabeçalho do PNG) uma vez e
