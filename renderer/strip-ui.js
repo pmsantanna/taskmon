@@ -43,7 +43,7 @@
           <div id="bubbles"></div>
           <div id="toast" class="bubble wide hide"><span id="ts-t"></span><small id="ts-s"></small></div>
           <div id="prompt" class="hide" role="group">
-            <div style="display:flex;align-items:baseline;gap:6px"><span class="q" id="p-q"></span><span class="who ss" id="p-who"></span></div>
+            <div style="display:flex;align-items:center;gap:6px"><img class="px" id="p-ball" width="16" height="16" alt="" style="object-fit:contain;flex-shrink:0"><span class="q" id="p-q"></span><span class="who ss" id="p-who"></span></div>
             <div style="display:flex;gap:6px"><div class="yn yes ss" data-hit="askYes">SIM</div><div class="yn no ss" data-hit="askNo">NÃO</div></div>
             <div class="tm"><i id="p-tm"></i></div>
             <span class="tail" id="p-tail"></span>
@@ -301,6 +301,7 @@
     if (v.prompt) {
       const P = v.prompt;
       text('p-q', 'pq', P.q);
+      set('p-ball', 'pball', P.ball || '', (el, url) => { el.src = url; el.classList.toggle('hide', !url); });
       text('p-who', 'pwho', P.who);
       const pw = els.prompt.offsetWidth || 156;
       const left = Math.round(Math.max(2, Math.min(v.fieldW - pw - 2, P.x - 96)));

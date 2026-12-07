@@ -2067,6 +2067,7 @@
       v.prompt = {
         x: fxp(sim.wildX + 28), y: 12 + SCENE_DY,
         q: sim.prompt === 'retry' ? 'Tentar outra?' : 'Capturar?',
+        ball: ballIconUrl((state.items[state.settings.ball] || 0) > 0 ? state.settings.ball : pickCapsuleQuiet() || state.settings.ball), // a cápsula que vai ser lançada
         who: `${G.SPECIES[w.species].name.toUpperCase()} NV${w.level}`,
         frac: Math.max(0, 1 - sim.t / PROMPT_S),
       };

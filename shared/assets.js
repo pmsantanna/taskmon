@@ -18,6 +18,7 @@
   const SP = root.Sprites;
 
   let files = {};   // 'creatures/pavio.png' -> HTMLImageElement
+  let itemIndex = {}; // nome do item normalizado -> 'items/<arquivo>.png' (sun-stone.png = sun_stone)
   let config = {};  // 'creatures/pavio.png' -> { frames, fps, ... }
   let version = 0;
   const listeners = [];
@@ -44,6 +45,11 @@
     );
     files = {};
     for (const [k, img] of entries) if (img) files[k] = img;
+    itemIndex = {};
+    for (const k of Object.keys(files)) {
+      const m = k.match(/^items\/(.+)\.png$/);
+      if (m && !itemIndex[normItem(m[1])]) itemIndex[normItem(m[1])] = k;
+    }
     config = {};
     for (const [k, v] of Object.entries(res.config || {})) config[k.toLowerCase()] = v;
     cache.clear();
@@ -149,15 +155,23 @@
     return sheet;
   }
 
+  /** Nome de item sem diferença entre traço, espaço e sublinhado (e sem o ITEM_ do banco). */
+  function normItem(s) {
+    return String(s).toLowerCase().replace(/^item[_\s-]+/, '').replace(/[\s\-.']+/g, '_');
+  }
+  /** Arquivo do sprite do item: items/<id>.png ou com outro separador (sun-stone.png pro sun_stone). */
+  const itemKey = (id) => (files[`items/${id}.png`] ? `items/${id}.png` : itemIndex[normItem(id)] || null);
+
   function itemRaw(id) {
     const ck = `i:${id}`;
     if (cache.has(ck)) return cache.get(ck);
     const heldDef = root.Items && root.Items.HELD[id];
     const grit = id.startsWith('esforco');
     const drawn = !!SP.SPRITES[id]; // pixel art embutida (ex.: pedras de evolução)
-    const img = files[`items/${id}.png`] || (!grit && !heldDef && !drawn && id !== 'capsula' && files['items/capsula.png']);
+    const key = itemKey(id);
+    const img = (key && files[key]) || (!grit && !heldDef && !drawn && id !== 'capsula' && files['items/capsula.png']);
     let sheet;
-    if (img) sheet = makeSheet(img, `items/${id}.png`);
+    if (img) sheet = makeSheet(img, key && files[key] ? key : 'items/capsula.png');
     else if (heldDef) {
       const base = SP.getSprite('_held');
       sheet = { ...gridSheet('_held', false), key: id, src: heldDef.hue ? hueShift(base, heldDef.hue) : base };

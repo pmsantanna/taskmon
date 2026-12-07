@@ -31,6 +31,9 @@ creatures\<especie>_shiny.png   Versão brilhante (opcional; sem ela, a cor é g
 
 items\capsula.png, items\super.png
                                 Cápsulas (super usa capsula.png se não existir).
+items\<item>.png                Qualquer item pelo id (poke-ball.png, sun_stone.png...).
+                                Traço, sublinhado ou espaço tanto faz: sun-stone.png
+                                vale pro ITEM_SUN_STONE do banco (id sun_stone).
 
 tiles\<zona>_ground.png         Chão que repete SEM FIM na horizontal e rola enquanto
                                 a equipe anda. A borda esquerda tem que emendar com a

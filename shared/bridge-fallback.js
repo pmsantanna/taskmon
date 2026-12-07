@@ -24,7 +24,7 @@
         out.push(`creatures/${id}.png`, `creatures/${id}_shiny.png`, `creatures/${n.padStart(4, '0')}.png`, `creatures/${n.padStart(3, '0')}.png`);
       });
       (G.REGIONS || []).forEach((r) => { if (r.image) out.push(String(r.image).toLowerCase()); });
-      Object.keys(G.SHOP || {}).forEach((id) => out.push(`items/${id}.png`)); // cápsulas, pedras...
+      Object.keys(G.SHOP || {}).forEach((id) => out.push(`items/${id}.png`, `items/${id.replace(/_/g, '-')}.png`)); // cápsulas, pedras... (sun_stone ou sun-stone)
       G.ZONES.forEach((z) => out.push(`tiles/${z.id}_ground.png`, `tiles/${z.id}_bg.png`, `tiles/${z.biome}_ground.png`, `tiles/${z.biome}_bg.png`));
     }
     return out;
