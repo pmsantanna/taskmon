@@ -1160,7 +1160,7 @@
     short: 'Ticket',
     key: true,
     story: true,
-    hint: "presente do Bill, em Bill's House",
+    hint: "presente do Bill, em Bill's House, depois de vencer a Liga",
     desc: 'Passagem do navio S.S. Anne, presente do Bill. Leva até a Faraway Island.',
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
@@ -3533,10 +3533,14 @@
         if (n.gym && !hasBadge(state, n.gym)) return false;
         if (n.item && !(state.items && state.items[n.item] > 0)) return false;
         if (n.story && !storyDone(state, n.story)) return false;
+        if (n.champion && !isChampion(state)) return false; // pós-Liga
         return true;
       }) || null
     );
   }
+  /** Eventos com aviso (call) que já podem acontecer: a faixa avisa quando você vira Campeão. */
+  const storyCalls = (state) =>
+    STORY.filter((e) => e.call && e.need.champion && storyAt(state, e.zone) === e);
   /** Fecha o evento: marca como feito e dá o item (se tiver). Devolve { item } ou null se já tinha acontecido. */
   function finishStory(state, id) {
     const e = STORY.find((x) => x.id === id);
@@ -4431,6 +4435,7 @@
     STORY,
     storyAt,
     storyDone,
+    storyCalls,
     finishStory,
     rewardWin,
     buy,

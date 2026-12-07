@@ -231,7 +231,7 @@ Cada lendário mora num lugar e aparece de vez em quando no lugar de um selvagem
 | Zapdos | Power Plant | 50 | Insígnia da Alma (Koga) |
 | Moltres | Mt. Ember | 50 | Insígnia do Vulcão (Blaine) |
 | Mewtwo | Caverna de Cerulean | 70 | Insígnia da Terra (Giovanni) |
-| Mew | Faraway Island | 30 | Ticket do S.S. Anne (presente do Bill) |
+| Mew | Faraway Island | 30 | Ticket do S.S. Anne (presente do Bill depois da Liga) |
 
 - **Uma captura por jogo**: capturado, ele não aparece mais (`state.legendCaught`). Derrotado sem
   capturar, recusado ou fugido, ele ainda volta.
@@ -248,13 +248,15 @@ Cada lendário mora num lugar e aparece de vez em quando no lugar de um selvagem
 Acontecem uma vez por jogo, quando a equipe chega no lugar (`shared/story.js`): a equipe para, as falas
 aparecem uma de cada vez e, se tiver, o item aparece girando no fim.
 
-- **Bill's House** (abre com a Insígnia da Cascata): o Bill conta que virou Pokémon no teletransportador e
-  dá o **Ticket do S.S. Anne** (item-chave, fica na mochila em CHAVE; não está na loja).
+- **Bill's House**, depois de vencer a Liga (pós-Elite dos Quatro): ao virar Campeão, a faixa avisa que o
+  Bill quer falar com você. Lá ele conta que virou Pokémon no teletransportador e dá o **Ticket do S.S.
+  Anne** (item-chave, fica na mochila em CHAVE; não está na loja).
 - O Ticket abre a **Faraway Island** no MAPA (o S.S. Anne sai de Vermilion), ilha de mato alto sem
   selvagens onde mora o Mew. Na chegada tem uma narração curta.
 - Lugar que abre com item: `unlock: { item: 'ss_ticket' }` no `regions.js`. Lugar sem selvagens que não é
   cidade: `wild: false` (com `desc` pro texto do MAPA).
-- Novo evento: um item em `STORY` do `shared/story.js` com `zone`, `lines` e, opcional, `need` e `give`.
+- Novo evento: um item em `STORY` do `shared/story.js` com `zone`, `lines` e, opcional, `need` (insígnia,
+  item, outro evento ou `champion: true`), `give` e `call`.
   No console de testes, `historia` lista os eventos e `historia reset` faz acontecerem de novo.
 
 ### Liga (Elite dos Quatro e Campeão)

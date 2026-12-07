@@ -487,6 +487,7 @@
     toast(r.first ? `Você é o novo Campeão da ${G.LEAGUE.name}!` : `Campeão de novo! (${r.wins}ª vez)`, 4.5, { kind: 'success', sub: 'A equipe entrou pro Hall da Fama' });
     toast(`Prêmio da ${G.LEAGUE.name}: ${r.coins.toLocaleString('pt-BR')} moedas`, 3);
     if (r.first && G.LEAGUE.win) toast(G.LEAGUE.win, 4);
+    if (r.first) G.storyCalls(state).forEach((e) => toast(e.call, 4, { kind: 'alert' })); // eventos pós-Liga (ticket do Bill)
     sim.badgeFx = { gym: 'liga', t: 0 };
     log(`Você venceu ${sg.leader} e virou Campeão!`);
     setPhase('win');
