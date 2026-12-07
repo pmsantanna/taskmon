@@ -18,14 +18,30 @@
   const DB = (() => {
     if (root.DBData) return root.DBData;
     if (typeof require !== 'function') return null;
-    try { return require('./db-data.js'); } catch { return null; }
+    try {
+      return require('./db-data.js');
+    } catch {
+      return null;
+    }
   })() || { species: {}, items: [], effects: {} };
-  const dbKey = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/♀/g, 'f').replace(/♂/g, 'm').replace(/[^a-z0-9]/g, '');
+  const dbKey = (s) =>
+    String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/♀/g, 'f')
+      .replace(/♂/g, 'm')
+      .replace(/[^a-z0-9]/g, '');
   // shared/gyms.js: ginásios (opcional; sem ele não há insígnias e os lugares abrem só por nível).
-  const GD = root.GymData || (() => {
-    if (typeof require !== 'function') return null;
-    try { return require('./gyms.js'); } catch { return null; }
-  })() || { GYMS: [] };
+  const GD = root.GymData ||
+    (() => {
+      if (typeof require !== 'function') return null;
+      try {
+        return require('./gyms.js');
+      } catch {
+        return null;
+      }
+    })() || { GYMS: [] };
   const IT = root.Items || require('./items.js');
   const { NATURES, HELD, WILD_HELD } = IT;
   const NATURE_IDS = Object.keys(NATURES);
@@ -210,109 +226,359 @@
   };
 
   // Congelado: status a mais, sem mexer no moves.js (não age; 20% de descongelar por turno; fogo descongela).
-  if (MV.STATUS && !MV.STATUS.congelado) MV.STATUS.congelado = { label: 'Congelado', short: 'CON', color: '#67e8f9' };
+  if (MV.STATUS && !MV.STATUS.congelado)
+    MV.STATUS.congelado = {
+      label: 'Congelado',
+      short: 'CON',
+      color: '#67e8f9',
+    };
 
   // ---------- Golpes do banco (db/) ----------
   // Entram os que não existem no moves.js (os de lá têm nome e mecânica escritos à mão e vencem). Categoria
   // como nos portáteis antigos: pelo tipo (fogo, água, planta, elétrico, psíquico, gelo, dragão, sombrio =
   // mágico). O efeito do jogo original vira o efeito daqui quando existe um parecido; os outros ficam como
   // golpe simples (o npm run validar lista quais).
-  const SPECIAL_TYPES = new Set(['fogo', 'agua', 'planta', 'eletrico', 'psiquico', 'gelo', 'dragao', 'sombrio']);
-  const STAT_EFFECT = { ATTACK: 'atk', DEFENSE: 'def', SPEED: 'spd', SPECIAL_ATTACK: 'mag', SPECIAL_DEFENSE: 'res', ACCURACY: 'acc', EVASION: 'eva' };
+  const SPECIAL_TYPES = new Set([
+    'fogo',
+    'agua',
+    'planta',
+    'eletrico',
+    'psiquico',
+    'gelo',
+    'dragao',
+    'sombrio',
+  ]);
+  const STAT_EFFECT = {
+    ATTACK: 'atk',
+    DEFENSE: 'def',
+    SPEED: 'spd',
+    SPECIAL_ATTACK: 'mag',
+    SPECIAL_DEFENSE: 'res',
+    ACCURACY: 'acc',
+    EVASION: 'eva',
+  };
   const MOVE_EFFECT_UNSUPPORTED = {};
-  const MOVE_TYPE_EN = { normal: 'normal', fire: 'fogo', water: 'agua', grass: 'planta', electric: 'eletrico', ice: 'gelo', fighting: 'lutador', poison: 'veneno', ground: 'terra', flying: 'voador', psychic: 'psiquico', bug: 'inseto', rock: 'pedra', ghost: 'fantasma', dragon: 'dragao', dark: 'sombrio', steel: 'aco', fairy: 'fada', mystery: 'misterio' };
+  const MOVE_TYPE_EN = {
+    normal: 'normal',
+    fire: 'fogo',
+    water: 'agua',
+    grass: 'planta',
+    electric: 'eletrico',
+    ice: 'gelo',
+    fighting: 'lutador',
+    poison: 'veneno',
+    ground: 'terra',
+    flying: 'voador',
+    psychic: 'psiquico',
+    bug: 'inseto',
+    rock: 'pedra',
+    ghost: 'fantasma',
+    dragon: 'dragao',
+    dark: 'sombrio',
+    steel: 'aco',
+    fairy: 'fada',
+    mystery: 'misterio',
+  };
   function moveFromDb(id, d) {
     const type = MOVE_TYPE_EN[d.type] || 'normal';
-    const m = { name: (DB.moveNames || {})[id] || id.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' '), type, cat: d.power > 0 ? (SPECIAL_TYPES.has(type) ? 'magico' : 'fisico') : 'status', power: d.power, acc: d.accuracy > 0 ? d.accuracy : null, pp: d.pp, db: true };
+    const m = {
+      name:
+        (DB.moveNames || {})[id] ||
+        id
+          .split('_')
+          .map((w) => w[0].toUpperCase() + w.slice(1))
+          .join(' '),
+      type,
+      cat:
+        d.power > 0
+          ? SPECIAL_TYPES.has(type)
+            ? 'magico'
+            : 'fisico'
+          : 'status',
+      power: d.power,
+      acc: d.accuracy > 0 ? d.accuracy : null,
+      pp: d.pp,
+      db: true,
+    };
     if (d.priority) m.priority = d.priority;
     const ch = d.chance ? { chance: d.chance / 100 } : {};
     const E = String(d.effect || 'EFFECT_HIT').replace(/^EFFECT_/, '');
-    const stat = E.match(/^(ATTACK|DEFENSE|SPEED|SPECIAL_ATTACK|SPECIAL_DEFENSE|ACCURACY|EVASION)_(UP|DOWN)(_2)?(_HIT)?$/);
-    const status = { POISON_HIT: 'veneno', POISON_FANG: 'veneno', TWINEEDLE: 'veneno', POISON_TAIL: 'veneno', BURN_HIT: 'queimadura', BLAZE_KICK: 'queimadura', THAW_HIT: 'queimadura', PARALYZE_HIT: 'paralisia', THUNDER: 'paralisia', SECRET_POWER: 'paralisia', SLEEP: 'sono', YAWN: 'sono', POISON: 'veneno', TOXIC: 'veneno', PARALYZE: 'paralisia', WILL_O_WISP: 'queimadura', FREEZE_HIT: 'congelado' }[E];
+    const stat = E.match(
+      /^(ATTACK|DEFENSE|SPEED|SPECIAL_ATTACK|SPECIAL_DEFENSE|ACCURACY|EVASION)_(UP|DOWN)(_2)?(_HIT)?$/,
+    );
+    const status = {
+      POISON_HIT: 'veneno',
+      POISON_FANG: 'veneno',
+      TWINEEDLE: 'veneno',
+      POISON_TAIL: 'veneno',
+      BURN_HIT: 'queimadura',
+      BLAZE_KICK: 'queimadura',
+      THAW_HIT: 'queimadura',
+      PARALYZE_HIT: 'paralisia',
+      THUNDER: 'paralisia',
+      SECRET_POWER: 'paralisia',
+      SLEEP: 'sono',
+      YAWN: 'sono',
+      POISON: 'veneno',
+      TOXIC: 'veneno',
+      PARALYZE: 'paralisia',
+      WILL_O_WISP: 'queimadura',
+      FREEZE_HIT: 'congelado',
+    }[E];
     if (E === 'THAW_HIT') m.thawUser = true; // descongela quem usa
-    const multi = { MULTI_HIT: 3, DOUBLE_HIT: 2, TWINEEDLE: 2, TRIPLE_KICK: 6 }[E]; // golpes de vários acertos: média
-    const fixed = { DRAGON_RAGE: 40, SONICBOOM: 20, LEVEL_DAMAGE: 'level', PSYWAVE: 'level', SUPER_FANG: 'half' }[E];
+    const multi = { MULTI_HIT: 3, DOUBLE_HIT: 2, TWINEEDLE: 2, TRIPLE_KICK: 6 }[
+      E
+    ]; // golpes de vários acertos: média
+    const fixed = {
+      DRAGON_RAGE: 40,
+      SONICBOOM: 20,
+      LEVEL_DAMAGE: 'level',
+      PSYWAVE: 'level',
+      SUPER_FANG: 'half',
+    }[E];
     const self = (o) => ({ effect: { stat: o, target: 'self', ...ch } });
     if (stat) {
       const n = (stat[3] ? 2 : 1) * (stat[2] === 'UP' ? 1 : -1);
       const target = stat[2] === 'UP' ? 'self' : 'foe'; // subir é em quem usa (até nos _HIT); baixar é no alvo
-      m.effect = { stat: { [STAT_EFFECT[stat[1]]]: n }, target, ...(stat[4] ? ch : {}) };
+      m.effect = {
+        stat: { [STAT_EFFECT[stat[1]]]: n },
+        target,
+        ...(stat[4] ? ch : {}),
+      };
     } else if (status) m.effect = { status, ...(m.cat === 'status' ? {} : ch) };
-    else switch (E) {
-      case 'HIT': case 'QUICK_ATTACK': case 'ALWAYS_HIT': case 'GUST': case 'EARTHQUAKE': case 'PURSUIT': case 'VITAL_THROW':
-      case 'SKY_UPPERCUT': case 'BRICK_BREAK': case 'KNOCK_OFF': case 'THIEF': case 'WEATHER_BALL': case 'REVENGE': break;
-      case 'HIDDEN_POWER': m.power = 60; break;
-      case 'LOW_KICK': m.power = 60; break;
-      // confusão: confuse (golpe de status sempre; de dano com a chance do golpe)
-      case 'CONFUSE': case 'TEETER_DANCE': m.effect = { confuse: true }; break;
-      case 'CONFUSE_HIT': m.effect = { confuse: true, ...ch }; break;
-      case 'SWAGGER': m.effect = { stat: { atk: 2 }, target: 'foe', confuse: true }; break;
-      case 'FLATTER': m.effect = { stat: { mag: 1 }, target: 'foe', confuse: true }; break;
-      case 'RAMPAGE': m.selfConfuse = true; break; // Thrash/Outrage: depois de usar, às vezes fica confuso
-      // recuar (flinch): quem ainda não agiu perde a vez
-      case 'FLINCH_HIT': case 'FLINCH_MINIMIZE_HIT': case 'TWISTER': case 'SNORE': m.effect = { flinch: true, ...ch }; if (E === 'SNORE') m.needsSleep = true; break;
-      case 'FAKE_OUT': m.effect = { flinch: true }; m.firstTurn = true; break;
-      case 'TRAP': m.trap = true; break; // prende: perde 1/16 do HP no fim de cada turno, de 2 a 5 turnos
-      case 'TRI_ATTACK': m.triAttack = d.chance ? d.chance / 100 : 0.2; break;
-      case 'RECOIL_IF_MISS': m.recoilIfMiss = true; break;
-      case 'ERUPTION': m.power = d.power || 150; m.byHp = 'high'; break;
-      case 'FLAIL': m.power = 1; m.byHp = 'low'; break;
-      case 'RETURN': m.power = 1; m.byFriendship = 'high'; break;
-      case 'FRUSTRATION': m.power = 1; m.byFriendship = 'low'; break;
-      case 'FACADE': m.facade = true; break;
-      case 'SMELLINGSALT': m.smellingSalt = true; break;
-      case 'FALSE_SWIPE': m.falseSwipe = true; break;
-      case 'MAGNITUDE': m.power = 1; m.magnitude = true; break;
-      case 'PRESENT': m.power = 1; m.present = true; break;
-      case 'ENDEAVOR': m.fixed = 'endeavor'; break;
-      case 'RAPID_SPIN': m.rapidSpin = true; break;
-      case 'HAZE': m.haze = true; break;
-      case 'BELLY_DRUM': m.bellyDrum = true; break;
-      case 'CURSE': m.effect = { stat: { atk: 1, def: 1, spd: -1 }, target: 'self' }; break;
-      case 'MEMENTO': m.effect = { stat: { atk: -2, mag: -2 }, target: 'foe' }; m.selfKO = true; break;
-      case 'ENDURE': m.endure = true; break;
-      case 'REFLECT': m.screen = 'reflect'; break;
-      case 'LIGHT_SCREEN': m.screen = 'lightScreen'; break;
-      case 'PAIN_SPLIT': m.painSplit = true; break;
-      case 'SPLASH': m.splash = true; break;
-      case 'METRONOME': m.metronome = true; break;
-      case 'HIGH_CRITICAL': m.crit = 1; break;
-      case 'SKY_ATTACK': m.crit = 1; m.charge = true; break;
-      case 'ALL_STATS_UP_HIT': Object.assign(m, self({ atk: 1, def: 1, mag: 1, res: 1, spd: 1 })); break;
-      case 'DEFENSE_CURL': Object.assign(m, self({ def: 1 })); break;
-      case 'MINIMIZE': Object.assign(m, self({ eva: 1 })); break;
-      case 'COSMIC_POWER': Object.assign(m, self({ def: 1, res: 1 })); break;
-      case 'BULK_UP': Object.assign(m, self({ atk: 1, def: 1 })); break;
-      case 'CALM_MIND': Object.assign(m, self({ mag: 1, res: 1 })); break;
-      case 'DRAGON_DANCE': Object.assign(m, self({ atk: 1, spd: 1 })); break;
-      case 'OVERHEAT': m.effect = { stat: { mag: -2 }, target: 'self' }; break;
-      case 'SUPERPOWER': m.effect = { stat: { atk: -1, def: -1 }, target: 'self' }; break;
-      case 'TICKLE': m.effect = { stat: { atk: -1, def: -1 }, target: 'foe' }; break;
-      case 'ABSORB': m.drain = 0.5; break;
-      case 'DREAM_EATER': m.drain = 0.5; m.needsTargetSleep = true; break;
-      case 'RECOIL': m.recoil = 1 / 4; break;
-      case 'DOUBLE_EDGE': m.recoil = 1 / 3; break;
-      case 'RESTORE_HP': case 'SOFTBOILED': case 'MORNING_SUN': case 'SYNTHESIS': case 'MOONLIGHT': m.heal = 0.5; break;
-      case 'REST': m.rest = true; break;
-      case 'PROTECT': m.protect = true; break;
-      case 'RECHARGE': m.recharge = true; break;
-      case 'SOLAR_BEAM': m.charge = true; m.chargeText = 'está absorvendo luz'; break;
-      case 'RAZOR_WIND': case 'SKULL_BASH': m.charge = true; break;
-      case 'SEMI_INVULNERABLE': m.charge = true; m.chargeText = 'se preparou pro ataque'; break;
-      case 'LEECH_SEED': m.seed = 1 / 8; break;
-      case 'FOCUS_ENERGY': m.effect = { crit: 2 }; break;
-      case 'EXPLOSION': m.selfKO = true; break;
-      case 'OHKO': m.ohko = true; break;
-      default:
-        if (multi || fixed) break;
-        (MOVE_EFFECT_UNSUPPORTED[E] = MOVE_EFFECT_UNSUPPORTED[E] || []).push(id);
-    }
+    else
+      switch (E) {
+        case 'HIT':
+        case 'QUICK_ATTACK':
+        case 'ALWAYS_HIT':
+        case 'GUST':
+        case 'EARTHQUAKE':
+        case 'PURSUIT':
+        case 'VITAL_THROW':
+        case 'SKY_UPPERCUT':
+        case 'BRICK_BREAK':
+        case 'KNOCK_OFF':
+        case 'THIEF':
+        case 'WEATHER_BALL':
+        case 'REVENGE':
+          break;
+        case 'HIDDEN_POWER':
+          m.power = 60;
+          break;
+        case 'LOW_KICK':
+          m.power = 60;
+          break;
+        // confusão: confuse (golpe de status sempre; de dano com a chance do golpe)
+        case 'CONFUSE':
+        case 'TEETER_DANCE':
+          m.effect = { confuse: true };
+          break;
+        case 'CONFUSE_HIT':
+          m.effect = { confuse: true, ...ch };
+          break;
+        case 'SWAGGER':
+          m.effect = { stat: { atk: 2 }, target: 'foe', confuse: true };
+          break;
+        case 'FLATTER':
+          m.effect = { stat: { mag: 1 }, target: 'foe', confuse: true };
+          break;
+        case 'RAMPAGE':
+          m.selfConfuse = true;
+          break; // Thrash/Outrage: depois de usar, às vezes fica confuso
+        // recuar (flinch): quem ainda não agiu perde a vez
+        case 'FLINCH_HIT':
+        case 'FLINCH_MINIMIZE_HIT':
+        case 'TWISTER':
+        case 'SNORE':
+          m.effect = { flinch: true, ...ch };
+          if (E === 'SNORE') m.needsSleep = true;
+          break;
+        case 'FAKE_OUT':
+          m.effect = { flinch: true };
+          m.firstTurn = true;
+          break;
+        case 'TRAP':
+          m.trap = true;
+          break; // prende: perde 1/16 do HP no fim de cada turno, de 2 a 5 turnos
+        case 'TRI_ATTACK':
+          m.triAttack = d.chance ? d.chance / 100 : 0.2;
+          break;
+        case 'RECOIL_IF_MISS':
+          m.recoilIfMiss = true;
+          break;
+        case 'ERUPTION':
+          m.power = d.power || 150;
+          m.byHp = 'high';
+          break;
+        case 'FLAIL':
+          m.power = 1;
+          m.byHp = 'low';
+          break;
+        case 'RETURN':
+          m.power = 1;
+          m.byFriendship = 'high';
+          break;
+        case 'FRUSTRATION':
+          m.power = 1;
+          m.byFriendship = 'low';
+          break;
+        case 'FACADE':
+          m.facade = true;
+          break;
+        case 'SMELLINGSALT':
+          m.smellingSalt = true;
+          break;
+        case 'FALSE_SWIPE':
+          m.falseSwipe = true;
+          break;
+        case 'MAGNITUDE':
+          m.power = 1;
+          m.magnitude = true;
+          break;
+        case 'PRESENT':
+          m.power = 1;
+          m.present = true;
+          break;
+        case 'ENDEAVOR':
+          m.fixed = 'endeavor';
+          break;
+        case 'RAPID_SPIN':
+          m.rapidSpin = true;
+          break;
+        case 'HAZE':
+          m.haze = true;
+          break;
+        case 'BELLY_DRUM':
+          m.bellyDrum = true;
+          break;
+        case 'CURSE':
+          m.effect = { stat: { atk: 1, def: 1, spd: -1 }, target: 'self' };
+          break;
+        case 'MEMENTO':
+          m.effect = { stat: { atk: -2, mag: -2 }, target: 'foe' };
+          m.selfKO = true;
+          break;
+        case 'ENDURE':
+          m.endure = true;
+          break;
+        case 'REFLECT':
+          m.screen = 'reflect';
+          break;
+        case 'LIGHT_SCREEN':
+          m.screen = 'lightScreen';
+          break;
+        case 'PAIN_SPLIT':
+          m.painSplit = true;
+          break;
+        case 'SPLASH':
+          m.splash = true;
+          break;
+        case 'METRONOME':
+          m.metronome = true;
+          break;
+        case 'HIGH_CRITICAL':
+          m.crit = 1;
+          break;
+        case 'SKY_ATTACK':
+          m.crit = 1;
+          m.charge = true;
+          break;
+        case 'ALL_STATS_UP_HIT':
+          Object.assign(m, self({ atk: 1, def: 1, mag: 1, res: 1, spd: 1 }));
+          break;
+        case 'DEFENSE_CURL':
+          Object.assign(m, self({ def: 1 }));
+          break;
+        case 'MINIMIZE':
+          Object.assign(m, self({ eva: 1 }));
+          break;
+        case 'COSMIC_POWER':
+          Object.assign(m, self({ def: 1, res: 1 }));
+          break;
+        case 'BULK_UP':
+          Object.assign(m, self({ atk: 1, def: 1 }));
+          break;
+        case 'CALM_MIND':
+          Object.assign(m, self({ mag: 1, res: 1 }));
+          break;
+        case 'DRAGON_DANCE':
+          Object.assign(m, self({ atk: 1, spd: 1 }));
+          break;
+        case 'OVERHEAT':
+          m.effect = { stat: { mag: -2 }, target: 'self' };
+          break;
+        case 'SUPERPOWER':
+          m.effect = { stat: { atk: -1, def: -1 }, target: 'self' };
+          break;
+        case 'TICKLE':
+          m.effect = { stat: { atk: -1, def: -1 }, target: 'foe' };
+          break;
+        case 'ABSORB':
+          m.drain = 0.5;
+          break;
+        case 'DREAM_EATER':
+          m.drain = 0.5;
+          m.needsTargetSleep = true;
+          break;
+        case 'RECOIL':
+          m.recoil = 1 / 4;
+          break;
+        case 'DOUBLE_EDGE':
+          m.recoil = 1 / 3;
+          break;
+        case 'RESTORE_HP':
+        case 'SOFTBOILED':
+        case 'MORNING_SUN':
+        case 'SYNTHESIS':
+        case 'MOONLIGHT':
+          m.heal = 0.5;
+          break;
+        case 'REST':
+          m.rest = true;
+          break;
+        case 'PROTECT':
+          m.protect = true;
+          break;
+        case 'RECHARGE':
+          m.recharge = true;
+          break;
+        case 'SOLAR_BEAM':
+          m.charge = true;
+          m.chargeText = 'está absorvendo luz';
+          break;
+        case 'RAZOR_WIND':
+        case 'SKULL_BASH':
+          m.charge = true;
+          break;
+        case 'SEMI_INVULNERABLE':
+          m.charge = true;
+          m.chargeText = 'se preparou pro ataque';
+          break;
+        case 'LEECH_SEED':
+          m.seed = 1 / 8;
+          break;
+        case 'FOCUS_ENERGY':
+          m.effect = { crit: 2 };
+          break;
+        case 'EXPLOSION':
+          m.selfKO = true;
+          break;
+        case 'OHKO':
+          m.ohko = true;
+          break;
+        default:
+          if (multi || fixed) break;
+          (MOVE_EFFECT_UNSUPPORTED[E] = MOVE_EFFECT_UNSUPPORTED[E] || []).push(
+            id,
+          );
+      }
     if (multi) m.power *= multi;
     if (fixed) m.fixed = fixed;
     if (E === 'BLAZE_KICK' || E === 'POISON_TAIL') m.crit = 1;
     return m;
   }
-  for (const [id, d] of Object.entries(DB.moves || {})) if (!MOVES[id]) MOVES[id] = moveFromDb(id, d);
+  for (const [id, d] of Object.entries(DB.moves || {}))
+    if (!MOVES[id]) MOVES[id] = moveFromDb(id, d);
 
   // ---------- Espécies (dados em shared/species.js) ----------
   // atk/def = físico, mag/res = mágico (ataque e defesa especiais), spd = velocidade.
@@ -320,40 +586,106 @@
   // Apelidos aceitos no species.js: sem acento, femininos e os nomes em inglês. Tipo desconhecido vira
   // '???' (misterio) e aparece nos avisos (SPECIES_WARNINGS / comando check / npm run validar).
   const TYPE_ALIAS = {
-    luta: 'lutador', lutadora: 'lutador', psiquica: 'psiquico', eletrica: 'eletrico', dragon: 'dragao',
-    normal: 'normal', fire: 'fogo', water: 'agua', grass: 'planta', electric: 'eletrico', ice: 'gelo',
-    fighting: 'lutador', poison: 'veneno', ground: 'terra', flying: 'voador', psychic: 'psiquico',
-    bug: 'inseto', rock: 'pedra', ghost: 'fantasma', dark: 'sombrio', steel: 'aco', fairy: 'fada',
-    grama: 'planta', metal: 'aco', fada: 'fada', mystery: 'misterio',
+    luta: 'lutador',
+    lutadora: 'lutador',
+    psiquica: 'psiquico',
+    eletrica: 'eletrico',
+    dragon: 'dragao',
+    normal: 'normal',
+    fire: 'fogo',
+    water: 'agua',
+    grass: 'planta',
+    electric: 'eletrico',
+    ice: 'gelo',
+    fighting: 'lutador',
+    poison: 'veneno',
+    ground: 'terra',
+    flying: 'voador',
+    psychic: 'psiquico',
+    bug: 'inseto',
+    rock: 'pedra',
+    ghost: 'fantasma',
+    dark: 'sombrio',
+    steel: 'aco',
+    fairy: 'fada',
+    grama: 'planta',
+    metal: 'aco',
+    fada: 'fada',
+    mystery: 'misterio',
   };
   // Itens de evolução com nome em inglês -> id do SHOP.
-  const ITEM_ALIAS = { fire_stone: 'pedra_fogo', water_stone: 'pedra_agua', leaf_stone: 'pedra_folha', thunder_stone: 'pedra_trovao', moon_stone: 'pedra_lua' };
+  const ITEM_ALIAS = {
+    fire_stone: 'pedra_fogo',
+    water_stone: 'pedra_agua',
+    leaf_stone: 'pedra_folha',
+    thunder_stone: 'pedra_trovao',
+    moon_stone: 'pedra_lua',
+  };
   const SPECIES_WARNINGS = [];
   const warnSp = (id, msg) => SPECIES_WARNINGS.push(`${id}: ${msg}`);
   const fixType = (id, t, quiet = false) => {
-    const k = String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const k = String(t || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
     const v = TYPE_LABEL[k] ? k : TYPE_ALIAS[k];
-    if (!v) { warnSp(id, `tipo "${t}" não existe (vira ???)`); return 'misterio'; }
+    if (!v) {
+      warnSp(id, `tipo "${t}" não existe (vira ???)`);
+      return 'misterio';
+    }
     if (v !== t && !quiet) warnSp(id, `tipo "${t}" lido como "${v}"`);
     return v;
   };
   // Banco (db/): atributos, tipos, golpes por nível e evoluções vêm de lá quando existem pra espécie (casada
   // pelo id ou pelo nome); o resto (nome, Dex, captura...) continua no species.js.
-  const dbOf = (id) => (DB.species || {})[dbKey(id)] || (DB.species || {})[dbKey(SD.SPECIES[id].name)] || null;
+  const dbOf = (id) =>
+    (DB.species || {})[dbKey(id)] ||
+    (DB.species || {})[dbKey(SD.SPECIES[id].name)] ||
+    null;
   const RAW_LEARNSET = {}; // id -> { nível: [golpes] } (do banco ou do species.js)
   const FROM_DB = {}; // id -> { learnset, evolutions, stats } (o que veio do banco)
   for (const [id, d] of Object.entries(SD.SPECIES)) {
     const dbe = dbOf(id);
     const st = dbe && dbe.stats;
     const srcTypes = st && st.types && st.types.length ? st.types : d.types;
-    const types = (Array.isArray(srcTypes) && srcTypes.length ? srcTypes : ['normal']).slice(0, 2).map((t) => fixType(id, t, srcTypes !== d.types)); // do banco: em inglês de propósito
-    if (!Array.isArray(srcTypes) || !srcTypes.length) warnSp(id, 'sem types (vira normal)');
-    const base = st ? { hp: st.hp, atk: st.atk, def: st.def, mag: st.mag, res: st.res, spd: st.spd } : { hp: 40, atk: 40, def: 40, mag: 40, res: 40, spd: 40, ...(d.base || {}) };
-    if (!st) for (const k of ['hp', 'atk', 'def', 'mag', 'res', 'spd']) if (!d.base || typeof d.base[k] !== 'number') warnSp(id, `base.${k} faltando (vira 40)`);
-    FROM_DB[id] = { stats: !!st, learnset: !!(dbe && dbe.learnset), evolutions: !!(dbe && dbe.evolutions) };
+    const types = (
+      Array.isArray(srcTypes) && srcTypes.length ? srcTypes : ['normal']
+    )
+      .slice(0, 2)
+      .map((t) => fixType(id, t, srcTypes !== d.types)); // do banco: em inglês de propósito
+    if (!Array.isArray(srcTypes) || !srcTypes.length)
+      warnSp(id, 'sem types (vira normal)');
+    const base = st
+      ? {
+          hp: st.hp,
+          atk: st.atk,
+          def: st.def,
+          mag: st.mag,
+          res: st.res,
+          spd: st.spd,
+        }
+      : {
+          hp: 40,
+          atk: 40,
+          def: 40,
+          mag: 40,
+          res: 40,
+          spd: 40,
+          ...(d.base || {}),
+        };
+    if (!st)
+      for (const k of ['hp', 'atk', 'def', 'mag', 'res', 'spd'])
+        if (!d.base || typeof d.base[k] !== 'number')
+          warnSp(id, `base.${k} faltando (vira 40)`);
+    FROM_DB[id] = {
+      stats: !!st,
+      learnset: !!(dbe && dbe.learnset),
+      evolutions: !!(dbe && dbe.evolutions),
+    };
     if (dbe && dbe.learnset) {
       const ls = {};
-      for (const [lv, mv] of dbe.learnset) (ls[lv] = ls[lv] || []).includes(mv) || ls[lv].push(mv);
+      for (const [lv, mv] of dbe.learnset)
+        (ls[lv] = ls[lv] || []).includes(mv) || ls[lv].push(mv);
       RAW_LEARNSET[id] = ls;
     } else RAW_LEARNSET[id] = d.learnset || {};
     SPECIES[id] = {
@@ -362,21 +694,39 @@
       type: types[0],
       base,
       xp: d.xp ?? (st && st.expYield) ?? 50,
-      catch: d.catch ?? (st && st.catchRate != null ? Math.min(0.9, st.catchRate / 255) : 0.3),
-      female: st && st.female !== undefined ? st.female : d.female === undefined ? 0.5 : d.female,
-      egg: st && st.eggs ? st.eggs.map((g) => (g === 'undiscovered' ? 'indefinido' : g)) : d.egg || ['indefinido'],
+      catch:
+        d.catch ??
+        (st && st.catchRate != null ? Math.min(0.9, st.catchRate / 255) : 0.3),
+      female:
+        st && st.female !== undefined
+          ? st.female
+          : d.female === undefined
+            ? 0.5
+            : d.female,
+      egg:
+        st && st.eggs
+          ? st.eggs.map((g) => (g === 'undiscovered' ? 'indefinido' : g))
+          : d.egg || ['indefinido'],
       friendship: st && st.friendship != null ? st.friendship : 70, // carinho com que nasce/é capturado
       legendary: !!d.legendary,
-      evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).filter(Boolean),
+      evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).filter(
+        Boolean,
+      ),
     };
   }
   // chave do banco (nome sem acento/espaço) -> id da espécie no species.js
   const ID_BY_KEY = {};
-  for (const [id, d] of Object.entries(SD.SPECIES)) { ID_BY_KEY[dbKey(d.name)] = ID_BY_KEY[dbKey(d.name)] || id; ID_BY_KEY[dbKey(id)] = id; }
+  for (const [id, d] of Object.entries(SD.SPECIES)) {
+    ID_BY_KEY[dbKey(d.name)] = ID_BY_KEY[dbKey(d.name)] || id;
+    ID_BY_KEY[dbKey(id)] = id;
+  }
   // evoluções do banco (segunda passada: precisa saber todos os ids). Métodos do formato do jogo -> campos daqui.
   {
     const idByKey = ID_BY_KEY;
-    const itemId = (p) => String(p).replace(/^ITEM_/, '').toLowerCase();
+    const itemId = (p) =>
+      String(p)
+        .replace(/^ITEM_/, '')
+        .toLowerCase();
     for (const id of Object.keys(SPECIES)) {
       const dbe = dbOf(id);
       if (!dbe || !dbe.evolutions) continue;
@@ -386,19 +736,48 @@
         if (!to) continue; // evolui pra uma espécie que ainda não está no species.js
         const p = ev.param;
         switch (ev.method) {
-          case 'EVO_LEVEL': case 'EVO_LEVEL_NINJASK': out.push({ to, level: p }); break;
-          case 'EVO_ITEM': out.push({ to, item: itemId(p) }); break;
-          case 'EVO_FRIENDSHIP': out.push({ to, friendship: 220 }); break;
-          case 'EVO_FRIENDSHIP_DAY': out.push({ to, friendship: 220, time: 'dia' }); break;
-          case 'EVO_FRIENDSHIP_NIGHT': out.push({ to, friendship: 220, time: 'noite' }); break;
-          case 'EVO_TRADE': out.push({ to, trade: true }); break;
-          case 'EVO_TRADE_ITEM': out.push({ to, trade: true, held: itemId(p) }); break;
-          case 'EVO_LEVEL_ATK_GT_DEF': out.push({ to, level: p, stat: 'atk>def' }); break;
-          case 'EVO_LEVEL_ATK_LT_DEF': out.push({ to, level: p, stat: 'atk<def' }); break;
-          case 'EVO_LEVEL_ATK_EQ_DEF': out.push({ to, level: p, stat: 'atk=def' }); break;
-          case 'EVO_LEVEL_SILCOON': out.push({ to, level: p, split: 0 }); break;
-          case 'EVO_LEVEL_CASCOON': out.push({ to, level: p, split: 1 }); break;
-          default: warnSp(id, `evolução "${ev.method}" pra ${to} ainda não é suportada (ignorada)`);
+          case 'EVO_LEVEL':
+          case 'EVO_LEVEL_NINJASK':
+            out.push({ to, level: p });
+            break;
+          case 'EVO_ITEM':
+            out.push({ to, item: itemId(p) });
+            break;
+          case 'EVO_FRIENDSHIP':
+            out.push({ to, friendship: 220 });
+            break;
+          case 'EVO_FRIENDSHIP_DAY':
+            out.push({ to, friendship: 220, time: 'dia' });
+            break;
+          case 'EVO_FRIENDSHIP_NIGHT':
+            out.push({ to, friendship: 220, time: 'noite' });
+            break;
+          case 'EVO_TRADE':
+            out.push({ to, trade: true });
+            break;
+          case 'EVO_TRADE_ITEM':
+            out.push({ to, trade: true, held: itemId(p) });
+            break;
+          case 'EVO_LEVEL_ATK_GT_DEF':
+            out.push({ to, level: p, stat: 'atk>def' });
+            break;
+          case 'EVO_LEVEL_ATK_LT_DEF':
+            out.push({ to, level: p, stat: 'atk<def' });
+            break;
+          case 'EVO_LEVEL_ATK_EQ_DEF':
+            out.push({ to, level: p, stat: 'atk=def' });
+            break;
+          case 'EVO_LEVEL_SILCOON':
+            out.push({ to, level: p, split: 0 });
+            break;
+          case 'EVO_LEVEL_CASCOON':
+            out.push({ to, level: p, split: 1 });
+            break;
+          default:
+            warnSp(
+              id,
+              `evolução "${ev.method}" pra ${to} ainda não é suportada (ignorada)`,
+            );
         }
       }
       SPECIES[id].evolutions = out;
@@ -429,27 +808,45 @@
   // ---------- Regiões e zonas (dados em shared/regions.js) ----------
   // Cidades não têm selvagens. Nas outras, o pool vem do regions.js + o campo zones das espécies
   // (por id do lugar ou por bioma). Pool vazio = todas as formas base (sem lendários), com o mesmo peso.
-  const RD =
-    root.RegionData ||
+  const RD = root.RegionData ||
     (typeof require === 'function' ? require('./regions.js') : null) || {
       REGIONS: [{ id: 'regiao1', name: 'Região 1', start: 'campina' }],
       ZONES: [
-        { id: 'campina', name: 'Campina', region: 'regiao1', kind: 'rota', at: [4, 10], levels: [2, 5] },
+        {
+          id: 'campina',
+          name: 'Campina',
+          region: 'regiao1',
+          kind: 'rota',
+          at: [4, 10],
+          levels: [2, 5],
+        },
       ],
     };
   const BIOME_OF_KIND = { cidade: 'cidade', caverna: 'caverna', agua: 'lago' };
-  const BIOME_LABEL = { campina: 'campo', lago: 'água', caverna: 'caverna', vulcao: 'vulcão', cidade: 'cidade' };
+  const BIOME_LABEL = {
+    campina: 'campo',
+    lago: 'água',
+    caverna: 'caverna',
+    vulcao: 'vulcão',
+    cidade: 'cidade',
+  };
   const REGIONS = RD.REGIONS.map((r) => ({ ...r, locked: !!r.locked }));
   // Rota desenhada como caminho: path: [[col, lin], [col, lin], ...] (2+ pontos, cada trecho reto).
   // O "ponto" dela (bandeira, área da região) é o meio do caminho.
-  const okPath = (p) => Array.isArray(p) && p.length >= 2 && p.every((q) => Array.isArray(q) && q.length === 2);
+  const okPath = (p) =>
+    Array.isArray(p) &&
+    p.length >= 2 &&
+    p.every((q) => Array.isArray(q) && q.length === 2);
   function pathMid(path) {
-    const seg = path.slice(1).map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1]));
+    const seg = path
+      .slice(1)
+      .map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1]));
     let half = seg.reduce((a, b) => a + b, 0) / 2;
     for (let i = 0; i < seg.length; i++) {
       if (half <= seg[i] || i === seg.length - 1) {
         const k = seg[i] ? Math.min(1, half / seg[i]) : 0;
-        const a = path[i], b = path[i + 1];
+        const a = path[i],
+          b = path[i + 1];
         return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
       }
       half -= seg[i];
@@ -464,15 +861,20 @@
     kind: z.kind || 'rota',
     biome: z.biome || BIOME_OF_KIND[z.kind] || 'campina',
     // unlock: nível (número) ou { level, badges, gym }: nível do líder, nº de insígnias e/ou a insígnia de um ginásio
-    unlock: (z.unlock && typeof z.unlock === 'object' ? z.unlock.level : z.unlock) || 1,
-    needBadges: (z.unlock && typeof z.unlock === 'object' && Number(z.unlock.badges)) || 0,
+    unlock:
+      (z.unlock && typeof z.unlock === 'object' ? z.unlock.level : z.unlock) ||
+      1,
+    needBadges:
+      (z.unlock && typeof z.unlock === 'object' && Number(z.unlock.badges)) ||
+      0,
     needGym: (z.unlock && typeof z.unlock === 'object' && z.unlock.gym) || null,
     levels: z.levels || [2, 5],
     at: okPath(z.path) ? pathMid(z.path) : z.at || [0, 0],
     links: (z.links || []).map((l) => (typeof l === 'string' ? { to: l } : l)),
     pool: z.pool || {},
   }));
-  if (!ZONES.length) throw new Error('shared/regions.js está sem lugares (ZONES).');
+  if (!ZONES.length)
+    throw new Error('shared/regions.js está sem lugares (ZONES).');
   const zoneById = (id) => ZONES.find((z) => z.id === id) || null;
   const regionOf = (z) => REGIONS.find((r) => r.id === z.region) || REGIONS[0];
   /** Bioma de um lugar (id ou objeto): o visual da faixa e os eventos do caminho. */
@@ -486,7 +888,8 @@
     return !!zz && zz.kind !== 'cidade';
   };
   /** O id do lugar bate com `key` (id do lugar ou nome de bioma)? Usado em zones/fishing/evoluções/MTs. */
-  const zoneMatches = (zoneId, key) => !!key && (key === zoneId || key === biomeOf(zoneId));
+  const zoneMatches = (zoneId, key) =>
+    !!key && (key === zoneId || key === biomeOf(zoneId));
 
   /**
    * Encontros do banco pra um lugar: campo encounters do regions.js ('MAP_ROUTE1' ou lista) ou, sem ele, pelo
@@ -498,17 +901,38 @@
     const keys = Object.keys(E);
     if (!keys.length) return null;
     let maps;
-    if (z.encounters) maps = [].concat(z.encounters).map((m) => dbKey(String(m).replace(/^MAP_/, ''))).filter((k) => E[k]);
+    if (z.encounters)
+      maps = []
+        .concat(z.encounters)
+        .map((m) => dbKey(String(m).replace(/^MAP_/, '')))
+        .filter((k) => E[k]);
     else {
-      const bases = [...new Set([dbKey(z.id), dbKey(z.name)].map((k) => k.replace(/^rota/, 'route')))].filter(Boolean);
-      maps = keys.filter((k) => bases.some((b) => k === b || (k.startsWith(b) && /^(b?\d+f|north|south|east|west|center)$/.test(k.slice(b.length)))));
+      const bases = [
+        ...new Set(
+          [dbKey(z.id), dbKey(z.name)].map((k) => k.replace(/^rota/, 'route')),
+        ),
+      ].filter(Boolean);
+      maps = keys.filter((k) =>
+        bases.some(
+          (b) =>
+            k === b ||
+            (k.startsWith(b) &&
+              /^(b?\d+f|north|south|east|west|center)$/.test(
+                k.slice(b.length),
+              )),
+        ),
+      );
     }
     if (!maps.length) return null;
-    const ver = (REGIONS.find((r) => r.id === z.region) || {}).version || 'FireRed';
+    const ver =
+      (REGIONS.find((r) => r.id === z.region) || {}).version || 'FireRed';
     const out = { land: [], water: [], fishing: [], maps };
     for (const k of maps) {
-      const v = E[k][ver] || E[k].FireRed || E[k].default || Object.values(E[k])[0];
-      out.land.push(...v.land); out.water.push(...v.water); out.fishing.push(...v.fishing);
+      const v =
+        E[k][ver] || E[k].FireRed || E[k].default || Object.values(E[k])[0];
+      out.land.push(...v.land);
+      out.water.push(...v.water);
+      out.fishing.push(...v.fishing);
     }
     return out;
   }
@@ -519,18 +943,37 @@
     }
     // tudo soma: encontros do banco (chance de cada slot, em %) + pool do regions.js + zones das espécies
     const pool = {};
-    const add = (id, w) => { if (SPECIES[id] && w > 0) pool[id] = (pool[id] || 0) + w; };
+    const add = (id, w) => {
+      if (SPECIES[id] && w > 0) pool[id] = (pool[id] || 0) + w;
+    };
     const enc = encountersFor(z);
     if (enc) {
       z.wildLevels = {};
       z.fishPool = {};
       z.fishLevels = {};
       const land = z.kind === 'agua' || !enc.land.length ? enc.water : enc.land; // lugar de água: surfando
-      const lv = (obj, id, a, b) => { const o = obj[id]; obj[id] = o ? [Math.min(o[0], a), Math.max(o[1], b)] : [a, b]; };
-      for (const sl of land) { const id = ID_BY_KEY[sl.species]; if (!SPECIES[id]) continue; add(id, sl.rate); lv(z.wildLevels, id, sl.min, sl.max); }
-      for (const sl of enc.fishing) { const id = ID_BY_KEY[sl.species]; if (!SPECIES[id]) continue; z.fishPool[id] = (z.fishPool[id] || 0) + sl.rate; lv(z.fishLevels, id, sl.min, sl.max); }
+      const lv = (obj, id, a, b) => {
+        const o = obj[id];
+        obj[id] = o ? [Math.min(o[0], a), Math.max(o[1], b)] : [a, b];
+      };
+      for (const sl of land) {
+        const id = ID_BY_KEY[sl.species];
+        if (!SPECIES[id]) continue;
+        add(id, sl.rate);
+        lv(z.wildLevels, id, sl.min, sl.max);
+      }
+      for (const sl of enc.fishing) {
+        const id = ID_BY_KEY[sl.species];
+        if (!SPECIES[id]) continue;
+        z.fishPool[id] = (z.fishPool[id] || 0) + sl.rate;
+        lv(z.fishLevels, id, sl.min, sl.max);
+      }
       const all = Object.values(z.wildLevels);
-      if (all.length) z.levels = [Math.min(...all.map((x) => x[0])), Math.max(...all.map((x) => x[1]))];
+      if (all.length)
+        z.levels = [
+          Math.min(...all.map((x) => x[0])),
+          Math.max(...all.map((x) => x[1])),
+        ];
       z.encounterMaps = enc.maps;
     }
     for (const [id, w] of Object.entries(z.pool)) add(id, w);
@@ -554,13 +997,28 @@
     const zs = ZONES.filter((z) => z.region === r.id);
     if (!zs.length) return null; // região vazia: fica fora do mapa
     const pts = zs.flatMap((z) => (z.path ? z.path : [z.at]));
-    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
-    return [Math.min(...xs) - 2, Math.min(...ys) - 2, Math.max(...xs) + 2, Math.max(...ys) + 2];
+    const xs = pts.map((q) => q[0]),
+      ys = pts.map((q) => q[1]);
+    return [
+      Math.min(...xs) - 2,
+      Math.min(...ys) - 2,
+      Math.max(...xs) + 2,
+      Math.max(...ys) + 2,
+    ];
   }
-  const START_ZONE = (zoneById(REGIONS[0].start) || ZONES.find(hasWild) || ZONES[0]).id;
+  const START_ZONE = (
+    zoneById(REGIONS[0].start) ||
+    ZONES.find(hasWild) ||
+    ZONES[0]
+  ).id;
   // o lugar com selvagens mais fácil (menor nível), não o primeiro da lista do regions.js: a ordem lá
   // é só a de escrita (o primeiro com selvagens era a Cerulean Cave, e a 1ª luta virava um Parasect)
-  const easiest = (zs) => zs.filter(hasWild).sort((a, b) => a.levels[0] - b.levels[0] || a.levels[1] - b.levels[1])[0];
+  const easiest = (zs) =>
+    zs
+      .filter(hasWild)
+      .sort(
+        (a, b) => a.levels[0] - b.levels[0] || a.levels[1] - b.levels[1],
+      )[0];
   const FIRST_WILD = easiest(ZONES.filter((z) => !regionOf(z).locked)) ||
     easiest(ZONES) || {
       ...ZONES[0],
@@ -604,7 +1062,13 @@
       heal: true,
     }, // capturado sai com HP cheio
     'luxury-ball': { name: 'Luxury Ball', price: 100, mult: 1, ball: true }, // não muda a chance, mas aumenta o carinho
-    'dive-ball': { name: 'Dive Ball', price: 100, mult: 1, ball: true, dive: 3 }, // 3× em água (pescado na água ou no Lago)
+    'dive-ball': {
+      name: 'Dive Ball',
+      price: 100,
+      mult: 1,
+      ball: true,
+      dive: 3,
+    }, // 3× em água (pescado na água ou no Lago)
     'repeat-ball': {
       name: 'Repeat Ball',
       price: 100,
@@ -612,8 +1076,20 @@
       ball: true,
       repeat: 3,
     }, // 3× se já capturou essa espécie
-    'nest-ball': { name: 'Nest Ball', price: 100, mult: 1, ball: true, nest: 3 }, // 3× se o nível do selvagem for menor que o do líder
-    'lure-ball': { name: 'Lure Ball', price: 100, mult: 1, ball: true, lure: 3 }, // 3× se o selvagem for pescado
+    'nest-ball': {
+      name: 'Nest Ball',
+      price: 100,
+      mult: 1,
+      ball: true,
+      nest: 3,
+    }, // 3× se o nível do selvagem for menor que o do líder
+    'lure-ball': {
+      name: 'Lure Ball',
+      price: 100,
+      mult: 1,
+      ball: true,
+      lure: 3,
+    }, // 3× se o selvagem for pescado
     'master-ball': {
       name: 'Master Ball',
       price: 30000,
@@ -634,8 +1110,14 @@
     pedra_lua: { name: 'Pedra da Lua', price: 1500, evo: true },
     // Faz o papel da troca: quem evolui "por troca" (trade: true no species.js) evolui ao usar este item.
     // Item-chave (key): compra uma vez e não se gasta. Com held (ex.: Metal Coat), o bicho precisa segurar o item.
-    cabo_ligacao: { name: 'Cabo de Ligação', price: 800, evo: true, trade: true, key: true,
-      desc: 'Liga com outro jogo pra uma troca: quem evolui por troca evolui na hora. Não se gasta.' },
+    cabo_ligacao: {
+      name: 'Cabo de Ligação',
+      price: 800,
+      evo: true,
+      trade: true,
+      key: true,
+      desc: 'Liga com outro jogo pra uma troca: quem evolui por troca evolui na hora. Não se gasta.',
+    },
   };
   const GRIT_ITEMS = ['esforco1', 'esforco2', 'esforco3', 'esforco4'];
 
@@ -643,20 +1125,35 @@
   // Remédios e outros de uso (med): efeito lido da descrição ("by 20 points", "fully restores"...) ou do
   // db/efeitos.json. Pedras (evo). Itens com efeito de segurar viram itens de segurar (HELD). Cápsulas,
   // MTs, itens-chave e cartas ficam de fora (o jogo tem os próprios). Preço = preço do arquivo / 10.
-  const STAT_WORD = { hp: 'hp', attack: 'atk', defense: 'def', speed: 'spd', 'sp. atk': 'mag', 'sp. def': 'res' };
+  const STAT_WORD = {
+    hp: 'hp',
+    attack: 'atk',
+    defense: 'def',
+    speed: 'spd',
+    'sp. atk': 'mag',
+    'sp. def': 'res',
+  };
   function medFromDb(it) {
     const d = it.desc.toLowerCase();
     const fx = {};
     if (it.fieldUse === 'FieldUseFunc_RareCandy') fx.level = 1;
-    const vit = d.match(/raises the base (hp|attack|defense|speed|sp\. atk|sp\. def)/);
+    const vit = d.match(
+      /raises the base (hp|attack|defense|speed|sp\. atk|sp\. def)/,
+    );
     if (vit) fx.effort = STAT_WORD[vit[1]];
     if (/revive/.test(d)) fx.revive = /fully/.test(d) ? 1 : 0.5;
     if (/revives all/.test(d)) fx.all = true;
     if (!fx.revive) {
       if (/fully restores (the )?hp/.test(d)) fx.heal = 'full';
-      else { const m = d.match(/(?:hp[^.]*?by|restore) (\d+) (?:points|hp)/); if (m) fx.heal = Number(m[1]); }
+      else {
+        const m = d.match(/(?:hp[^.]*?by|restore) (\d+) (?:points|hp)/);
+        if (m) fx.heal = Number(m[1]);
+      }
     }
-    if (/\bpp\b/.test(d) && !/maximum pp|pp of a selected move to its maximum/.test(d)) {
+    if (
+      /\bpp\b/.test(d) &&
+      !/maximum pp|pp of a selected move to its maximum/.test(d)
+    ) {
       const m = d.match(/(\d+) (?:points|pp)/);
       fx.pp = /fully restores/.test(d) || !m ? 'full' : Number(m[1]);
       fx.ppAll = /all moves/.test(d);
@@ -669,47 +1166,120 @@
     else if (/awaken|wake up|sleep/.test(d)) fx.cure = 'sono';
     return fx;
   }
-  const POWER_TYPE = { BUG: 'inseto', STEEL: 'aco', GROUND: 'terra', ROCK: 'pedra', GRASS: 'planta', DARK: 'sombrio', FIGHTING: 'lutador', ELECTRIC: 'eletrico', WATER: 'agua', FLYING: 'voador', POISON: 'veneno', ICE: 'gelo', GHOST: 'fantasma', PSYCHIC: 'psiquico', FIRE: 'fogo', DRAGON: 'dragao', NORMAL: 'normal' };
+  const POWER_TYPE = {
+    BUG: 'inseto',
+    STEEL: 'aco',
+    GROUND: 'terra',
+    ROCK: 'pedra',
+    GRASS: 'planta',
+    DARK: 'sombrio',
+    FIGHTING: 'lutador',
+    ELECTRIC: 'eletrico',
+    WATER: 'agua',
+    FLYING: 'voador',
+    POISON: 'veneno',
+    ICE: 'gelo',
+    GHOST: 'fantasma',
+    PSYCHIC: 'psiquico',
+    FIRE: 'fogo',
+    DRAGON: 'dragao',
+    NORMAL: 'normal',
+  };
   function heldFromDb(it) {
-    const h = it.holdEffect.replace(/^HOLD_EFFECT_/, ''), p = it.holdParam;
+    const h = it.holdEffect.replace(/^HOLD_EFFECT_/, ''),
+      p = it.holdParam;
     const pw = h.match(/^(\w+)_POWER$/);
-    if (pw && POWER_TYPE[pw[1]]) return { typeBoost: { type: POWER_TYPE[pw[1]], mult: 1 + (p || 10) / 100 } };
+    if (pw && POWER_TYPE[pw[1]])
+      return {
+        typeBoost: { type: POWER_TYPE[pw[1]], mult: 1 + (p || 10) / 100 },
+      };
     switch (h) {
-      case 'RESTORE_HP': return { berryHealHp: p || 10 };
-      case 'CURE_PAR': return { berryCure: 'paralisia' };
-      case 'CURE_SLP': return { berryCure: 'sono' };
-      case 'CURE_PSN': return { berryCure: 'veneno' };
-      case 'CURE_BRN': return { berryCure: 'queimadura' };
-      case 'CURE_FRZ': return { berryCure: 'congelado' };
-      case 'CURE_CONFUSION': return { berryCure: 'confusao' };
-      case 'CURE_STATUS': return { berryCure: true };
-      case 'LEFTOVERS': return { leftovers: true };
-      case 'SCOPE_LENS': return { crit: 1 };
-      case 'LUCKY_EGG': return { xpMult: 1.5 };
-      case 'DOUBLE_PRIZE': return { coinMult: 2 };
-      case 'FRIENDSHIP_UP': return { friendMult: 1.5 };
-      case 'EVASION_UP': return { evaMult: 1 - (p || 10) / 100 };
-      case 'CHOICE_BAND': return { catBoost: { cat: 'fisico', mult: 1.5 } };
-      case 'FOCUS_BAND': return { focusChance: (p || 10) / 100 };
-      default: return null; // sem efeito no jogo (ainda dá pra segurar: serve de item pra evolução por troca)
+      case 'RESTORE_HP':
+        return { berryHealHp: p || 10 };
+      case 'CURE_PAR':
+        return { berryCure: 'paralisia' };
+      case 'CURE_SLP':
+        return { berryCure: 'sono' };
+      case 'CURE_PSN':
+        return { berryCure: 'veneno' };
+      case 'CURE_BRN':
+        return { berryCure: 'queimadura' };
+      case 'CURE_FRZ':
+        return { berryCure: 'congelado' };
+      case 'CURE_CONFUSION':
+        return { berryCure: 'confusao' };
+      case 'CURE_STATUS':
+        return { berryCure: true };
+      case 'LEFTOVERS':
+        return { leftovers: true };
+      case 'SCOPE_LENS':
+        return { crit: 1 };
+      case 'LUCKY_EGG':
+        return { xpMult: 1.5 };
+      case 'DOUBLE_PRIZE':
+        return { coinMult: 2 };
+      case 'FRIENDSHIP_UP':
+        return { friendMult: 1.5 };
+      case 'EVASION_UP':
+        return { evaMult: 1 - (p || 10) / 100 };
+      case 'CHOICE_BAND':
+        return { catBoost: { cat: 'fisico', mult: 1.5 } };
+      case 'FOCUS_BAND':
+        return { focusChance: (p || 10) / 100 };
+      default:
+        return null; // sem efeito no jogo (ainda dá pra segurar: serve de item pra evolução por troca)
     }
   }
   const DB_ITEMS = [];
   for (const it of DB.items || []) {
-    if (/POKE_BALLS|TM_CASE|KEY_ITEMS/.test(it.pocket) || it.fieldUse === 'FieldUseFunc_Mail') continue;
+    if (
+      /POKE_BALLS|TM_CASE|KEY_ITEMS/.test(it.pocket) ||
+      it.fieldUse === 'FieldUseFunc_Mail'
+    )
+      continue;
     if (SHOP[it.id] || HELD[it.id]) continue; // não troca o que o jogo já tem
     const price = it.price > 0 ? Math.max(1, Math.round(it.price / 10)) : null;
     const over = (DB.effects || {})[it.itemId] || (DB.effects || {})[it.id];
-    const hue = [...it.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7);
+    const hue = [...it.id].reduce(
+      (a, ch) => (a * 31 + ch.charCodeAt(0)) % 360,
+      7,
+    );
     let used = false;
-    if (it.fieldUse === 'FieldUseFunc_EvoItem') { SHOP[it.id] = { name: it.name, price, evo: true, desc: it.desc, pocket: it.pocket, db: true }; used = true; }
-    else if (/Medicine|Ether|SacredAsh|RareCandy/.test(it.fieldUse) || over) {
+    if (it.fieldUse === 'FieldUseFunc_EvoItem') {
+      SHOP[it.id] = {
+        name: it.name,
+        price,
+        evo: true,
+        desc: it.desc,
+        pocket: it.pocket,
+        db: true,
+      };
+      used = true;
+    } else if (/Medicine|Ether|SacredAsh|RareCandy/.test(it.fieldUse) || over) {
       const fx = { ...medFromDb(it), ...(over || {}) };
-      if (Object.keys(fx).length) { SHOP[it.id] = { name: it.name, price, med: fx, desc: it.desc, pocket: it.pocket, db: true }; used = true; }
+      if (Object.keys(fx).length) {
+        SHOP[it.id] = {
+          name: it.name,
+          price,
+          med: fx,
+          desc: it.desc,
+          pocket: it.pocket,
+          db: true,
+        };
+        used = true;
+      }
     }
     if (it.holdEffect !== 'HOLD_EFFECT_NONE' || /trade/i.test(it.desc)) {
       const fx = heldFromDb(it);
-      HELD[it.id] = { name: it.name, desc: it.desc + (fx ? '' : ' (sem efeito de segurar no jogo)'), price, hue, pocket: it.pocket, db: true, ...(fx || {}) };
+      HELD[it.id] = {
+        name: it.name,
+        desc: it.desc + (fx ? '' : ' (sem efeito de segurar no jogo)'),
+        price,
+        hue,
+        pocket: it.pocket,
+        db: true,
+        ...(fx || {}),
+      };
       used = true;
     }
     if (used) DB_ITEMS.push(it.id);
@@ -720,36 +1290,68 @@
   // (as MOs): cai de batalha em qualquer lugar, como as exclusivas.
   {
     const found = {};
-    for (const dbe of Object.values(DB.species || {})) for (const t of dbe.tmhm || []) {
-      const m = String(t).match(/^(TM|HM)(\d+)_(\w+)$/);
-      if (m) found[(m[1] === 'TM' ? 'mt' : 'mo') + m[2]] = { move: m[3].toLowerCase(), item: `ITEM_${m[1]}${m[2]}`, compat: [] };
-    }
-    for (const [k, dbe] of Object.entries(DB.species || {})) for (const t of dbe.tmhm || []) {
-      const m = String(t).match(/^(TM|HM)(\d+)_/);
-      const id = ID_BY_KEY[k];
-      if (m && id) found[(m[1] === 'TM' ? 'mt' : 'mo') + m[2]].compat.push(id);
-    }
+    for (const dbe of Object.values(DB.species || {}))
+      for (const t of dbe.tmhm || []) {
+        const m = String(t).match(/^(TM|HM)(\d+)_(\w+)$/);
+        if (m)
+          found[(m[1] === 'TM' ? 'mt' : 'mo') + m[2]] = {
+            move: m[3].toLowerCase(),
+            item: `ITEM_${m[1]}${m[2]}`,
+            compat: [],
+          };
+      }
+    for (const [k, dbe] of Object.entries(DB.species || {}))
+      for (const t of dbe.tmhm || []) {
+        const m = String(t).match(/^(TM|HM)(\d+)_/);
+        const id = ID_BY_KEY[k];
+        if (m && id)
+          found[(m[1] === 'TM' ? 'mt' : 'mo') + m[2]].compat.push(id);
+      }
     if (Object.keys(found).length) {
       for (const k of Object.keys(TMS)) delete TMS[k];
-      for (const [tmId, t] of Object.entries(found).sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-        if (!MOVES[t.move]) { SPECIES_WARNINGS.push(`db: ${tmId.toUpperCase()} ensina "${t.move}", que não existe no moves.js nem no banco (ficou de fora)`); continue; }
+      for (const [tmId, t] of Object.entries(found).sort((a, b) =>
+        a[0] < b[0] ? -1 : 1,
+      )) {
+        if (!MOVES[t.move]) {
+          SPECIES_WARNINGS.push(
+            `db: ${tmId.toUpperCase()} ensina "${t.move}", que não existe no moves.js nem no banco (ficou de fora)`,
+          );
+          continue;
+        }
         const it = (DB.items || []).find((i) => i.itemId === t.item);
-        const price = it && it.price > 0 ? Math.max(1, Math.round(it.price / 10)) : null;
-        TMS[tmId] = { move: t.move, price, compat: t.compat, ...(price == null ? { drop: ['*'] } : {}), db: true };
+        const price =
+          it && it.price > 0 ? Math.max(1, Math.round(it.price / 10)) : null;
+        TMS[tmId] = {
+          move: t.move,
+          price,
+          compat: t.compat,
+          ...(price == null ? { drop: ['*'] } : {}),
+          db: true,
+        };
       }
     }
   }
   // Pedras do banco com o mesmo papel das pedras daqui: as daqui saem da loja e viram a do banco.
-  const ITEM_SAME = { pedra_fogo: 'fire_stone', pedra_agua: 'water_stone', pedra_folha: 'leaf_stone', pedra_trovao: 'thunder_stone', pedra_lua: 'moon_stone' };
-  for (const [pt, eng] of Object.entries(ITEM_SAME)) if (SHOP[eng] && SHOP[eng].db && SHOP[pt]) Object.assign(SHOP[pt], { hidden: true, alias: eng });
+  const ITEM_SAME = {
+    pedra_fogo: 'fire_stone',
+    pedra_agua: 'water_stone',
+    pedra_folha: 'leaf_stone',
+    pedra_trovao: 'thunder_stone',
+    pedra_lua: 'moon_stone',
+  };
+  for (const [pt, eng] of Object.entries(ITEM_SAME))
+    if (SHOP[eng] && SHOP[eng].db && SHOP[pt])
+      Object.assign(SHOP[pt], { hidden: true, alias: eng });
   /** Id "de verdade" de um item (pedra daqui -> a do banco, quando o banco tem). */
   const itemAlias = (id) => (SHOP[id] && SHOP[id].alias) || id;
   // Evoluções por item: nome em inglês sem item no banco -> pedra daqui; pedra daqui com banco -> a do banco.
-  for (const sp of Object.values(SPECIES)) for (const e of sp.evolutions) {
-    if (!e.item) continue;
-    if (!SHOP[e.item] && ITEM_ALIAS[e.item] && SHOP[ITEM_ALIAS[e.item]]) e.item = ITEM_ALIAS[e.item];
-    e.item = itemAlias(e.item);
-  }
+  for (const sp of Object.values(SPECIES))
+    for (const e of sp.evolutions) {
+      if (!e.item) continue;
+      if (!SHOP[e.item] && ITEM_ALIAS[e.item] && SHOP[ITEM_ALIAS[e.item]])
+        e.item = ITEM_ALIAS[e.item];
+      e.item = itemAlias(e.item);
+    }
 
   // ---------- Ginásios (shared/gyms.js + treinadores do banco) ----------
   // Cada ginásio fica numa cidade; o time vem do banco (trainer: 'LEADER_X', do trainers.h/trainer_parties.h)
@@ -760,11 +1362,27 @@
     const team = [];
     for (const m of raw || []) {
       const sp = SPECIES[m.species] ? m.species : ID_BY_KEY[dbKey(m.species)];
-      if (!sp) { warn(`espécie "${m.species}" não existe no species.js (ficou de fora do time)`); continue; }
-      const moves = Array.isArray(m.moves) ? m.moves.filter((mv) => MOVES[mv]) : null;
-      if (Array.isArray(m.moves) && moves.length < m.moves.length) warn(`golpes que não existem no moves.js (ignorados): ${m.moves.filter((mv) => !MOVES[mv]).join(', ')}`);
+      if (!sp) {
+        warn(
+          `espécie "${m.species}" não existe no species.js (ficou de fora do time)`,
+        );
+        continue;
+      }
+      const moves = Array.isArray(m.moves)
+        ? m.moves.filter((mv) => MOVES[mv])
+        : null;
+      if (Array.isArray(m.moves) && moves.length < m.moves.length)
+        warn(
+          `golpes que não existem no moves.js (ignorados): ${m.moves.filter((mv) => !MOVES[mv]).join(', ')}`,
+        );
       const held = m.held && (HELD[m.held] || SHOP[m.held]) ? m.held : null;
-      team.push({ species: sp, level: Math.max(1, Math.min(100, Number(m.level) || 5)), moves: moves && moves.length ? moves : null, held, iv: m.iv ?? null });
+      team.push({
+        species: sp,
+        level: Math.max(1, Math.min(100, Number(m.level) || 5)),
+        moves: moves && moves.length ? moves : null,
+        held,
+        iv: m.iv ?? null,
+      });
     }
     return team;
   }
@@ -775,117 +1393,230 @@
     const warn = (msg) => SPECIES_WARNINGS.push(`gyms.js: ${id}: ${msg}`);
     const tid = g.trainer ? String(g.trainer).replace(/^TRAINER_/, '') : null;
     const tr = tid ? TRAINERS[tid] : null;
-    if (tid && !tr) warn(`treinador "${tid}" não está no banco (coloque o trainers.h e o trainer_parties.h do decomp em db/ e rode npm run db)`);
-    const team = buildTeam(Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [], warn);
+    if (tid && !tr)
+      warn(
+        `treinador "${tid}" não está no banco (coloque o trainers.h e o trainer_parties.h do decomp em db/ e rode npm run db)`,
+      );
+    const team = buildTeam(
+      Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [],
+      warn,
+    );
     if (!team.length) warn('time vazio (sem trainer do banco nem team)');
-    if (!ZONES.some((z) => z.id === g.zone)) warn(`cidade "${g.zone}" não existe no regions.js`);
+    if (!ZONES.some((z) => z.id === g.zone))
+      warn(`cidade "${g.zone}" não existe no regions.js`);
     // tipo da insígnia: o do gyms.js ou o mais comum do time
     const typeCount = {};
-    for (const m of team) for (const t of SPECIES[m.species].types) typeCount[t] = (typeCount[t] || 0) + 1;
-    const type = (g.type && fixType(id, g.type, true)) || Object.keys(typeCount).sort((a, b) => typeCount[b] - typeCount[a])[0] || 'normal';
+    for (const m of team)
+      for (const t of SPECIES[m.species].types)
+        typeCount[t] = (typeCount[t] || 0) + 1;
+    const type =
+      (g.type && fixType(id, g.type, true)) ||
+      Object.keys(typeCount).sort((a, b) => typeCount[b] - typeCount[a])[0] ||
+      'normal';
     const top = team.reduce((a, m) => Math.max(a, m.level), 1);
     GYMS.push({
-      id, zone: g.zone, order: i + 1, leader: g.leader || (tr && tr.name) || `Líder ${i + 1}`,
-      badge: g.badge || `Insígnia ${i + 1}`, type, team, top,
-      reward: Number(g.reward) || top * 50, tm: g.tm && TMS[g.tm] ? g.tm : null,
-      opens: (g.opens || []).filter((z) => { const ok = ZONES.some((x) => x.id === z); if (!ok) warn(`opens: lugar "${z}" não existe`); return ok; }),
+      id,
+      zone: g.zone,
+      order: i + 1,
+      leader: g.leader || (tr && tr.name) || `Líder ${i + 1}`,
+      badge: g.badge || `Insígnia ${i + 1}`,
+      type,
+      team,
+      top,
+      reward: Number(g.reward) || top * 50,
+      tm: g.tm && TMS[g.tm] ? g.tm : null,
+      opens: (g.opens || []).filter((z) => {
+        const ok = ZONES.some((x) => x.id === z);
+        if (!ok) warn(`opens: lugar "${z}" não existe`);
+        return ok;
+      }),
       need: Math.max(0, Number(g.need) || 0), // insígnias que precisa ter pra desafiar
-      rematch: g.rematch !== false, intro: g.intro || null, lose: g.lose || null, win: g.win || null,
+      rematch: g.rematch !== false,
+      intro: g.intro || null,
+      lose: g.lose || null,
+      win: g.win || null,
     });
   });
   const gymById = (id) => GYMS.find((g) => g.id === id) || null;
   const gymAt = (zoneId) => GYMS.find((g) => g.zone === zoneId) || null;
   /** Ginásio cuja insígnia libera o lugar (opens), ou null. */
-  const gymOpening = (zoneId) => GYMS.find((g) => g.opens.includes(zoneId)) || null;
+  const gymOpening = (zoneId) =>
+    GYMS.find((g) => g.opens.includes(zoneId)) || null;
   // Liga (LEAGUE no gyms.js): os membros em sequência, sem curar entre as lutas. O treinador de cada
   // um pode depender do inicial do jogador ({ inicial: 'TRAINER' }, como o rival) e ter outro time na
   // revanche (depois de ser campeão).
   const LEAGUE = (() => {
     const L = GD.LEAGUE;
-    if (!L || !L.zone || !Array.isArray(L.members) || !L.members.length) return null;
+    if (!L || !L.zone || !Array.isArray(L.members) || !L.members.length)
+      return null;
     const warnL = (msg) => SPECIES_WARNINGS.push(`gyms.js: LEAGUE: ${msg}`);
-    if (!ZONES.some((z) => z.id === L.zone)) warnL(`lugar "${L.zone}" não existe no regions.js`);
+    if (!ZONES.some((z) => z.id === L.zone))
+      warnL(`lugar "${L.zone}" não existe no regions.js`);
     // { team, leader, missing } de um trainer (id do banco) ou de uma lista pronta; missing = espécies
     // que não existem aqui (o time fica desfalcado)
     const side = (src, label, quiet) => {
       const missing = [];
-      const w = (m) => { const sp = m.match(/^espécie "([^"]+)"/); if (sp) missing.push(sp[1]); else warnL(`${label}: ${m}`); };
-      if (Array.isArray(src)) return { team: buildTeam(src, w), leader: null, missing };
-      const tid = String(src).replace(/^TRAINER_/, ''), tr = TRAINERS[tid];
-      if (!tr) { warnL(`${label}: treinador "${tid}" não está no banco`); return null; }
+      const w = (m) => {
+        const sp = m.match(/^espécie "([^"]+)"/);
+        if (sp) missing.push(sp[1]);
+        else warnL(`${label}: ${m}`);
+      };
+      if (Array.isArray(src))
+        return { team: buildTeam(src, w), leader: null, missing };
+      const tid = String(src).replace(/^TRAINER_/, ''),
+        tr = TRAINERS[tid];
+      if (!tr) {
+        warnL(`${label}: treinador "${tid}" não está no banco`);
+        return null;
+      }
       const r = { team: buildTeam(tr.party, w), leader: tr.name, missing };
-      if (missing.length && !quiet) warnL(`${label} (${tid}): espécies que não existem no species.js (ficaram de fora): ${missing.join(', ')}`);
+      if (missing.length && !quiet)
+        warnL(
+          `${label} (${tid}): espécies que não existem no species.js (ficaram de fora): ${missing.join(', ')}`,
+        );
       return r;
     };
     // trainer/rematch: id, lista, ou { inicial: id|lista } (vira um mapa por inicial). Revanche (rematch)
     // só vale com o time completo; com espécie faltando, a revanche repete o time da primeira vez.
     const variants = (src, label, rematch) => {
       if (!src) return null;
-      const entries = typeof src === 'object' && !Array.isArray(src) ? Object.entries(src) : [['*', src]];
-      const out = {}, gaps = new Set();
+      const entries =
+        typeof src === 'object' && !Array.isArray(src)
+          ? Object.entries(src)
+          : [['*', src]];
+      const out = {},
+        gaps = new Set();
       for (const [st, v] of entries) {
         const sp = st === '*' ? '*' : SPECIES[st] ? st : ID_BY_KEY[dbKey(st)];
-        if (!sp) { warnL(`${label}: inicial "${st}" não existe no species.js`); continue; }
+        if (!sp) {
+          warnL(`${label}: inicial "${st}" não existe no species.js`);
+          continue;
+        }
         const r = side(v, st === '*' ? label : `${label}/${st}`, rematch);
         if (!r || !r.team.length) continue;
-        if (rematch && r.missing.length) { r.missing.forEach((x) => gaps.add(x)); continue; }
+        if (rematch && r.missing.length) {
+          r.missing.forEach((x) => gaps.add(x));
+          continue;
+        }
         out[sp] = r;
       }
-      if (gaps.size) warnL(`${label}: a revanche precisa de ${[...gaps].join(', ')} no species.js; até lá, repete o time da primeira vez`);
+      if (gaps.size)
+        warnL(
+          `${label}: a revanche precisa de ${[...gaps].join(', ')} no species.js; até lá, repete o time da primeira vez`,
+        );
       return Object.keys(out).length ? out : null;
     };
-    const members = L.members.map((m, i) => {
-      const tr0 = typeof m.trainer === 'string' && TRAINERS[m.trainer.replace(/^TRAINER_/, '')];
-      const label = m.leader || (tr0 && tr0.name) || m.title || `membro ${i + 1}`;
-      const first = variants(m.trainer || m.team, label);
-      if (!first) { warnL(`${label}: time vazio`); return null; }
-      return {
-        title: m.title || (i === L.members.length - 1 ? 'Campeão' : 'Elite dos Quatro'),
-        leader: m.leader || null, first, again: variants(m.rematch, label, true),
-        intro: m.intro || null, win: m.win || null, lose: m.lose || null,
-      };
-    }).filter(Boolean);
+    const members = L.members
+      .map((m, i) => {
+        const tr0 =
+          typeof m.trainer === 'string' &&
+          TRAINERS[m.trainer.replace(/^TRAINER_/, '')];
+        const label =
+          m.leader || (tr0 && tr0.name) || m.title || `membro ${i + 1}`;
+        const first = variants(m.trainer || m.team, label);
+        if (!first) {
+          warnL(`${label}: time vazio`);
+          return null;
+        }
+        return {
+          title:
+            m.title ||
+            (i === L.members.length - 1 ? 'Campeão' : 'Elite dos Quatro'),
+          leader: m.leader || null,
+          first,
+          again: variants(m.rematch, label, true),
+          intro: m.intro || null,
+          win: m.win || null,
+          lose: m.lose || null,
+        };
+      })
+      .filter(Boolean);
     if (!members.length) return null;
-    const top = Math.max(...members.flatMap((m) => Object.values(m.first).flatMap((v) => v.team.map((x) => x.level))));
+    const top = Math.max(
+      ...members.flatMap((m) =>
+        Object.values(m.first).flatMap((v) => v.team.map((x) => x.level)),
+      ),
+    );
     return {
-      id: 'liga', zone: L.zone, name: L.name || 'Liga', members,
+      id: 'liga',
+      zone: L.zone,
+      name: L.name || 'Liga',
+      members,
       need: L.need != null ? Math.max(0, Number(L.need) || 0) : GYMS.length, // padrão: todas as insígnias
       reward: Number(L.reward) || top * 100,
-      intro: L.intro || null, win: L.win || null,
+      intro: L.intro || null,
+      win: L.win || null,
     };
   })();
-  const leagueAt = (zoneId) => (LEAGUE && LEAGUE.zone === zoneId ? LEAGUE : null);
+  const leagueAt = (zoneId) =>
+    LEAGUE && LEAGUE.zone === zoneId ? LEAGUE : null;
 
-  for (const z of ZONES) if (z.needGym && !gymById(z.needGym)) SPECIES_WARNINGS.push(`regions.js: ${z.id}: unlock.gym "${z.needGym}" não existe no gyms.js`);
+  for (const z of ZONES)
+    if (z.needGym && !gymById(z.needGym))
+      SPECIES_WARNINGS.push(
+        `regions.js: ${z.id}: unlock.gym "${z.needGym}" não existe no gyms.js`,
+      );
 
   // Avisos do species.js (não quebram o jogo, mas algo não vai funcionar como esperado).
   for (const [id, d] of Object.entries(SD.SPECIES)) {
     if (!d.dex) warnSp(id, 'sem ficha da Dex (dex)');
-    if (typeof d.catch !== 'number' || d.catch < 0 || d.catch > 1) warnSp(id, `catch "${d.catch}" deveria ser de 0 a 1`);
+    if (typeof d.catch !== 'number' || d.catch < 0 || d.catch > 1)
+      warnSp(id, `catch "${d.catch}" deveria ser de 0 a 1`);
     if (typeof d.xp !== 'number') warnSp(id, 'sem xp');
     for (const e of SPECIES[id].evolutions) {
       if (!SPECIES[e.to]) warnSp(id, `evolui pra "${e.to}", que não existe`);
-      if (e.item && !SHOP[e.item]) warnSp(id, `item de evolução "${e.item}" não existe na loja (SHOP)`);
-      if (!e.item && e.level == null && !e.temporary && !e.friendship && !e.trade) warnSp(id, `evolução pra "${e.to}" sem level, item, carinho ou troca (nunca acontece)`);
-      if (e.held && !HELD[e.held] && !SHOP[e.held]) warnSp(id, `item segurado "${e.held}" da evolução não existe`);
+      if (e.item && !SHOP[e.item])
+        warnSp(id, `item de evolução "${e.item}" não existe na loja (SHOP)`);
+      if (
+        !e.item &&
+        e.level == null &&
+        !e.temporary &&
+        !e.friendship &&
+        !e.trade
+      )
+        warnSp(
+          id,
+          `evolução pra "${e.to}" sem level, item, carinho ou troca (nunca acontece)`,
+        );
+      if (e.held && !HELD[e.held] && !SHOP[e.held])
+        warnSp(id, `item segurado "${e.held}" da evolução não existe`);
     }
     if (FROM_DB[id].learnset) continue; // golpes do banco: avisados juntos logo abaixo
     const missing = new Set();
-    for (const list of Object.values(RAW_LEARNSET[id] || {})) for (const m of list || []) if (!MOVES[m]) missing.add(m);
-    if (missing.size) warnSp(id, `golpes que não existem no moves.js (ignorados): ${[...missing].join(', ')}`);
+    for (const list of Object.values(RAW_LEARNSET[id] || {}))
+      for (const m of list || []) if (!MOVES[m]) missing.add(m);
+    if (missing.size)
+      warnSp(
+        id,
+        `golpes que não existem no moves.js (ignorados): ${[...missing].join(', ')}`,
+      );
   }
   {
     const miss = {};
-    for (const id of Object.keys(SPECIES)) if (FROM_DB[id].learnset) for (const list of Object.values(RAW_LEARNSET[id])) for (const m of list) if (!MOVES[m]) (miss[m] = miss[m] || new Set()).add(id);
+    for (const id of Object.keys(SPECIES))
+      if (FROM_DB[id].learnset)
+        for (const list of Object.values(RAW_LEARNSET[id]))
+          for (const m of list)
+            if (!MOVES[m]) (miss[m] = miss[m] || new Set()).add(id);
     const list = Object.entries(miss).sort((a, b) => b[1].size - a[1].size);
-    if (list.length) SPECIES_WARNINGS.push(`db: ${list.length} golpe(s) dos golpes por nível não existem no moves.js (ignorados, do mais usado pro menos): ${list.map(([m, set]) => `${m} (${set.size})`).join(', ')}`);
+    if (list.length)
+      SPECIES_WARNINGS.push(
+        `db: ${list.length} golpe(s) dos golpes por nível não existem no moves.js (ignorados, do mais usado pro menos): ${list.map(([m, set]) => `${m} (${set.size})`).join(', ')}`,
+      );
   }
   {
-    const list = Object.entries(MOVE_EFFECT_UNSUPPORTED).sort((a, b) => b[1].length - a[1].length);
-    if (list.length) SPECIES_WARNINGS.push(`db: ${list.reduce((n, [, v]) => n + v.length, 0)} golpe(s) do banco com efeito sem equivalente aqui (viram golpe simples): ${list.map(([e, v]) => `${e} (${v.join(', ')})`).join('; ')}`);
+    const list = Object.entries(MOVE_EFFECT_UNSUPPORTED).sort(
+      (a, b) => b[1].length - a[1].length,
+    );
+    if (list.length)
+      SPECIES_WARNINGS.push(
+        `db: ${list.reduce((n, [, v]) => n + v.length, 0)} golpe(s) do banco com efeito sem equivalente aqui (viram golpe simples): ${list.map(([e, v]) => `${e} (${v.join(', ')})`).join('; ')}`,
+      );
   }
   if (SPECIES_WARNINGS.length && typeof console !== 'undefined')
-    console.warn(`species.js: ${SPECIES_WARNINGS.length} aviso(s)\n- ${SPECIES_WARNINGS.join('\n- ')}`);
+    console.warn(
+      `species.js: ${SPECIES_WARNINGS.length} aviso(s)\n- ${SPECIES_WARNINGS.join('\n- ')}`,
+    );
   const BALLS = Object.keys(SHOP).filter((id) => SHOP[id].ball); // na ordem da loja
   const DEFAULT_BALL = 'poke-ball'; // cápsula básica (save novo, compra automática, padrão)
   // ids antigos das cápsulas (saves de antes da troca de nomes) -> ids novos
@@ -1047,7 +1778,10 @@
     if (!c.met)
       c.met = { how: 'antigo', zone: null, level: c.level, at: Date.now() }; // saves antigos
     if (c.steps === undefined) c.steps = 0;
-    if (c.friendship === undefined) c.friendship = SPECIES[c.species] ? SPECIES[c.species].friendship ?? 70 : 70; // carinho (0–255)
+    if (c.friendship === undefined)
+      c.friendship = SPECIES[c.species]
+        ? (SPECIES[c.species].friendship ?? 70)
+        : 70; // carinho (0–255)
     return c;
   }
 
@@ -1232,7 +1966,11 @@
   /** Baga da Vida: abaixo da metade do HP, recupera uma parte (1× por luta). */
   function checkBerry(b, ev) {
     const c = b.c;
-    if (c.hp > 0 && c.hp <= maxHp(c) / 2 && (canUseOnce(b, 'berryHeal') || canUseOnce(b, 'berryHealHp'))) {
+    if (
+      c.hp > 0 &&
+      c.hp <= maxHp(c) / 2 &&
+      (canUseOnce(b, 'berryHeal') || canUseOnce(b, 'berryHealHp'))
+    ) {
       b.used[c.held] = true;
       const H = heldOf(b);
       const h = Math.min(
@@ -1271,7 +2009,8 @@
       confused: 0, // turnos de confusão
       flinch: false, // recuou neste turno (perde a vez se ainda não agiu)
       trapped: null, // { turns, name } preso (Wrap, Fire Spin...)
-      reflect: 0, lightScreen: 0, // turnos de barreira (metade do dano físico / mágico)
+      reflect: 0,
+      lightScreen: 0, // turnos de barreira (metade do dano físico / mágico)
       enduring: false, // Endure neste turno
       turns: 0, // quantas vezes já agiu (Fake Out só no primeiro)
     };
@@ -1308,11 +2047,45 @@
     let p = m.power;
     const hpR = att.c.hp / maxHp(att.c);
     if (m.byHp === 'high') p = Math.max(1, Math.floor(m.power * hpR)); // Eruption: mais forte com HP cheio
-    if (m.byHp === 'low') p = hpR > 0.688 ? 20 : hpR > 0.354 ? 40 : hpR > 0.208 ? 80 : hpR > 0.104 ? 100 : hpR > 0.042 ? 150 : 200; // Flail
-    if (m.byFriendship) { const f = att.c.friendship ?? 70; p = Math.max(1, Math.floor((m.byFriendship === 'high' ? f : 255 - f) / 2.5)); }
+    if (m.byHp === 'low')
+      p =
+        hpR > 0.688
+          ? 20
+          : hpR > 0.354
+            ? 40
+            : hpR > 0.208
+              ? 80
+              : hpR > 0.104
+                ? 100
+                : hpR > 0.042
+                  ? 150
+                  : 200; // Flail
+    if (m.byFriendship) {
+      const f = att.c.friendship ?? 70;
+      p = Math.max(
+        1,
+        Math.floor((m.byFriendship === 'high' ? f : 255 - f) / 2.5),
+      );
+    }
     if (m.facade && att.c.status) p *= 2;
     if (m.smellingSalt && def.c.status === 'paralisia') p *= 2;
-    if (m.magnitude) { const r = rng(); p = r < 0.05 ? 10 : r < 0.15 ? 30 : r < 0.35 ? 50 : r < 0.65 ? 70 : r < 0.85 ? 90 : r < 0.95 ? 110 : 150; }
+    if (m.magnitude) {
+      const r = rng();
+      p =
+        r < 0.05
+          ? 10
+          : r < 0.15
+            ? 30
+            : r < 0.35
+              ? 50
+              : r < 0.65
+                ? 70
+                : r < 0.85
+                  ? 90
+                  : r < 0.95
+                    ? 110
+                    : 150;
+    }
     if (m.present) p = [40, 80, 120][Math.floor(rng() * 3)];
     return p;
   }
@@ -1335,12 +2108,23 @@
       item *= h.typeBoost.mult;
     if (h.superMult && mult > 1) item *= h.superMult;
     if (h.orb) item *= 1.3;
-    if (m.fixed || m.ohko) { // dano fixo (40, 20, o nível, metade do HP, igualar o HP) ou nocaute em um golpe
-      const fx = m.ohko ? def.c.hp : m.fixed === 'level' ? att.c.level : m.fixed === 'half' ? Math.max(1, Math.floor(def.c.hp / 2)) : m.fixed === 'endeavor' ? def.c.hp - att.c.hp : m.fixed;
+    if (m.fixed || m.ohko) {
+      // dano fixo (40, 20, o nível, metade do HP, igualar o HP) ou nocaute em um golpe
+      const fx = m.ohko
+        ? def.c.hp
+        : m.fixed === 'level'
+          ? att.c.level
+          : m.fixed === 'half'
+            ? Math.max(1, Math.floor(def.c.hp / 2))
+            : m.fixed === 'endeavor'
+              ? def.c.hp - att.c.hp
+              : m.fixed;
       if (fx <= 0) return { amount: 0, crit: false, mult: 0 };
       return { amount: fx, crit: false, mult: mult === 0 ? 0 : 1 };
     }
-    const base = (((2 * att.c.level) / 5 + 2) * movePower(att, def, m, rng) * A) / D / 50 + 2;
+    const base =
+      (((2 * att.c.level) / 5 + 2) * movePower(att, def, m, rng) * A) / D / 50 +
+      2;
     const amount = Math.max(
       1,
       Math.floor(
@@ -1387,7 +2171,10 @@
     if (status === 'congelado') target.frozenTurns = 0;
     ev.push({ kind: 'status', who: target.side, status });
     const cureWhat = heldOf(target).berryCure;
-    if (canUseOnce(target, 'berryCure') && (cureWhat === true || cureWhat === status)) {
+    if (
+      canUseOnce(target, 'berryCure') &&
+      (cureWhat === true || cureWhat === status)
+    ) {
       // Baga Curativa age na hora (berryCure: true = qualquer status; ou o nome de um só)
       target.used[target.c.held] = true;
       target.c.status = null;
@@ -1409,108 +2196,160 @@
    */
   /** Confusão: 2 a 5 turnos. quiet = não avisa quando falha (efeito secundário). */
   function confuse(target, ev, quiet = false) {
-    if (target.confused > 0 || target.c.hp <= 0) { if (!quiet) ev.push({ kind: 'fail', who: target.side }); return false; }
+    if (target.confused > 0 || target.c.hp <= 0) {
+      if (!quiet) ev.push({ kind: 'fail', who: target.side });
+      return false;
+    }
     target.confused = 2 + Math.floor(Math.random() * 4);
     ev.push({ kind: 'confused', who: target.side });
     const cureWhat = heldOf(target).berryCure; // baga que cura confusão (ou qualquer coisa) age na hora
-    if (canUseOnce(target, 'berryCure') && (cureWhat === true || cureWhat === 'confusao')) {
+    if (
+      canUseOnce(target, 'berryCure') &&
+      (cureWhat === true || cureWhat === 'confusao')
+    ) {
       target.used[target.c.held] = true;
       target.confused = 0;
-      ev.push({ kind: 'item', who: target.side, item: target.c.held, what: 'cure', status: 'confusao' });
+      ev.push({
+        kind: 'item',
+        who: target.side,
+        item: target.c.held,
+        what: 'cure',
+        status: 'confusao',
+      });
     }
     return true;
   }
   /** Dano de se machucar na confusão: golpe de poder 40, sem tipo, com o próprio Ataque contra a própria Defesa. */
-  const confusionDamage = (b) => Math.max(1, Math.floor((((2 * b.c.level) / 5 + 2) * 40 * effStat(b, 'atk')) / effStat(b, 'def') / 50 + 2));
+  const confusionDamage = (b) =>
+    Math.max(
+      1,
+      Math.floor(
+        (((2 * b.c.level) / 5 + 2) * 40 * effStat(b, 'atk')) /
+          effStat(b, 'def') /
+          50 +
+          2,
+      ),
+    );
 
   // free = golpe chamado por outro (Metronome): sem as checagens de antes de agir e sem gastar PP.
   function useMove(att, def, id, rng = Math.random, free = false) {
     const ev = [];
     const c = att.c;
     if (!free) {
-    att.turns = (att.turns || 0) + 1;
+      att.turns = (att.turns || 0) + 1;
 
-    if (att.mustRecharge) {
-      // turno perdido depois de um golpe com recarga
-      att.mustRecharge = false;
-      ev.push({ kind: 'cant', who: att.side, why: 'recarga' });
-      return ev;
-    }
-
-    // Status que impedem de agir
-    if (c.status === 'sono') {
-      c.sleep = (c.sleep || 1) - 1;
-      if (c.sleep > 0 && !(MOVES[id] && MOVES[id].needsSleep)) { // Snore: o único que sai dormindo
-        ev.push({ kind: 'cant', who: att.side, why: 'sono' });
+      if (att.mustRecharge) {
+        // turno perdido depois de um golpe com recarga
+        att.mustRecharge = false;
+        ev.push({ kind: 'cant', who: att.side, why: 'recarga' });
         return ev;
       }
-      if (c.sleep <= 0) {
-        c.status = null;
-        ev.push({ kind: 'wake', who: att.side });
-      }
-    }
-    if (c.status === 'paralisia' && rng() < 0.25) {
-      ev.push({ kind: 'cant', who: att.side, why: 'paralisia' });
-      return ev;
-    }
-    // recuou (golpe que faz recuar, de quem agiu antes neste turno)
-    if (att.flinch) {
-      att.flinch = false;
-      ev.push({ kind: 'cant', who: att.side, why: 'recuo' });
-      return ev;
-    }
-    // congelado: não age; 20% de descongelar por turno (ou na hora, com golpe que descongela quem usa)
-    if (c.status === 'congelado') {
-      if (!(MOVES[id] && MOVES[id].thawUser) && rng() >= 0.2) {
-        ev.push({ kind: 'cant', who: att.side, why: 'congelado' });
-        return ev;
-      }
-      c.status = null;
-      ev.push({ kind: 'thaw', who: att.side });
-    }
-    // confusão: metade das vezes se machuca em vez de agir
-    if (att.confused > 0) {
-      att.confused--;
-      if (att.confused === 0) ev.push({ kind: 'unconfused', who: att.side });
-      else {
-        ev.push({ kind: 'confusedTurn', who: att.side });
-        if (rng() < 0.5) {
-          const dmg = Math.min(c.hp, confusionDamage(att));
-          c.hp -= dmg;
-          ev.push({ kind: 'hurtSelf', who: att.side, amount: dmg });
-          if (c.hp <= 0) ev.push({ kind: 'faint', who: att.side });
+
+      // Status que impedem de agir
+      if (c.status === 'sono') {
+        c.sleep = (c.sleep || 1) - 1;
+        if (c.sleep > 0 && !(MOVES[id] && MOVES[id].needsSleep)) {
+          // Snore: o único que sai dormindo
+          ev.push({ kind: 'cant', who: att.side, why: 'sono' });
           return ev;
         }
+        if (c.sleep <= 0) {
+          c.status = null;
+          ev.push({ kind: 'wake', who: att.side });
+        }
       }
-    }
+      if (c.status === 'paralisia' && rng() < 0.25) {
+        ev.push({ kind: 'cant', who: att.side, why: 'paralisia' });
+        return ev;
+      }
+      // recuou (golpe que faz recuar, de quem agiu antes neste turno)
+      if (att.flinch) {
+        att.flinch = false;
+        ev.push({ kind: 'cant', who: att.side, why: 'recuo' });
+        return ev;
+      }
+      // congelado: não age; 20% de descongelar por turno (ou na hora, com golpe que descongela quem usa)
+      if (c.status === 'congelado') {
+        if (!(MOVES[id] && MOVES[id].thawUser) && rng() >= 0.2) {
+          ev.push({ kind: 'cant', who: att.side, why: 'congelado' });
+          return ev;
+        }
+        c.status = null;
+        ev.push({ kind: 'thaw', who: att.side });
+      }
+      // confusão: metade das vezes se machuca em vez de agir
+      if (att.confused > 0) {
+        att.confused--;
+        if (att.confused === 0) ev.push({ kind: 'unconfused', who: att.side });
+        else {
+          ev.push({ kind: 'confusedTurn', who: att.side });
+          if (rng() < 0.5) {
+            const dmg = Math.min(c.hp, confusionDamage(att));
+            c.hp -= dmg;
+            ev.push({ kind: 'hurtSelf', who: att.side, amount: dmg });
+            if (c.hp <= 0) ev.push({ kind: 'faint', who: att.side });
+            return ev;
+          }
+        }
+      }
     } // fim das checagens de antes de agir
 
     // golpe carregado no turno anterior: sai agora, sem gastar PP de novo
     const fromCharge = !!att.charging && att.charging === id && !!MOVES[id];
     att.charging = null;
-    if (!fromCharge && !free && (!MOVES[id] || (id !== 'debater' && !(c.pp[id] > 0)))) id = 'debater';
+    if (
+      !fromCharge &&
+      !free &&
+      (!MOVES[id] || (id !== 'debater' && !(c.pp[id] > 0)))
+    )
+      id = 'debater';
     const m = MOVES[id];
     if (id !== 'debater' && !fromCharge && !free) c.pp[id]--;
     // charge (ex.: um raio de sol): primeiro turno só prepara, o golpe sai no turno seguinte
     if (m.charge && !fromCharge) {
       att.charging = id;
-      ev.push({ kind: 'charge', who: att.side, move: id, text: m.chargeText || null });
+      ev.push({
+        kind: 'charge',
+        who: att.side,
+        move: id,
+        text: m.chargeText || null,
+      });
       return ev;
     }
     ev.push({ kind: 'use', who: att.side, move: id });
 
     // ---- golpes especiais (sem dano direto) ----
-    const failNow = () => { ev.push({ kind: 'fail', who: att.side }); return ev; };
+    const failNow = () => {
+      ev.push({ kind: 'fail', who: att.side });
+      return ev;
+    };
     if (m.firstTurn && att.turns > 1) return failNow(); // Fake Out: só no primeiro turno
     if (m.needsSleep && c.status !== 'sono') return failNow(); // Snore: só dormindo
-    if (m.metronome) { // sorteia um golpe de dano qualquer e usa
-      const pool = Object.keys(MOVES).filter((k) => MOVES[k].power > 0 && !MOVES[k].charge && !MOVES[k].metronome && !MOVES[k].needsSleep && !MOVES[k].firstTurn && !MOVES[k].needsTargetSleep && k !== 'debater');
+    if (m.metronome) {
+      // sorteia um golpe de dano qualquer e usa
+      const pool = Object.keys(MOVES).filter(
+        (k) =>
+          MOVES[k].power > 0 &&
+          !MOVES[k].charge &&
+          !MOVES[k].metronome &&
+          !MOVES[k].needsSleep &&
+          !MOVES[k].firstTurn &&
+          !MOVES[k].needsTargetSleep &&
+          k !== 'debater',
+      );
       const pick = pool[Math.floor(rng() * pool.length)];
       ev.push({ kind: 'metronome', who: att.side, move: pick });
       return ev.concat(useMove(att, def, pick, rng, true));
     }
-    if (m.splash) { ev.push({ kind: 'nothing', who: att.side }); return ev; }
-    if (m.endure) { att.enduring = true; ev.push({ kind: 'endure', who: att.side }); return ev; }
+    if (m.splash) {
+      ev.push({ kind: 'nothing', who: att.side });
+      return ev;
+    }
+    if (m.endure) {
+      att.enduring = true;
+      ev.push({ kind: 'endure', who: att.side });
+      return ev;
+    }
     if (m.screen) {
       if (att[m.screen] > 0) return failNow();
       att[m.screen] = 5;
@@ -1574,9 +2413,13 @@
       return ev;
     }
     if (m.needsTargetSleep && def.c.status !== 'sono') return failNow(); // Dream Eater: só em quem dorme
-    if (!selfTarget && (rng() >= hitChance(att, def, m) || (m.ohko && def.c.level > c.level))) {
+    if (
+      !selfTarget &&
+      (rng() >= hitChance(att, def, m) || (m.ohko && def.c.level > c.level))
+    ) {
       ev.push({ kind: 'miss', who: att.side });
-      if (m.recoilIfMiss && c.hp > 0) { // Jump Kick: errou, se machucou
+      if (m.recoilIfMiss && c.hp > 0) {
+        // Jump Kick: errou, se machucou
         const rc = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) / 8)));
         c.hp -= rc;
         ev.push({ kind: 'recoil', who: att.side, amount: rc });
@@ -1594,7 +2437,10 @@
       }
       let dealt = Math.min(def.c.hp, r.amount);
       let held1 = false; // False Swipe / Endure: segura com 1 de HP
-      if ((m.falseSwipe || def.enduring) && dealt >= def.c.hp) { dealt = Math.max(0, def.c.hp - 1); held1 = true; }
+      if ((m.falseSwipe || def.enduring) && dealt >= def.c.hp) {
+        dealt = Math.max(0, def.c.hp - 1);
+        held1 = true;
+      }
       // Fita de Foco: com HP cheio, segura com 1
       if (
         dealt >= def.c.hp &&
@@ -1617,12 +2463,27 @@
           item: def.c.held,
           what: 'sash',
         });
-      } else if (dealt >= def.c.hp && heldOf(def).focusChance && rng() < heldOf(def).focusChance) {
+      } else if (
+        dealt >= def.c.hp &&
+        heldOf(def).focusChance &&
+        rng() < heldOf(def).focusChance
+      ) {
         // Faixa de foco (focusChance): às vezes aguenta com 1 de HP
         dealt = def.c.hp - 1;
         def.c.hp = 1;
-        ev.push({ kind: 'damage', who: def.side, amount: dealt, crit: r.crit, mult: r.mult });
-        ev.push({ kind: 'item', who: def.side, item: def.c.held, what: 'sash' });
+        ev.push({
+          kind: 'damage',
+          who: def.side,
+          amount: dealt,
+          crit: r.crit,
+          mult: r.mult,
+        });
+        ev.push({
+          kind: 'item',
+          who: def.side,
+          item: def.c.held,
+          what: 'sash',
+        });
       } else {
         def.c.hp -= dealt;
         ev.push({
@@ -1672,14 +2533,39 @@
         if (e.confuse) confuse(def, ev, true);
         if (e.flinch) def.flinch = true; // só faz efeito se o alvo ainda não agiu neste turno
       }
-      if (def.c.status === 'congelado' && m.type === 'fogo' && dealt > 0 && def.c.hp > 0) { def.c.status = null; ev.push({ kind: 'thaw', who: def.side }); }
-      if (m.trap && def.c.hp > 0 && !def.trapped) { def.trapped = { turns: 2 + Math.floor(rng() * 4), name: m.name }; ev.push({ kind: 'trap', who: def.side, move: id }); }
-      if (m.triAttack && def.c.hp > 0 && rng() < m.triAttack) applyStatus(def, ['queimadura', 'congelado', 'paralisia'][Math.floor(rng() * 3)], m, ev, true);
-      if (m.rapidSpin && (att.trapped || att.seeded)) { att.trapped = null; att.seeded = 0; ev.push({ kind: 'spin', who: att.side }); }
-      if (m.selfConfuse && !att.confused && c.hp > 0 && rng() < 0.5) confuse(att, ev, true);
+      if (
+        def.c.status === 'congelado' &&
+        m.type === 'fogo' &&
+        dealt > 0 &&
+        def.c.hp > 0
+      ) {
+        def.c.status = null;
+        ev.push({ kind: 'thaw', who: def.side });
+      }
+      if (m.trap && def.c.hp > 0 && !def.trapped) {
+        def.trapped = { turns: 2 + Math.floor(rng() * 4), name: m.name };
+        ev.push({ kind: 'trap', who: def.side, move: id });
+      }
+      if (m.triAttack && def.c.hp > 0 && rng() < m.triAttack)
+        applyStatus(
+          def,
+          ['queimadura', 'congelado', 'paralisia'][Math.floor(rng() * 3)],
+          m,
+          ev,
+          true,
+        );
+      if (m.rapidSpin && (att.trapped || att.seeded)) {
+        att.trapped = null;
+        att.seeded = 0;
+        ev.push({ kind: 'spin', who: att.side });
+      }
+      if (m.selfConfuse && !att.confused && c.hp > 0 && rng() < 0.5)
+        confuse(att, ev, true);
     } else {
-      if (m.seed) { // semente: o alvo perde um pouco de HP no fim de cada turno e quem usou recupera
-        if (def.seeded || typesOf(def.c).includes('planta')) ev.push({ kind: 'fail', who: def.side });
+      if (m.seed) {
+        // semente: o alvo perde um pouco de HP no fim de cada turno e quem usou recupera
+        if (def.seeded || typesOf(def.c).includes('planta'))
+          ev.push({ kind: 'fail', who: def.side });
         else {
           def.seeded = m.seed === true ? 1 / 8 : m.seed;
           ev.push({ kind: 'seed', who: def.side });
@@ -1707,7 +2593,8 @@
       }
     }
 
-    if (m.selfKO && c.hp > 0) { // autodestruir (Explosion, Memento): quem usa desmaia
+    if (m.selfKO && c.hp > 0) {
+      // autodestruir (Explosion, Memento): quem usa desmaia
       ev.push({ kind: 'recoil', who: att.side, amount: c.hp });
       c.hp = 0;
     }
@@ -1723,22 +2610,43 @@
     b.protecting = false;
     b.flinch = false;
     b.enduring = false;
-    for (const sc of ['reflect', 'lightScreen']) if (b[sc] > 0 && --b[sc] === 0) ev.push({ kind: 'screenEnd', who: b.side, screen: sc });
+    for (const sc of ['reflect', 'lightScreen'])
+      if (b[sc] > 0 && --b[sc] === 0)
+        ev.push({ kind: 'screenEnd', who: b.side, screen: sc });
     if (c.hp <= 0) return ev;
-    if (b.trapped) { // preso: perde 1/16 do HP por turno
+    if (b.trapped) {
+      // preso: perde 1/16 do HP por turno
       const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) / 16)));
       c.hp -= amount;
-      ev.push({ kind: 'trapDamage', who: b.side, amount, name: b.trapped.name });
-      if (--b.trapped.turns <= 0) { ev.push({ kind: 'trapEnd', who: b.side, name: b.trapped.name }); b.trapped = null; }
-      if (c.hp <= 0) { ev.push({ kind: 'faint', who: b.side }); return ev; }
+      ev.push({
+        kind: 'trapDamage',
+        who: b.side,
+        amount,
+        name: b.trapped.name,
+      });
+      if (--b.trapped.turns <= 0) {
+        ev.push({ kind: 'trapEnd', who: b.side, name: b.trapped.name });
+        b.trapped = null;
+      }
+      if (c.hp <= 0) {
+        ev.push({ kind: 'faint', who: b.side });
+        return ev;
+      }
     }
-    if (b.seeded && foe && foe.c.hp > 0) { // semente suga quem foi semeado e cura quem semeou
-      const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) * b.seeded)));
+    if (b.seeded && foe && foe.c.hp > 0) {
+      // semente suga quem foi semeado e cura quem semeou
+      const amount = Math.min(
+        c.hp,
+        Math.max(1, Math.floor(maxHp(c) * b.seeded)),
+      );
       c.hp -= amount;
       const healed = Math.min(maxHp(foe.c) - foe.c.hp, amount);
       foe.c.hp += healed;
       ev.push({ kind: 'seedDrain', who: b.side, by: foe.side, amount, healed });
-      if (c.hp <= 0) { ev.push({ kind: 'faint', who: b.side }); return ev; }
+      if (c.hp <= 0) {
+        ev.push({ kind: 'faint', who: b.side });
+        return ev;
+      }
     }
     const frac =
       c.status === 'queimadura' ? 1 / 16 : c.status === 'veneno' ? 1 / 8 : 0;
@@ -1808,9 +2716,15 @@
         if (m.recharge) score *= 0.7;
         if (m.charge) score *= 0.6;
         if (m.selfKO) score = hpR < 0.25 ? score : score * 0.1; // só no fim
-        if (m.ohko) score = foe.c.level <= c.level ? 60 * ((m.acc ?? 100) / 100) : 0;
+        if (m.ohko)
+          score = foe.c.level <= c.level ? 60 * ((m.acc ?? 100) / 100) : 0;
         if (m.fixed) score = 40;
-        if ((m.needsSleep && self.c.status !== 'sono') || (m.firstTurn && self.turns > 0) || (m.needsTargetSleep && foe.c.status !== 'sono')) score = 0;
+        if (
+          (m.needsSleep && self.c.status !== 'sono') ||
+          (m.firstTurn && self.turns > 0) ||
+          (m.needsTargetSleep && foe.c.status !== 'sono')
+        )
+          score = 0;
         if (m.trap && !foe.trapped) score *= 1.1;
         if (m.falseSwipe) score *= 0.8;
       } else if (m.effect?.confuse) {
@@ -1886,21 +2800,34 @@
     if (e.zone && !zoneMatches(ctx.zone, e.zone)) return false;
     if (e.time && (e.time === 'noite') !== isNight(ctx.now)) return false;
     if (e.friendship && (c.friendship || 0) < e.friendship) return false; // carinho
-    if (e.stat) { // comparação de atributos: 'atk>def', 'atk<def', 'atk=def'
+    if (e.stat) {
+      // comparação de atributos: 'atk>def', 'atk<def', 'atk=def'
       const m = String(e.stat).match(/^(\w+)\s*([<>=])\s*(\w+)$/);
       if (m) {
-        const st = stats(c), a = st[m[1]], b = st[m[3]];
-        if (!(m[2] === '>' ? a > b : m[2] === '<' ? a < b : a === b)) return false;
+        const st = stats(c),
+          a = st[m[1]],
+          b = st[m[3]];
+        if (!(m[2] === '>' ? a > b : m[2] === '<' ? a < b : a === b))
+          return false;
       }
     }
-    if (e.split != null) { // "personalidade": metade dos bichos vai pra um lado, metade pro outro
-      const h = [...String(c.uid)].reduce((x, ch) => (x * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    if (e.split != null) {
+      // "personalidade": metade dos bichos vai pra um lado, metade pro outro
+      const h = [...String(c.uid)].reduce(
+        (x, ch) => (x * 31 + ch.charCodeAt(0)) >>> 0,
+        7,
+      );
       if (h % 2 !== Number(e.split)) return false;
     }
     return true;
   }
   /** Evolução que acontece subindo de nível: por nível, ou por carinho (sem item, sem troca). */
-  const isLevelEvo = (c, e) => !e.item && !e.trade && !e.temporary && ((e.level != null && c.level >= e.level) || (e.level == null && e.friendship));
+  const isLevelEvo = (c, e) =>
+    !e.item &&
+    !e.trade &&
+    !e.temporary &&
+    ((e.level != null && c.level >= e.level) ||
+      (e.level == null && e.friendship));
 
   /** Evolução por nível que vale agora (ou null). */
   function levelEvolution(c, ctx) {
@@ -1957,7 +2884,9 @@
   function availableEvolutions(c, ctx = {}) {
     return SPECIES[c.species].evolutions.filter(
       (e) =>
-        (e.temporary ? !e.item && e.level != null && c.level >= e.level && ctx.inBattle : isLevelEvo(c, e)) &&
+        (e.temporary
+          ? !e.item && e.level != null && c.level >= e.level && ctx.inBattle
+          : isLevelEvo(c, e)) &&
         SPECIES[e.to] &&
         evoConditions(c, e, ctx),
     );
@@ -2020,15 +2949,33 @@
   /** Texto curto do efeito de um item de uso (med). */
   function medText(fx) {
     const p = [];
-    if (fx.revive) p.push(`revive com ${fx.revive >= 1 ? 'todo o' : 'metade do'} HP${fx.all ? ' (todos)' : ''}`);
-    if (fx.heal) p.push(fx.heal === 'full' ? 'cura todo o HP' : `cura ${fx.heal} de HP`);
-    if (fx.cure) p.push(fx.cure === 'all' ? 'cura qualquer status' : `cura ${STATUS_LABEL_PT[fx.cure] || fx.cure}`);
-    if (fx.pp) p.push(`${fx.pp === 'full' ? 'recupera todo o' : `+${fx.pp}`} PP ${fx.ppAll ? 'de todos os golpes' : 'do golpe mais gasto'}`);
+    if (fx.revive)
+      p.push(
+        `revive com ${fx.revive >= 1 ? 'todo o' : 'metade do'} HP${fx.all ? ' (todos)' : ''}`,
+      );
+    if (fx.heal)
+      p.push(fx.heal === 'full' ? 'cura todo o HP' : `cura ${fx.heal} de HP`);
+    if (fx.cure)
+      p.push(
+        fx.cure === 'all'
+          ? 'cura qualquer status'
+          : `cura ${STATUS_LABEL_PT[fx.cure] || fx.cure}`,
+      );
+    if (fx.pp)
+      p.push(
+        `${fx.pp === 'full' ? 'recupera todo o' : `+${fx.pp}`} PP ${fx.ppAll ? 'de todos os golpes' : 'do golpe mais gasto'}`,
+      );
     if (fx.level) p.push(`sobe ${fx.level} nível`);
     if (fx.effort) p.push(`+1 de esforço em ${fx.effort.toUpperCase()}`);
     return p.join(' · ') || 'sem efeito';
   }
-  const STATUS_LABEL_PT = { veneno: 'veneno', paralisia: 'paralisia', queimadura: 'queimadura', sono: 'sono', congelado: 'congelamento' };
+  const STATUS_LABEL_PT = {
+    veneno: 'veneno',
+    paralisia: 'paralisia',
+    queimadura: 'queimadura',
+    sono: 'sono',
+    congelado: 'congelamento',
+  };
   /** Esse item de uso faz alguma coisa nesse bicho agora? */
   function medUseful(c, fx) {
     if (!c || !fx) return false;
@@ -2036,15 +2983,20 @@
     if (fx.revive) return fainted;
     if (fainted) return false;
     if (fx.heal && c.hp < maxHp(c)) return true;
-    if (fx.cure && c.status && (fx.cure === 'all' || fx.cure === c.status)) return true;
+    if (fx.cure && c.status && (fx.cure === 'all' || fx.cure === c.status))
+      return true;
     if (fx.pp && c.moves.some((m) => (c.pp[m] ?? 0) < MOVES[m].pp)) return true;
     if (fx.level && c.level < 100) return true;
-    if (fx.effort) { ensureGenes(c); return c.effort[fx.effort] < EFFORT_MAX; }
+    if (fx.effort) {
+      ensureGenes(c);
+      return c.effort[fx.effort] < EFFORT_MAX;
+    }
     return false;
   }
   /** Usa um item de uso (remédio, éter, doce, vitamina) num bicho. Devolve { text, events } ou null. */
   function useItem(state, c, item) {
-    const it = SHOP[item], fx = it && it.med;
+    const it = SHOP[item],
+      fx = it && it.med;
     if (!fx || !(state.items[item] > 0)) return null;
     const targets = fx.all ? [...state.team] : [c];
     if (!targets.some((t) => medUseful(t, fx))) return null;
@@ -2052,13 +3004,34 @@
     for (const t of targets) {
       if (!medUseful(t, fx)) continue;
       if (fx.revive) t.hp = Math.max(1, Math.floor(maxHp(t) * fx.revive));
-      if (fx.heal) t.hp = fx.heal === 'full' ? maxHp(t) : Math.min(maxHp(t), t.hp + fx.heal);
-      if (fx.cure && t.status && (fx.cure === 'all' || fx.cure === t.status)) { t.status = null; t.sleep = 0; }
-      if (fx.pp) {
-        const list = fx.ppAll ? t.moves : [t.moves.reduce((a, b) => ((t.pp[a] ?? 0) / MOVES[a].pp <= (t.pp[b] ?? 0) / MOVES[b].pp ? a : b))];
-        for (const m of list) t.pp[m] = fx.pp === 'full' ? MOVES[m].pp : Math.min(MOVES[m].pp, (t.pp[m] ?? 0) + fx.pp);
+      if (fx.heal)
+        t.hp =
+          fx.heal === 'full' ? maxHp(t) : Math.min(maxHp(t), t.hp + fx.heal);
+      if (fx.cure && t.status && (fx.cure === 'all' || fx.cure === t.status)) {
+        t.status = null;
+        t.sleep = 0;
       }
-      if (fx.effort) { const before = maxHp(t); t.effort[fx.effort]++; if (fx.effort === 'hp') t.hp += maxHp(t) - before; }
+      if (fx.pp) {
+        const list = fx.ppAll
+          ? t.moves
+          : [
+              t.moves.reduce((a, b) =>
+                (t.pp[a] ?? 0) / MOVES[a].pp <= (t.pp[b] ?? 0) / MOVES[b].pp
+                  ? a
+                  : b,
+              ),
+            ];
+        for (const m of list)
+          t.pp[m] =
+            fx.pp === 'full'
+              ? MOVES[m].pp
+              : Math.min(MOVES[m].pp, (t.pp[m] ?? 0) + fx.pp);
+      }
+      if (fx.effort) {
+        const before = maxHp(t);
+        t.effort[fx.effort]++;
+        if (fx.effort === 'hp') t.hp += maxHp(t) - before;
+      }
       if (fx.level) events = events.concat(rareCandy(state, t));
     }
     state.items[item]--;
@@ -2099,7 +3072,9 @@
   const evoItemTargets = (item) =>
     SPECIES_ORDER.flatMap((from) =>
       SPECIES[from].evolutions
-        .filter((e) => e.item === item || (e.trade && SHOP[item] && SHOP[item].trade))
+        .filter(
+          (e) => e.item === item || (e.trade && SHOP[item] && SHOP[item].trade),
+        )
         .map((e) => ({ from, to: e.to, level: e.level })),
     );
 
@@ -2118,14 +3093,18 @@
     if (e.time) parts.push(e.time === 'noite' ? 'de noite' : 'de dia');
     if (e.friendship) parts.push('muito carinho');
     if (e.trade) parts.push(SHOP.cabo_ligacao.name);
-    if (e.stat) parts.push(String(e.stat).replace('atk', 'Atq').replace('def', 'Def'));
+    if (e.stat)
+      parts.push(String(e.stat).replace('atk', 'Atq').replace('def', 'Def'));
     return parts.join(' · ');
   }
 
   /** Carinho: soma (com o bônus do item segurado, ex.: Soothe Bell) até 255. */
   function gainFriendship(c, n) {
     const mult = (c.held && HELD[c.held] && HELD[c.held].friendMult) || 1;
-    c.friendship = Math.max(0, Math.min(255, (c.friendship ?? 70) + Math.round(n * mult)));
+    c.friendship = Math.max(
+      0,
+      Math.min(255, (c.friendship ?? 70) + Math.round(n * mult)),
+    );
   }
 
   /** Dá XP e devolve os eventos (subiu de nível, evoluiu). Mexe em `c`. ctx = { zone } pras evoluções. */
@@ -2141,8 +3120,10 @@
       events.push({ type: 'levelup', level: c.level });
       gainFriendship(c, (c.friendship || 0) < 100 ? 5 : 3);
       const evo = levelEvolution(c, ctx);
-      if (evo && ctx.autoEvolve !== false && ctx.deferEvolve) { // a faixa evolui depois, com a animação
-        if (!events.some((x) => x.type === 'evolveLater')) events.push({ type: 'evolveLater', from: c.species, to: evo.to });
+      if (evo && ctx.autoEvolve !== false && ctx.deferEvolve) {
+        // a faixa evolui depois, com a animação
+        if (!events.some((x) => x.type === 'evolveLater'))
+          events.push({ type: 'evolveLater', from: c.species, to: evo.to });
       } else if (evo && ctx.autoEvolve !== false)
         events.push(...evolve(c, evo, autoReplace)); // já aprende os golpes da forma nova até aqui
       else if (evo) events.push({ type: 'canEvolve', to: evo.to }); // evolução manual: só avisa
@@ -2164,13 +3145,22 @@
     let events = [];
     let left = std;
     while (left > 0 && c.level < 100) {
-      const need = xpToNext(c.level), frac = (need - c.xp) / need; // fração do nível que falta
+      const need = xpToNext(c.level),
+        frac = (need - c.xp) / need; // fração do nível que falta
       const stdNeed = frac * stdToNext(c.level);
-      if (left >= stdNeed) { // fecha o nível (gainXp sobe, aprende golpe e evolui)
+      if (left >= stdNeed) {
+        // fecha o nível (gainXp sobe, aprende golpe e evolui)
         events = events.concat(gainXp(c, need - c.xp, autoReplace, ctx));
         left -= stdNeed;
       } else {
-        events = events.concat(gainXp(c, Math.max(1, Math.round((left / stdToNext(c.level)) * need)), autoReplace, ctx));
+        events = events.concat(
+          gainXp(
+            c,
+            Math.max(1, Math.round((left / stdToNext(c.level)) * need)),
+            autoReplace,
+            ctx,
+          ),
+        );
         left = 0;
       }
     }
@@ -2225,10 +3215,12 @@
     if (!zoneById(state.zone) || regionOf(zoneById(state.zone)).locked)
       state.zone = START_ZONE;
     migrateBalls(state); // ids antigos das cápsulas
-    for (const [id, it] of Object.entries(SHOP)) if (it.alias && state.items && state.items[id]) { // pedra daqui -> a do banco
-      state.items[it.alias] = (state.items[it.alias] || 0) + state.items[id];
-      delete state.items[id];
-    }
+    for (const [id, it] of Object.entries(SHOP))
+      if (it.alias && state.items && state.items[id]) {
+        // pedra daqui -> a do banco
+        state.items[it.alias] = (state.items[it.alias] || 0) + state.items[id];
+        delete state.items[id];
+      }
     revertTemporary(state); // fechou o jogo no meio da luta com uma mega: volta ao normal
     return removed;
   }
@@ -2281,7 +3273,8 @@
 
   // ---------- Insígnias ----------
   const hasBadge = (state, gymId) => !!(state.badges && state.badges[gymId]);
-  const badgeCount = (state) => GYMS.filter((g) => hasBadge(state, g.id)).length;
+  const badgeCount = (state) =>
+    GYMS.filter((g) => hasBadge(state, g.id)).length;
   /** O que falta pra abrir o lugar: [{ kind: 'level'|'badges'|'gym', ... }] (vazio = aberto). */
   function zoneNeeds(state, z) {
     if (z.id === START_ZONE) return [];
@@ -2289,9 +3282,14 @@
     const lvl = lead ? lead.level : 1;
     const out = [];
     if (lvl < z.unlock) out.push({ kind: 'level', level: z.unlock });
-    if (z.needBadges && badgeCount(state) < z.needBadges) out.push({ kind: 'badges', badges: z.needBadges });
-    const gyms = [gymById(z.needGym), gymOpening(z.id)].filter((g, i, a) => g && a.indexOf(g) === i);
-    for (const g of gyms) if (!hasBadge(state, g.id)) out.push({ kind: 'gym', gym: g.id, badge: g.badge, leader: g.leader });
+    if (z.needBadges && badgeCount(state) < z.needBadges)
+      out.push({ kind: 'badges', badges: z.needBadges });
+    const gyms = [gymById(z.needGym), gymOpening(z.id)].filter(
+      (g, i, a) => g && a.indexOf(g) === i,
+    );
+    for (const g of gyms)
+      if (!hasBadge(state, g.id))
+        out.push({ kind: 'gym', gym: g.id, badge: g.badge, leader: g.leader });
     return out;
   }
   /** Texto do cadeado: curto ('NV 12', '2 insígnias', o líder que falta vencer) ou longo (frase pro painel). */
@@ -2299,16 +3297,28 @@
     const n = zoneNeeds(state, z);
     if (!n.length) return '';
     if (!long) {
-      const g = n.find((x) => x.kind === 'gym'), b = n.find((x) => x.kind === 'badges'), l = n.find((x) => x.kind === 'level');
-      return g ? g.leader : b ? `${b.badges} insígnia${b.badges > 1 ? 's' : ''}` : `NV ${l.level}`;
+      const g = n.find((x) => x.kind === 'gym'),
+        b = n.find((x) => x.kind === 'badges'),
+        l = n.find((x) => x.kind === 'level');
+      return g
+        ? g.leader
+        : b
+          ? `${b.badges} insígnia${b.badges > 1 ? 's' : ''}`
+          : `NV ${l.level}`;
     }
-    const parts = n.map((x) => (x.kind === 'level' ? `o líder chegar no nível ${x.level}`
-      : x.kind === 'badges' ? `você tiver ${x.badges} insígnia${x.badges > 1 ? 's' : ''}`
-      : `você ganhar a ${x.badge} (${x.leader})`));
+    const parts = n.map((x) =>
+      x.kind === 'level'
+        ? `o líder chegar no nível ${x.level}`
+        : x.kind === 'badges'
+          ? `você tiver ${x.badges} insígnia${x.badges > 1 ? 's' : ''}`
+          : `você ganhar a ${x.badge} (${x.leader})`,
+    );
     return `Abre quando ${parts.join(' e ')}.`;
   }
   function unlockedZones(state) {
-    return ZONES.filter((z) => !regionOf(z).locked && !zoneNeeds(state, z).length);
+    return ZONES.filter(
+      (z) => !regionOf(z).locked && !zoneNeeds(state, z).length,
+    );
   }
 
   /** Time do líder pra luta: criaturas novas (sem brilho), com os golpes/item/IVs do banco quando tem. */
@@ -2317,10 +3327,13 @@
       const c = createCreature(m.species, m.level, rng);
       c.shiny = false;
       c.trainer = true;
-      if (m.iv != null) { // decomp: 0–255 vale pra todos os atributos
+      if (m.iv != null) {
+        // decomp: 0–255 vale pra todos os atributos
         const iv = Math.round((clamp(m.iv, 0, 255) * 31) / 255);
         c.ivs = Object.fromEntries(STAT_KEYS.map((k) => [k, iv]));
-        c.effort = Object.fromEntries(STAT_KEYS.map((k) => [k, effortFromIv(iv)]));
+        c.effort = Object.fromEntries(
+          STAT_KEYS.map((k) => [k, effortFromIv(iv)]),
+        );
       }
       if (m.moves) {
         c.moves = m.moves.slice(0, 4);
@@ -2340,7 +3353,9 @@
   /** Inicial que o jogador escolheu (a forma básica), pra escolher o time do rival. */
   function starterOf(state) {
     if (state.starter && SPECIES[state.starter]) return state.starter;
-    const c = [...state.team, ...state.box].find((x) => x.met && x.met.how === 'inicial');
+    const c = [...state.team, ...state.box].find(
+      (x) => x.met && x.met.how === 'inicial',
+    );
     let sp = c ? c.species : null;
     for (let i = 0; sp && !STARTERS.includes(sp) && i < 5; i++) sp = prevOf(sp);
     return sp && STARTERS.includes(sp) ? sp : null;
@@ -2350,7 +3365,8 @@
   function leagueBlock(state) {
     if (!LEAGUE) return 'Não tem Liga';
     const n = badgeCount(state);
-    if (n < LEAGUE.need) return `A ${LEAGUE.name} só recebe quem tem ${LEAGUE.need} insígnias (você tem ${n})`;
+    if (n < LEAGUE.need)
+      return `A ${LEAGUE.name} só recebe quem tem ${LEAGUE.need} insígnias (você tem ${n})`;
     return '';
   }
   /**
@@ -2359,21 +3375,46 @@
    */
   function leagueRoster(state) {
     if (!LEAGUE) return [];
-    const st = starterOf(state), again = isChampion(state);
+    const st = starterOf(state),
+      again = isChampion(state);
     return LEAGUE.members.map((m) => {
       const pool = (again && m.again) || m.first;
       const v = pool[st] || pool['*'] || Object.values(pool)[0];
-      return { title: m.title, leader: m.leader || v.leader || m.title, team: v.team, intro: m.intro, win: m.win, lose: m.lose };
+      return {
+        title: m.title,
+        leader: m.leader || v.leader || m.title,
+        team: v.team,
+        intro: m.intro,
+        win: m.win,
+        lose: m.lose,
+      };
     });
   }
-  const leagueStages = (state, rng = Math.random) => leagueRoster(state).map((r) => ({ ...r, team: gymTeam({ team: r.team }, rng) }));
+  const leagueStages = (state, rng = Math.random) =>
+    leagueRoster(state).map((r) => ({
+      ...r,
+      team: gymTeam({ team: r.team }, rng),
+    }));
   /** Venceu todo mundo: Hall da Fama (a equipe de agora), moedas e o título. */
   function winLeague(state) {
     const first = !isChampion(state);
-    state.league = { wins: (state.league ? state.league.wins : 0) + 1, first: (state.league && state.league.first) || Date.now() };
+    state.league = {
+      wins: (state.league ? state.league.wins : 0) + 1,
+      first: (state.league && state.league.first) || Date.now(),
+    };
     const coins = first ? LEAGUE.reward : Math.round(LEAGUE.reward / 2);
     state.coins += coins;
-    state.hallOfFame = [...(state.hallOfFame || []), { at: Date.now(), team: state.team.map((c) => ({ species: c.species, level: c.level, shiny: !!c.shiny })) }].slice(-20);
+    state.hallOfFame = [
+      ...(state.hallOfFame || []),
+      {
+        at: Date.now(),
+        team: state.team.map((c) => ({
+          species: c.species,
+          level: c.level,
+          shiny: !!c.shiny,
+        })),
+      },
+    ].slice(-20);
     state.stats.leagueWins = (state.stats.leagueWins || 0) + 1;
     return { first, coins, wins: state.league.wins };
   }
@@ -2383,7 +3424,8 @@
     if (!g) return 'Ginásio não existe';
     if (hasBadge(state, g.id) && !g.rematch) return `Você já tem a ${g.badge}`;
     const have = badgeCount(state) - (hasBadge(state, g.id) ? 1 : 0);
-    if (have < g.need) return `O ginásio só abre pra quem tem ${g.need} insígnia${g.need > 1 ? 's' : ''} (você tem ${have})`;
+    if (have < g.need)
+      return `O ginásio só abre pra quem tem ${g.need} insígnia${g.need > 1 ? 's' : ''} (você tem ${have})`;
     return '';
   }
   function winGym(state, gymId) {
@@ -2391,13 +3433,21 @@
     if (!g) return null;
     const before = new Set(unlockedZones(state).map((z) => z.id));
     const first = !hasBadge(state, g.id);
-    state.badges = { ...(state.badges || {}), [g.id]: state.badges?.[g.id] || Date.now() };
+    state.badges = {
+      ...(state.badges || {}),
+      [g.id]: state.badges?.[g.id] || Date.now(),
+    };
     const coins = first ? g.reward : Math.round(g.reward / 4);
     state.coins += coins;
     let tm = null;
-    if (g.tm && !hasTm(state, g.tm)) { state.tms = { ...(state.tms || {}), [g.tm]: true }; tm = g.tm; }
+    if (g.tm && !hasTm(state, g.tm)) {
+      state.tms = { ...(state.tms || {}), [g.tm]: true };
+      tm = g.tm;
+    }
     state.stats.gymWins = (state.stats.gymWins || 0) + 1;
-    const opened = unlockedZones(state).filter((z) => !before.has(z.id)).map((z) => z.id);
+    const opened = unlockedZones(state)
+      .filter((z) => !before.has(z.id))
+      .map((z) => z.id);
     return { first, coins, tm, opened };
   }
 
@@ -2441,7 +3491,8 @@
   function rollFish(state, liquid = 'agua', rng = Math.random) {
     const zone = zoneById(state.zone) || FIRST_WILD;
     let pool = {};
-    if (liquid !== 'lava' && zone.fishPool) for (const [id, w] of Object.entries(zone.fishPool)) pool[id] = w; // pesca do banco
+    if (liquid !== 'lava' && zone.fishPool)
+      for (const [id, w] of Object.entries(zone.fishPool)) pool[id] = w; // pesca do banco
     for (const [id, d] of Object.entries(SD.SPECIES)) {
       const w = d.fishing && (d.fishing[zone.id] ?? d.fishing[zone.biome]);
       if (w > 0) pool[id] = (pool[id] || 0) + w;
@@ -2459,7 +3510,10 @@
     if (!Object.keys(pool).length)
       pool = Object.keys(zone.pool).length ? zone.pool : FIRST_WILD.pool;
     const species = weighted(rng, pool);
-    const flv = (zone.fishLevels && zone.fishLevels[species]) || (zone.wildLevels && zone.wildLevels[species]) || zone.levels;
+    const flv =
+      (zone.fishLevels && zone.fishLevels[species]) ||
+      (zone.wildLevels && zone.wildLevels[species]) ||
+      zone.levels;
     const wild = createCreature(species, randInt(rng, flv[0], flv[1]), rng);
     wild.fished = liquid; // Lure/Dive Ball
     state.dex.seen[species] = true;
@@ -2493,16 +3547,24 @@
     const give = opts.manual ? gainStdXp : gainXp;
     const later = [];
     const deferOf = (c) => (evs) => {
-      for (const e of evs) if (e.type === 'evolveLater') later.push({ uid: c.uid, from: e.from, to: e.to });
+      for (const e of evs)
+        if (e.type === 'evolveLater')
+          later.push({ uid: c.uid, from: e.from, to: e.to });
       return evs;
     };
     // bicho de treinador (líder): 1,5× de EXP, como no original; as moedas vêm no fim (winGym)
-    const xp = Math.floor(xpReward(wild) * (opts.trainer ? 1.5 : 1)) * (st.debug ? st.xpMult : 1); // multiplicador do modo debug
+    const xp =
+      Math.floor(xpReward(wild) * (opts.trainer ? 1.5 : 1)) *
+      (st.debug ? st.xpMult : 1); // multiplicador do modo debug
     let coins = opts.trainer ? 0 : coinReward(wild, rng);
     const lead = getLead(state);
     const auto = state.settings.autoMoves !== false;
     const xpOf = (c) => (c.held && HELD[c.held].xpMult) || 1; // Ovo da Sorte
-    const ctx = { zone: state.zone, autoEvolve: st.autoEvolve !== false, deferEvolve: !!opts.deferEvolve };
+    const ctx = {
+      zone: state.zone,
+      autoEvolve: st.autoEvolve !== false,
+      deferEvolve: !!opts.deferEvolve,
+    };
     const markEvolved = (evs) =>
       evs.forEach((e) => {
         if (e.type === 'evolve') {
@@ -2517,7 +3579,9 @@
     markEvolved(events);
     for (const c of state.team) {
       if (c !== lead)
-        markEvolved(deferOf(c)(give(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx)));
+        markEvolved(
+          deferOf(c)(give(c, Math.ceil(xp * 0.3 * xpOf(c)), auto, ctx)),
+        );
     }
     const coinMult = (lead && lead.held && HELD[lead.held].coinMult) || 1; // Moeda da Sorte
     coins *= coinMult;
@@ -2539,14 +3603,23 @@
       state.items[drop] = (state.items[drop] || 0) + 1;
     }
     const tm = opts.trainer ? null : rollTmDrop(state, rng);
-    if (later.length) state.pendingEvo = [...(state.pendingEvo || []).filter((p) => !later.some((l) => l.uid === p.uid)), ...later];
+    if (later.length)
+      state.pendingEvo = [
+        ...(state.pendingEvo || []).filter(
+          (p) => !later.some((l) => l.uid === p.uid),
+        ),
+        ...later,
+      ];
     return { xp, coins, events, drop, tm, later };
   }
 
   function buy(state, item, qty = 1) {
     const it = SHOP[item] || HELD[item];
     if (!it || qty < 1 || it.price == null) return false;
-    if (it.key) { if (state.items[item] > 0) return false; qty = 1; } // item-chave: um só
+    if (it.key) {
+      if (state.items[item] > 0) return false;
+      qty = 1;
+    } // item-chave: um só
     const cost = it.price * qty;
     if (state.coins < cost) return false;
     state.coins -= cost;
@@ -2555,10 +3628,19 @@
   }
 
   // ---------- Categorias (bolsos da mochila e seções da loja) ----------
-  const ITEM_CATS = { capsulas: 'CÁPSULAS', remedios: 'REMÉDIOS', frutas: 'FRUTAS', evolucao: 'EVOLUÇÃO', esforco: 'ESFORÇO', segurar: 'SEGURAR', chave: 'ITENS-CHAVE' };
+  const ITEM_CATS = {
+    capsulas: 'CÁPSULAS',
+    remedios: 'REMÉDIOS',
+    frutas: 'FRUTAS',
+    evolucao: 'EVOLUÇÃO',
+    esforco: 'ESFORÇO',
+    segurar: 'SEGURAR',
+    chave: 'ITENS-CHAVE',
+  };
   /** Bolso de um item: frutas pelo bolso do banco (BERRY_POUCH) ou pelo nome (berry/baga). */
   function itemCategory(id) {
-    const it = SHOP[id], h = HELD[id];
+    const it = SHOP[id],
+      h = HELD[id];
     const pocket = (it && it.pocket) || (h && h.pocket) || '';
     if (it && it.key) return 'chave';
     if (it && it.ball) return 'capsulas';
@@ -2778,7 +3860,10 @@
 
   // ---------- Modo de luta ----------
   // 'auto' = o líder escolhe os golpes sozinho | 'turno' = a luta para na sua vez e você escolhe
-  const BATTLE_MODES = { auto: 'Automática (o líder escolhe os golpes)', turno: 'Por turnos (você escolhe cada ação)' };
+  const BATTLE_MODES = {
+    auto: 'Automática (o líder escolhe os golpes)',
+    turno: 'Por turnos (você escolhe cada ação)',
+  };
   function toggleBattle(state) {
     const st = ensureSettings(state);
     st.battleMode = st.battleMode === 'turno' ? 'auto' : 'turno';
@@ -2790,7 +3875,8 @@
    * (velocidade do líder × 128 / velocidade do selvagem + 30 por tentativa anterior) / 256.
    */
   function fleeChance(bl, bw, tries = 0) {
-    const a = effStat(bl, 'spd'), b = effStat(bw, 'spd');
+    const a = effStat(bl, 'spd'),
+      b = effStat(bw, 'spd');
     if (a >= b || b <= 0) return 1;
     return clamp((Math.floor((a * 128) / b) + 30 * tries) / 256, 0, 1);
   }
@@ -2959,20 +4045,32 @@
    * Devolve { ok, msg, swapped, leadChanged }.
    */
   function placeCreature(state, uid, to, index = Infinity) {
-    const ti = state.team.findIndex((c) => c.uid === uid), bi = state.box.findIndex((c) => c.uid === uid);
+    const ti = state.team.findIndex((c) => c.uid === uid),
+      bi = state.box.findIndex((c) => c.uid === uid);
     if (ti < 0 && bi < 0) return { ok: false, msg: 'Bicho não encontrado' };
     const lead0 = state.lead;
-    const fixLead = () => { if (!state.team.some((c) => c.uid === state.lead)) state.lead = state.team[0].uid; };
+    const fixLead = () => {
+      if (!state.team.some((c) => c.uid === state.lead))
+        state.lead = state.team[0].uid;
+    };
     if (to === 'box') {
       if (bi >= 0) return { ok: false };
-      if (state.team.length <= 1) return { ok: false, msg: 'Precisa ter alguém na equipe' };
+      if (state.team.length <= 1)
+        return { ok: false, msg: 'Precisa ter alguém na equipe' };
       const [c] = state.team.splice(ti, 1);
       state.box.push(c);
       fixLead();
       return { ok: true, leadChanged: state.lead !== lead0 };
     }
-    const at = Math.max(0, Math.min(Number.isFinite(index) ? index : state.team.length, TEAM_MAX - 1));
-    if (ti >= 0) { // reordenar
+    const at = Math.max(
+      0,
+      Math.min(
+        Number.isFinite(index) ? index : state.team.length,
+        TEAM_MAX - 1,
+      ),
+    );
+    if (ti >= 0) {
+      // reordenar
       const [c] = state.team.splice(ti, 1);
       state.team.splice(Math.min(at, state.team.length), 0, c);
       return { ok: true, leadChanged: false };
@@ -3119,7 +4217,10 @@
     revertTemporary,
     BALLS,
     encountersFor,
-    dexOf: (id) => ({ ...((SD.SPECIES[id] && SD.SPECIES[id].dex) || {}), ...(((dbOf(id) || {}).dex) || {}) }),
+    dexOf: (id) => ({
+      ...((SD.SPECIES[id] && SD.SPECIES[id].dex) || {}),
+      ...((dbOf(id) || {}).dex || {}),
+    }),
     useItem,
     medText,
     medUseful,

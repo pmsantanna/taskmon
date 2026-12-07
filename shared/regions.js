@@ -241,12 +241,23 @@
     },
 
     {
+      id: 'mt-ember',
+      name: 'Mt. Ember',
+      region: 'kanto',
+      kind: 'caverna',
+      at: [33, 4],
+      unlock: 15,
+      levels: [14, 24],
+      pool: {},
+      label: 'up',
+    },
+
+    {
       id: 'viridian-forest',
       name: 'Viridian Forest',
       region: 'kanto',
       kind: 'caverna',
       at: [39, 8.5],
-      unlock: 15,
       levels: [14, 24],
       pool: { weedle: 20, caterpie: 20, pidgey: 10, rattata: 10, pikachu: 5 },
       label: 'right',
