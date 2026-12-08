@@ -22,7 +22,7 @@
 //   id       identificador único (é o que fica no save; não troque depois de jogar)
 //   name     nome no mapa
 //   region   id da região
-//   kind     'cidade' (quadrado, SEM bichos selvagens) | 'rota' | 'caverna' | 'agua' | 'lugar' (círculos)
+//   kind     'cidade' (quadrado, SEM bichos selvagens) | 'rota' | 'caverna' | 'floresta' | 'agua' | 'lugar' (círculos)
 //   at       [coluna, linha] na grade do mundo (pode ir longe: 0–100...). Liga o modo debug pra ver os números.
 //   path     (no lugar de at, pra rotas) [[col, lin], [col, lin], ...]: a rota vira um caminho de um ponto
 //            a outro, cada trecho reto (vários pontos = curvas). Clicável em todo o comprimento, nome no meio.
@@ -32,7 +32,7 @@
 //            O caminho vai reto na horizontal e depois na vertical (um L). Basta pôr a ligação num dos lados.
 //            { to: 'id', bend: 'v' } = vertical primeiro; { to: 'id', via: [[col, lin], ...] } = passa pelos
 //            pontos do via (cada trecho reto). Veja a Região 3 (Exemplos) lá embaixo: tem um de cada.
-//   biome    visual da faixa e eventos do caminho: 'campina' | 'lago' | 'caverna' | 'vulcao' | 'cidade'
+//   biome    visual da faixa e eventos do caminho: 'campina' | 'lago' | 'caverna' | 'floresta' | 'vulcao' | 'cidade'
 //            (padrão pelo kind: cidade -> cidade, caverna -> caverna, agua -> lago, o resto -> campina)
 //   unlock   nível do líder pra liberar a viagem (padrão 1), ou { level, badges, gym, item }: nível, nº de
 //            insígnias, a insígnia de um ginásio e/ou um item-chave na mochila (ex.: item: 'ss_ticket')
@@ -299,7 +299,7 @@
       id: 'viridian-forest',
       name: 'Viridian Forest',
       region: 'kanto',
-      kind: 'caverna',
+      kind: 'floresta',
       at: [39, 8.5],
       levels: [14, 24],
       pool: { weedle: 20, caterpie: 20, pidgey: 10, rattata: 10, pikachu: 5 },

@@ -832,11 +832,17 @@
         },
       ],
     };
-  const BIOME_OF_KIND = { cidade: 'cidade', caverna: 'caverna', agua: 'lago' };
+  const BIOME_OF_KIND = {
+    cidade: 'cidade',
+    caverna: 'caverna',
+    floresta: 'floresta',
+    agua: 'lago',
+  };
   const BIOME_LABEL = {
     campina: 'campo',
     lago: 'água',
     caverna: 'caverna',
+    floresta: 'floresta',
     vulcao: 'vulcão',
     cidade: 'cidade',
   };

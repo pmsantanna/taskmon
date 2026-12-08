@@ -55,6 +55,16 @@
         { kind: 'item', hidden: true, chance: 0.25, loot: [['pedra_trovao', 0.4], ['pedra_lua', 0.4], ['ima', 0.5], ['pedra_dura', 0.6], ['esforco3', 1], ['ultra-ball', 1], ['coins', 2]] },
       ],
     },
+    floresta: { // mata fechada: árvores de sobra, mato alto e cogumelos; bichos-de-mato nos itens
+      back: { props: [['tree', 5], ['bush', 2]], count: [3, 5] },
+      behind: { props: [['tallgrass', 3], ['mushroom', 2], ['bush', 1]], count: [2, 4] },
+      front: { props: [['tallgrass', 3], ['mushroom', 1], ['flowers', 1]], count: [2, 4] },
+      events: [
+        { kind: 'pond', liquid: 'agua', chance: 0.12, loot: [['poke-ball', 2], ['net-ball', 2], ['lure-ball', 1], ['coins', 3]] },
+        { kind: 'item', chance: 0.3, loot: [['poke-ball', 4], ['net-ball', 2], ['great-ball', 1], ['coins', 3], ['esforco1', 2], ['baga_cura', 1.5]] },
+        { kind: 'item', hidden: true, chance: 0.2, loot: [['pedra_folha', 0.6], ['semente_viva', 0.8], ['great-ball', 2], ['ultra-ball', 0.4], ['esforco2', 1], ['coins', 2]] },
+      ],
+    },
     cidade: {
       back: { props: [['house', 3], ['tree', 1], ['fence', 1], ['lamp', 1]], count: [2, 3] },
       behind: { props: [['sign', 1], ['flowers', 2], ['bush', 1]], count: [1, 2] },

@@ -1163,6 +1163,12 @@
       pedra: ['#d0d4dc', '#9aa0b0', '#646a80'],
       fundo: ['#6a6478', '#544e64', '#403a52'],
     },
+    floresta: { // mata fechada: verdes mais escuros e frios
+      grama: ['#8cc870', '#5ea458', '#3e8048', '#2a5e3c', '#173a2a'],
+      terra: ['#a88458', '#7c5c3e', '#5a4232', '#3e2e2a', '#241a20'],
+      pedra: ['#a8b4b0', '#707e80', '#46525a'],
+      fundo: ['#3e6a4c', '#2c5440', '#1e3e32'],
+    },
     cidade: { // grama aparada e chão de terra batida/calçamento
       grama: ['#c8f088', '#98d860', '#68b848', '#4a9440', '#2c5a3a'],
       terra: ['#d8c8a8', '#b4a084', '#8a7866', '#64564e', '#403634'],
@@ -1228,12 +1234,29 @@
     const gs = gr && (gr.cfg.scale || 2);
     groundTop = !gr ? GROUND_Y : snap(gr.cfg.feet != null ? FEET - gr.cfg.feet * gs : 200 - gr.img.height * gs);
     backBase = gr ? groundTop + 10 : GROUND_Y + 12; // tile: as 4 linhas de cima são tufos, a base pisa logo abaixo
-    // o fundo encosta no topo do chão (as linhas de cima do tile, tufos do horizonte, ficam por cima dele)
-    if (bg) { const sc = bg.cfg.scale || 40 / bg.img.height; tiled(bg.img, bg.img.width * sc, bg.img.height * sc, sim.scroll * (bg.cfg.speed ?? 0.4), groundTop + 8 - bg.img.height * sc); }
-    else tiled(zoneTexture(TEX.arbustos, bio), 128, 40, sim.scroll * 0.4, groundTop - 34);
-    drawProps('back'); // árvores, cercas, estalagmites... (o chão cobre a base delas)
+    const hz = horizonAtlas(gr);
+    if (hz) { // elementos do horizonte (horizonte/<nome>.png): substituem os arbustos e os enfeites do fundo
+      if (hz.wall) { ctx.fillStyle = hz.wall.cor; ctx.fillRect(0, groundTop + 8 - hz.wall.h * 2, groundW, hz.wall.h * 2); }
+      for (const layer of HZ_LAYERS) drawHorizon(hz, layer);
+    } else {
+      // o fundo encosta no topo do chão (as linhas de cima do tile, tufos do horizonte, ficam por cima dele)
+      if (bg) { const sc = bg.cfg.scale || 40 / bg.img.height; tiled(bg.img, bg.img.width * sc, bg.img.height * sc, sim.scroll * (bg.cfg.speed ?? 0.4), groundTop + 8 - bg.img.height * sc); }
+      else tiled(zoneTexture(TEX.arbustos, bio), 128, 40, sim.scroll * 0.4, groundTop - 34);
+      drawProps('back'); // árvores, cercas, estalagmites... (o chão cobre a base delas)
+    }
     if (gr) {
-      tiled(gr.img, gr.img.width * gs, gr.img.height * gs, sim.scroll * (gr.cfg.speed ?? 1), groundTop);
+      const im = gr.cfg.tint ? tinted(gr.img, gr.cfg.tint) : gr.img;
+      const w = gr.img.width * gs, sp = gr.cfg.speed ?? 1;
+      // "faixas": [[linhas, velocidade], ...] = parallax dentro do chão (de trás pra frente)
+      const bands = Array.isArray(gr.cfg.faixas) ? gr.cfg.faixas : [[gr.img.height, 1]];
+      let sy = 0;
+      for (const [h, speed] of bands) {
+        if (sy >= gr.img.height) break;
+        const hh = Math.min(h, gr.img.height - sy);
+        tiled(im, w, hh * gs, sim.scroll * sp * speed, groundTop + sy * gs, sy, hh);
+        sy += hh;
+      }
+      if (gr.cfg.sombras) drawCanopyShade(Number(gr.cfg.sombras) || 0.35, gs);
       return;
     }
     tiled(zoneTexture(TEX.chao, bio), 128, 64, sim.scroll, GROUND_Y);
@@ -1250,6 +1273,128 @@
     const bio = G.biomeOf(state.zone);
     if (A.tile([state.zone, bio], 'ground')) return;
     tiled(zoneTexture(TEX.chao, bio), 128, 8, sim.scroll, FEET - 6, 0, 4);
+  }
+
+  // ---------- Horizonte (horizonte/<nome>.png + recortes no sprites.json) ----------
+  // Não é tile: o caminho é dividido em células e cada célula sorteia (ou não) um elemento do atlas, com
+  // deslocamento e espelho próprios. O sorteio sai do índice da célula + lugar, então o mesmo trecho mostra
+  // sempre a mesma coisa e nunca repete o mesmo elemento duas vezes seguidas. Três camadas, de trás pra
+  // frente: longe (colinas na névoa), perto (árvores, pedras, ruínas) e sebe (cerca-viva que cobre a base).
+  // O chão vem depois: os tufos do topo dele cobrem a base dos elementos e eles parecem plantados.
+  const HZ_LAYERS = ['longe', 'perto', 'sebe'];
+  // célula (px de arte), chance de vazio, deslocamento máx., velocidade, linha da base (px de arte, no
+  // grid do tile de chão com o topo em 58), seed. "camadas" no sprites.json troca qualquer um.
+  const HZ_CFG = {
+    longe: { celula: 110, vazio: 0.05, jitter: 24, speed: 0.4, base: 62, seed: 202 },
+    perto: { celula: 74, vazio: 0.12, jitter: 16, speed: 0.7, base: 63, seed: 101 },
+    sebe: { celula: 46, vazio: 0.22, jitter: 10, speed: 0.7, base: 63, seed: 303 },
+  };
+  const hzCache = new Map();
+  /** Atlas do horizonte do lugar: horizonte/<zona>.png, o "horizonte" do tile de chão, ou o do bioma. */
+  function horizonAtlas(gr) {
+    const bio = G.biomeOf(state.zone);
+    const h = A.horizon && A.horizon([state.zone, gr && gr.cfg.horizonte, bio]);
+    if (!h || !h.img.complete || !h.img.naturalWidth) return null;
+    const key = `${h.key}:${A.version}`;
+    if (hzCache.has(key)) return hzCache.get(key);
+    const c = h.cfg, frames = {};
+    for (const [n, f] of Object.entries(c.frames || {})) {
+      const [x, y, w, hh] = Array.isArray(f) ? f : [f.x, f.y, f.w, f.h];
+      if (w > 0 && hh > 0) frames[n] = { x, y, w, h: hh };
+    }
+    const layers = {};
+    for (const L of HZ_LAYERS) {
+      const list = (c[L] || []).map((e) => (Array.isArray(e) ? { n: e[0], peso: e[1] ?? 1 } : { n: e.n, peso: e.peso ?? 1 })).filter((e) => frames[e.n] && e.peso > 0);
+      if (!list.length) continue;
+      const tint = typeof c.tint === 'string' ? c.tint : c.tint && c.tint[L];
+      layers[L] = { list, tot: list.reduce((a, e) => a + e.peso, 0), cfg: { ...HZ_CFG[L], ...((c.camadas || {})[L] || {}) }, img: tint ? tinted(h.img, tint) : h.img };
+    }
+    // "fundo": { "cor": "#rrggbb", "altura": px de arte } = parede chapada atrás das camadas (mata fechada)
+    const wall = c.fundo && c.fundo.cor ? { cor: c.fundo.cor, h: Number(c.fundo.altura) || 20 } : null;
+    const out = Object.keys(layers).length ? { frames, layers, wall } : null;
+    hzCache.clear(); hzCache.set(key, out);
+    return out;
+  }
+  function mulberry32(a) {
+    return () => {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const zoneHash = (z) => [...String(z)].reduce((h, ch) => (Math.imul(h, 31) + ch.charCodeAt(0)) | 0, 7);
+  /** Elemento da célula i (ou null): { k, jit, flip }, nunca igual ao da célula anterior. */
+  function hzPick(L, i, salt) {
+    const pick = (j) => {
+      const rn = mulberry32(j * 7919 + L.cfg.seed + salt);
+      if (rn() < L.cfg.vazio) return null;
+      let v = rn() * L.tot, k = 0;
+      for (; k < L.list.length - 1; k++) { v -= L.list[k].peso; if (v < 0) break; }
+      return { k, jit: Math.trunc((rn() - 0.5) * 2 * L.cfg.jitter), flip: rn() < 0.5 };
+    };
+    const p = pick(i);
+    if (!p) return null;
+    const prev = pick(i - 1);
+    if (prev && prev.k === p.k && L.list.length > 1) p.k = (p.k + 1) % L.list.length;
+    return p;
+  }
+  function drawHorizon(hz, layer) {
+    const L = hz.layers[layer];
+    if (!L) return;
+    const P = 2, cfg = L.cfg, salt = zoneHash(state.zone);
+    const off = Math.round((sim.scroll / P) * cfg.speed), viewW = groundW / P;
+    const i0 = Math.floor((off - 200) / cfg.celula), i1 = Math.floor((off + viewW + 40) / cfg.celula);
+    const base = groundTop / P + (cfg.base - 58); // linha da base em px de arte
+    for (let i = i0; i <= i1; i++) {
+      const s = hzPick(L, i, salt);
+      if (!s) continue;
+      const name = L.list[s.k].n, f = hz.frames[name];
+      const x = (i * cfg.celula + s.jit - off) * P, y = (base - f.h + 1) * P, w = f.w * P, h = f.h * P;
+      if (x > groundW || x + w < 0) continue;
+      if (s.flip && !/^(muro|arco|colunata)/.test(name)) { // muros e arcos têm luz de um lado só
+        ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1);
+        ctx.drawImage(L.img, f.x, f.y, f.w, f.h, 0, 0, w, h);
+        ctx.restore();
+      } else ctx.drawImage(L.img, f.x, f.y, f.w, f.h, x, y, w, h);
+    }
+  }
+  const tintCache = new Map();
+  /** A imagem multiplicada por uma cor (#rrggbb), cacheada: o verde escuro da floresta, por exemplo. */
+  function tinted(img, color) {
+    if (!img.complete || !img.naturalWidth) return img;
+    const key = `${img.src}|${color}|${A.version}`;
+    if (tintCache.has(key)) return tintCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(img, 0, 0); // devolve a transparência
+    if (tintCache.size > 40) tintCache.clear();
+    tintCache.set(key, c);
+    return c;
+  }
+  /**
+   * Sombras da copa ("sombras" no tile de chão, 0-1): a faixa escura que a mata projeta no começo do chão
+   * e manchas de sombra e de luz que rolam com o chão, em pixel art (linhas de 2 px).
+   */
+  function drawCanopyShade(k, gs) {
+    const top = groundTop + 4 * gs; // começo da superfície (abaixo dos tufos)
+    ctx.fillStyle = `rgba(8,28,16,${(0.55 * k).toFixed(3)})`; ctx.fillRect(0, top, groundW, 6);
+    ctx.fillStyle = `rgba(8,28,16,${(0.32 * k).toFixed(3)})`; ctx.fillRect(0, top + 6, groundW, 6);
+    ctx.fillStyle = `rgba(8,28,16,${(0.16 * k).toFixed(3)})`; ctx.fillRect(0, top + 12, groundW, 4);
+    const CELL = 96, off = sim.scroll, salt = zoneHash(state.zone);
+    for (let i = Math.floor((off - 160) / CELL); i <= Math.floor((off + groundW + 160) / CELL); i++) {
+      const r = mulberry32(i * 2654435761 + salt);
+      const cx = snap(i * CELL + r() * CELL - off), cy = snap(top + 16 + r() * 30);
+      const rx = snap(24 + r() * 40), ry = snap(4 + r() * 4);
+      if (r() < 0.7) pixelEllipse(cx, cy, rx, ry, `rgba(8,28,16,${(0.38 * k).toFixed(3)})`);
+      if (r() < 0.45) { // raio de sol furando a copa
+        const lx = snap(cx + (r() - 0.5) * CELL), ly = snap(top + 18 + r() * 26);
+        pixelEllipse(lx, ly, snap(10 + r() * 12), 4, `rgba(255,250,200,${(0.22 * k).toFixed(3)})`);
+      }
+    }
   }
 
   // ---------- Mundo procedural (shared/world.js) ----------

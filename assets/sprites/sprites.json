@@ -4,12 +4,51 @@
   "creatures/charmeleon.png": { "frames": 1, "fps": 16 },
   "creatures/charizard.png": { "size": 1.3 },
   "ui/fly.png": { "frames": 5, "fps": 10, "facing": "left", "dive": 0, "flap": [1, 2, 3, 4], "mount": [31, 32] },
-  "tiles/campina_ground.png": { "feet": 19 },
-  "tiles/cidade_ground.png": { "feet": 19 },
-  "tiles/caverna_ground.png": { "feet": 19 },
-  "tiles/viridian-forest_ground.png": { "feet": 19 },
-  "tiles/safari-zone_ground.png": { "feet": 19 },
-  "tiles/cinnabar_ground.png": { "feet": 19 },
-  "tiles/seafoam-islands_ground.png": { "feet": 19 },
-  "tiles/mt-ember_ground.png": { "feet": 19 }
+  "tiles/campina_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
+  "tiles/cidade_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
+  "tiles/caverna_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
+  "tiles/safari-zone_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "deserto" },
+  "tiles/cinnabar_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
+  "tiles/seafoam-islands_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "neve" },
+  "tiles/mt-ember_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "outono" },
+  "tiles/floresta_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "tint": "#88a680", "sombras": 0.8 },
+  "horizonte/campina.png": {
+    "frames": { "arvore_1": [0, 0, 36, 36], "arvore_2": [37, 0, 30, 32], "arvore_grande": [68, 0, 52, 40], "pedras_1": [121, 0, 40, 16], "pedras_2": [162, 0, 24, 10], "sebe_24": [187, 0, 24, 9], "sebe_36": [212, 0, 36, 11], "sebe_52": [0, 41, 52, 12], "sebe_70": [53, 41, 70, 13], "sebe_96": [124, 41, 96, 12], "colina_150_longe": [0, 55, 150, 22], "colina_110_longe": [0, 78, 110, 16], "colina_190_longe": [0, 95, 190, 26] },
+    "longe": [["colina_150_longe", 3], ["colina_110_longe", 3], ["colina_190_longe", 3]],
+    "perto": [["arvore_1", 4], ["arvore_2", 4], ["arvore_grande", 3], ["pedras_1", 3], ["pedras_2", 3]],
+    "sebe": [["sebe_24", 3], ["sebe_36", 3], ["sebe_52", 3], ["sebe_70", 2], ["sebe_96", 2]]
+  },
+  "horizonte/caverna.png": {
+    "frames": { "colunata": [0, 0, 74, 34], "muro_1": [75, 0, 60, 26], "muro_2": [136, 0, 44, 18], "arco": [181, 0, 46, 36], "coluna_caida": [0, 37, 34, 9], "lapide": [35, 37, 11, 14], "pedras_1": [47, 37, 40, 16], "sebe_24": [88, 37, 24, 9], "sebe_36": [113, 37, 36, 11], "sebe_52": [150, 37, 52, 12], "sebe_70": [0, 54, 70, 13], "sebe_96": [71, 54, 96, 12], "colina_150_longe": [0, 68, 150, 22], "colina_110_longe": [0, 91, 110, 16], "colina_190_longe": [0, 108, 190, 26], "muro_1_longe": [191, 108, 60, 26], "colunata_longe": [0, 135, 74, 34] },
+    "longe": [["colina_150_longe", 3], ["colina_110_longe", 3], ["colina_190_longe", 3], ["muro_1_longe", 2], ["colunata_longe", 2]],
+    "perto": [["colunata", 3], ["muro_1", 3], ["muro_2", 3], ["arco", 2], ["coluna_caida", 2], ["lapide", 2], ["pedras_1", 3]],
+    "sebe": [["sebe_24", 3], ["sebe_36", 3], ["sebe_52", 3], ["sebe_70", 2], ["sebe_96", 2]]
+  },
+  "horizonte/deserto.png": {
+    "frames": { "mesa_1": [0, 0, 84, 26], "mesa_2": [85, 0, 58, 18], "pedras_1": [144, 0, 46, 18], "pedras_2": [191, 0, 24, 10], "cactos": [216, 0, 24, 22], "sebe_24": [0, 27, 24, 9], "sebe_36": [25, 27, 36, 11], "sebe_52": [62, 27, 52, 12], "sebe_70": [115, 27, 70, 13], "sebe_96": [0, 41, 96, 12], "colina_150_longe": [97, 41, 150, 22], "colina_110_longe": [0, 64, 110, 16], "colina_190_longe": [0, 81, 190, 26], "mesa_1_longe": [0, 108, 84, 26] },
+    "longe": [["colina_150_longe", 3], ["colina_110_longe", 3], ["colina_190_longe", 3], ["mesa_1_longe", 3]],
+    "perto": [["mesa_1", 3], ["mesa_2", 3], ["pedras_1", 3], ["pedras_2", 3], ["cactos", 3]],
+    "sebe": [["sebe_24", 3], ["sebe_36", 3], ["sebe_52", 3], ["sebe_70", 2], ["sebe_96", 2]]
+  },
+  "horizonte/neve.png": {
+    "frames": { "pinheiros": [0, 0, 42, 38], "pinheiros_2": [43, 0, 42, 30], "pedras_1": [86, 0, 40, 16], "pedras_2": [127, 0, 24, 10], "sebe_24": [152, 0, 24, 9], "sebe_36": [177, 0, 36, 11], "sebe_52": [0, 39, 52, 12], "sebe_70": [53, 39, 70, 13], "sebe_96": [124, 39, 96, 12], "colina_150_longe": [0, 53, 150, 22], "colina_110_longe": [0, 76, 110, 16], "colina_190_longe": [0, 93, 190, 26] },
+    "longe": [["colina_150_longe", 3], ["colina_110_longe", 3], ["colina_190_longe", 3]],
+    "perto": [["pinheiros", 4], ["pinheiros_2", 3], ["pedras_1", 3], ["pedras_2", 3]],
+    "sebe": [["sebe_24", 3], ["sebe_36", 3], ["sebe_52", 3], ["sebe_70", 2], ["sebe_96", 2]]
+  },
+  "horizonte/outono.png": {
+    "frames": { "arvore_1": [0, 0, 36, 36], "arvore_2": [37, 0, 30, 32], "arvore_grande": [68, 0, 52, 40], "pedras_1": [121, 0, 40, 16], "pedras_2": [162, 0, 24, 10], "sebe_24": [187, 0, 24, 9], "sebe_36": [212, 0, 36, 11], "sebe_52": [0, 41, 52, 12], "sebe_70": [53, 41, 70, 13], "sebe_96": [124, 41, 96, 12], "colina_150_longe": [0, 55, 150, 22], "colina_110_longe": [0, 78, 110, 16], "colina_190_longe": [0, 95, 190, 26] },
+    "longe": [["colina_150_longe", 3], ["colina_110_longe", 3], ["colina_190_longe", 3]],
+    "perto": [["arvore_1", 4], ["arvore_2", 4], ["arvore_grande", 3], ["pedras_1", 3], ["pedras_2", 3]],
+    "sebe": [["sebe_24", 3], ["sebe_36", 3], ["sebe_52", 3], ["sebe_70", 2], ["sebe_96", 2]]
+  },
+  "horizonte/floresta.png": {
+    "frames": { "arvore_1": [0, 0, 36, 36], "arvore_2": [37, 0, 30, 32], "arvore_grande": [68, 0, 52, 40], "pedras_1": [121, 0, 40, 16], "pedras_2": [162, 0, 24, 10], "sebe_24": [187, 0, 24, 9], "sebe_36": [212, 0, 36, 11], "sebe_52": [0, 41, 52, 12], "sebe_70": [53, 41, 70, 13], "sebe_96": [124, 41, 96, 12], "colina_150_longe": [0, 55, 150, 22], "colina_110_longe": [0, 78, 110, 16], "colina_190_longe": [0, 95, 190, 26] },
+    "longe": [["arvore_grande", 3], ["arvore_1", 4], ["arvore_2", 4]],
+    "perto": [["arvore_grande", 3], ["arvore_1", 4], ["arvore_2", 4], ["pedras_1", 1]],
+    "sebe": [["sebe_52", 3], ["sebe_70", 3], ["sebe_96", 3], ["sebe_36", 2]],
+    "tint": { "longe": "#2a4632", "perto": "#527a54", "sebe": "#42684a" },
+    "fundo": { "cor": "#1a3424", "altura": 26 },
+    "camadas": { "longe": { "celula": 34, "vazio": 0, "jitter": 8, "base": 61 }, "perto": { "celula": 44, "vazio": 0.04 }, "sebe": { "celula": 32, "vazio": 0 } }
+  }
 }

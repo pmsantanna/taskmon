@@ -392,8 +392,8 @@
   // região é um retângulo do mapa. O seletor de cima dá zoom numa região (ou mostra o mundo todo).
   // Ligações viram caminhos (horizontal e depois vertical). Cidade = quadrado.
   const MAP_W = 438, MAP_H = 350;
-  const KIND_LABEL = { cidade: 'Cidade', rota: 'Rota', caverna: 'Caverna', agua: 'Água', lugar: 'Lugar' };
-  const KIND_COLOR = { cidade: '#c0402e', rota: '#6f9a4a', caverna: '#8a7a6a', agua: '#3a8ad0', lugar: '#e0a040' };
+  const KIND_LABEL = { cidade: 'Cidade', rota: 'Rota', caverna: 'Caverna', floresta: 'Floresta', agua: 'Água', lugar: 'Lugar' };
+  const KIND_COLOR = { cidade: '#c0402e', rota: '#6f9a4a', caverna: '#8a7a6a', floresta: '#3e7a44', agua: '#3a8ad0', lugar: '#e0a040' };
   /** Dificuldade pelo nível máximo dos selvagens. */
   function diffOf(z) {
     if (!G.hasWild(z) && z.kind !== 'cidade') return z.legend ? ['LENDÁRIO', '#c89a30'] : ['SEM SELVAGENS', '#8a9098']; // ex.: a ilha do Mew

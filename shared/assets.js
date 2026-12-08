@@ -8,6 +8,7 @@
 //   items/<item>.png               capsula, super
 //   tiles/<zona>_ground.png        chão que repete sem fim (ou default_ground.png)
 //   tiles/<zona>_bg.png            fundo com parallax (ou default_bg.png)
+//   horizonte/<nome>.png           atlas de elementos do horizonte (árvores, pedras...), recortes no sprites.json
 //   ui/card.png, ui/button.png     molduras 9-slice do painel
 //   ui/background.png              textura que repete no fundo do painel
 //   ui/coin.png, ui/capsule.png    ícones
@@ -255,6 +256,15 @@
     return null;
   }
 
+  /** Atlas do horizonte (horizonte/<nome>.png), com os recortes no sprites.json. Primeiro nome que existir. */
+  function horizon(ids) {
+    for (const id of (Array.isArray(ids) ? ids : [ids]).filter(Boolean)) {
+      const name = `horizonte/${String(id).toLowerCase()}.png`;
+      if (files[name]) return { img: files[name], cfg: cfgOf(name), key: name };
+    }
+    return null;
+  }
+
   /**
    * Repete a imagem na horizontal, rolando com `offset`. Cobre de x0 até x1.
    * Retorna a altura desenhada.
@@ -410,7 +420,7 @@
 
   root.Assets = {
     load, onChange, get version() { return version; },
-    creature, item, badge, fx, tile, ui, prop, image, has, list, cfgOf,
+    creature, item, badge, fx, tile, horizon, ui, prop, image, has, list, cfgOf,
     PALETTES, setPalette, get palette() { return palette; }, get paletteId() { return paletteId; },
     frameAt, drawSheet, drawTiled, drawNine, sheetUrl, silhouetteUrl,
   };

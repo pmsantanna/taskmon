@@ -42,10 +42,15 @@ tiles\<zona>_ground.png         Chão que repete SEM FIM na horizontal e rola en
                                 Os tiles prontos (128x42) estão em _exemplos\chao\.
 tiles\<zona>_bg.png             Faixa atrás das criaturas (arbustos, morros), com
                                 parallax (rola na metade da velocidade). 40 px de altura.
+horizonte\<nome>.png           Atlas de elementos do horizonte (árvores, pedras, ruínas),
+                                em 3 camadas: longe, perto e sebe. Os recortes e as listas
+                                ficam no sprites.json (veja os horizonte/*.png de lá). Nome:
+                                a zona, o "horizonte" do tile de chão ou o bioma. Originais
+                                em _exemplos\horizonte\.
 tiles\default_ground.png / default_bg.png
                                 Usados nas zonas que não têm tile próprio.
 
-  Zonas: campina, lago, caverna, vulcao
+  Zonas: campina, lago, caverna, floresta, vulcao
 
 ui\capsule.png                  Ícone de cápsula (faixa e painéis).
 
@@ -85,6 +90,11 @@ Um JSON nesta pasta, com o caminho do arquivo como chave:
   speed     velocidade de rolagem (chão 1, fundo 0.35)
   feet      chão: linha do PNG (contando de cima) que fica embaixo dos pés da equipe.
             Sem ele o chão fica colado na base da faixa. Os tiles de _exemplos\chao\ usam 19.
+  faixas    chão: [[linhas, velocidade], ...] de cima pra baixo = parallax dentro do chão
+  tint      chão/horizonte: cor que multiplica a imagem ("#88a680" = verde de mata).
+            No horizonte também vale uma por camada: { "longe": "#..", "perto": "#.." }
+  sombras   chão: 0 a 1, sombras da copa (faixa escura, manchas e raios de luz)
+  horizonte chão: nome do horizonte/<nome>.png usado junto com esse chão
   slice     corte do 9-slice: número ou [cima, direita, baixo, esquerda]
   repeat    como a borda do painel preenche: stretch (padrão), repeat ou round
 
