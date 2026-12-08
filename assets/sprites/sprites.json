@@ -8,7 +8,6 @@
   "tiles/cidade_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
   "tiles/caverna_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
   "tiles/safari-zone_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "deserto" },
-  "tiles/cinnabar_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
   "tiles/seafoam-islands_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "neve" },
   "tiles/mt-ember_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "outono" },
   "tiles/floresta_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "tint": "#88a680", "sombras": 0.8 },
@@ -52,11 +51,10 @@
     "camadas": { "longe": { "celula": 34, "vazio": 0, "jitter": 8, "base": 61 }, "perto": { "celula": 44, "vazio": 0.04 }, "sebe": { "celula": 32, "vazio": 0 } }
   },
   "horizonte/cidade.png": {
-    "frames": { "quarteirao_0": [0, 0, 256, 50], "quarteirao_1": [0, 51, 256, 50], "quarteirao_2": [0, 102, 256, 50], "quarteirao_3": [0, 153, 256, 50], "quarteirao_4": [0, 204, 256, 50], "quarteirao_5": [0, 255, 256, 50], "fundo_0": [0, 306, 256, 46], "fundo_1": [0, 353, 256, 46], "fundo_2": [0, 400, 256, 46], "fundo_3": [0, 447, 256, 46], "casas_1_longe": [0, 494, 96, 24], "casas_2_longe": [97, 494, 80, 20], "colina_150_longe": [0, 519, 150, 22], "colina_190_longe": [0, 542, 190, 26], "fumaca_0": [191, 542, 13, 22], "fumaca_1": [205, 542, 13, 22], "fumaca_2": [219, 542, 13, 22], "fumaca_3": [233, 542, 13, 22], "fumaca_4": [0, 569, 13, 22], "fumaca_5": [14, 569, 13, 22] },
+    "frames": { "quarteirao_0": [0, 0, 256, 50], "quarteirao_1": [0, 51, 256, 50], "quarteirao_2": [0, 102, 256, 50], "quarteirao_3": [0, 153, 256, 50], "quarteirao_4": [0, 204, 256, 50], "quarteirao_5": [0, 255, 256, 50], "fundo_0": [0, 306, 256, 46], "fundo_1": [0, 353, 256, 46], "fundo_2": [0, 400, 256, 46], "fundo_3": [0, 447, 256, 46], "casas_1_longe": [0, 494, 96, 24], "casas_2_longe": [97, 494, 80, 20], "colina_150_longe": [0, 519, 150, 22], "colina_190_longe": [0, 542, 190, 26] },
     "longe": [["casas_1_longe", 1], ["casas_2_longe", 1], ["colina_150_longe", 1], ["colina_190_longe", 1]],
-    "fundo": [["fundo_0", 1, [[28, 11], [51, 13], [109, 13], [198, 7], [237, 11]]], ["fundo_1", 1, [[15, 10], [104, 3], [149, 0], [197, 0], [237, 11]]], ["fundo_2", 1, [[36, 0], [73, 11], [99, 10], [175, 11], [226, 7]]], ["fundo_3", 1, [[13, 10], [73, 13], [129, 13], [214, 3]]]],
-    "frente": [["quarteirao_0", 1, [[28, 15], [149, 4], [203, 11], [240, 15]]], ["quarteirao_1", 1, [[42, 7], [64, 17], [146, 15], [196, 15], [239, 4]]], ["quarteirao_2", 1, [[32, 15], [112, 14], [197, 4], [235, 15]]], ["quarteirao_3", 1, [[43, 7], [78, 15], [121, 4], [160, 15], [186, 17]]], ["quarteirao_4", 1, [[34, 4], [72, 15], [123, 11], [153, 14], [241, 15]]], ["quarteirao_5", 1, [[35, 4], [58, 14], [130, 14], [190, 17]]]],
-    "fumaca": ["fumaca_0", "fumaca_1", "fumaca_2", "fumaca_3", "fumaca_4", "fumaca_5"],
+    "fundo": [["fundo_0", 1], ["fundo_1", 1], ["fundo_2", 1], ["fundo_3", 1]],
+    "frente": [["quarteirao_0", 1], ["quarteirao_1", 1], ["quarteirao_2", 1], ["quarteirao_3", 1], ["quarteirao_4", 1], ["quarteirao_5", 1]],
     "camadas": { "longe": { "speed": 0.3, "base": 58 } }
   }
 }

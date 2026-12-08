@@ -44,7 +44,7 @@ tiles\<zona>_bg.png             Faixa atrás das criaturas (arbustos, morros), c
                                 parallax (rola na metade da velocidade). 40 px de altura.
 horizonte\<nome>.png           Atlas de elementos do horizonte (árvores, pedras, ruínas),
                                 em camadas: longe, fundo, perto, frente e sebe (a cidade usa
-                                longe/fundo/frente, com fumaça nas chaminés). Os recortes e as listas
+                                longe/fundo/frente; fumaça nas chaminés é opcional). Os recortes e as listas
                                 ficam no sprites.json (veja os horizonte/*.png de lá). Nome:
                                 a zona, o "horizonte" do tile de chão ou o bioma. Originais
                                 em _exemplos\horizonte\.
