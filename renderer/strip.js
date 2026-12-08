@@ -1218,16 +1218,22 @@
 
   // Chão de vista lateral (combina com os sprites): arbustos no fundo e terra + grama colada na base.
   const GROUND_Y = 200 - 64;   // topo da textura do chão; os pés (148) ficam 2 pixels de arte dentro da grama
+  let groundTop = GROUND_Y, backBase = GROUND_Y + 12; // topo do chão desenhado e base dos enfeites do fundo
   function drawGround() {
     const bio = G.biomeOf(state.zone);
     const bg = A.tile([state.zone, bio], 'bg'), gr = A.tile([state.zone, bio], 'ground');
     const Z = ZONE_PAL[bio] || ZONE_PAL.campina;
-    if (bg) { const sc = bg.cfg.scale || 40 / bg.img.height; tiled(bg.img, bg.img.width * sc, bg.img.height * sc, sim.scroll * (bg.cfg.speed ?? 0.4), GROUND_Y + 8 - bg.img.height * sc); }
-    else tiled(zoneTexture(TEX.arbustos, bio), 128, 40, sim.scroll * 0.4, GROUND_Y - 34);
+    // chão da pasta de sprites: pixel art em 2 px do design por px de arte, de ponta a ponta. Colado na base,
+    // ou com "feet" (sprites.json) = linha do PNG onde ficam os pés da equipe
+    const gs = gr && (gr.cfg.scale || 2);
+    groundTop = !gr ? GROUND_Y : snap(gr.cfg.feet != null ? FEET - gr.cfg.feet * gs : 200 - gr.img.height * gs);
+    backBase = gr ? groundTop + 10 : GROUND_Y + 12; // tile: as 4 linhas de cima são tufos, a base pisa logo abaixo
+    // o fundo encosta no topo do chão (as linhas de cima do tile, tufos do horizonte, ficam por cima dele)
+    if (bg) { const sc = bg.cfg.scale || 40 / bg.img.height; tiled(bg.img, bg.img.width * sc, bg.img.height * sc, sim.scroll * (bg.cfg.speed ?? 0.4), groundTop + 8 - bg.img.height * sc); }
+    else tiled(zoneTexture(TEX.arbustos, bio), 128, 40, sim.scroll * 0.4, groundTop - 34);
     drawProps('back'); // árvores, cercas, estalagmites... (o chão cobre a base delas)
-    if (gr) { // chão da pasta de sprites: colado na base, de ponta a ponta
-      const sc = gr.cfg.scale || 64 / gr.img.height;
-      tiled(gr.img, gr.img.width * sc, gr.img.height * sc, sim.scroll * (gr.cfg.speed ?? 1), 200 - gr.img.height * sc);
+    if (gr) {
+      tiled(gr.img, gr.img.width * gs, gr.img.height * gs, sim.scroll * (gr.cfg.speed ?? 1), groundTop);
       return;
     }
     tiled(zoneTexture(TEX.chao, bio), 128, 64, sim.scroll, GROUND_Y);
@@ -1251,7 +1257,7 @@
   // (junto com os arbustos), a do chão rola junto com a terra. Coordenada de mundo -> tela: x - scroll.
   const WLD = window.World, PR = window.Props;
   const BACK_SPEED = 0.4;
-  const BASE = { back: GROUND_Y + 12, behind: FEET - 1, front: FEET + 8 }; // linha da base de cada camada
+  const BASE = { get back() { return backBase; }, behind: FEET - 1, front: FEET + 8 }; // linha da base de cada camada
   const propCache = {};
   /** Canvas do prop (PNG de props/<id>.png ou a pixel art), cacheado por versão dos sprites. */
   function propImg(id) {

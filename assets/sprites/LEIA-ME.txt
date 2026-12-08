@@ -37,8 +37,9 @@ items\<item>.png                Qualquer item pelo id (poke-ball.png, sun_stone.
 
 tiles\<zona>_ground.png         Chão que repete SEM FIM na horizontal e rola enquanto
                                 a equipe anda. A borda esquerda tem que emendar com a
-                                direita. Fica colado na base da faixa, com 64 px de
-                                altura (ou use "scale").
+                                direita. Pixel art em 2x (1 px do PNG = 2 px da faixa),
+                                colado na base (ou na linha "feet", veja abaixo).
+                                Os tiles prontos (128x42) estão em _exemplos\chao\.
 tiles\<zona>_bg.png             Faixa atrás das criaturas (arbustos, morros), com
                                 parallax (rola na metade da velocidade). 40 px de altura.
 tiles\default_ground.png / default_bg.png
@@ -69,7 +70,7 @@ Um JSON nesta pasta, com o caminho do arquivo como chave:
 {
   "creatures/pavio.png":      { "frames": 4, "fps": 8, "size": 1.2, "shinyHue": 150 },
   "creatures/charizard.png":  { "facing": "right" },
-  "tiles/campina_ground.png": { "scale": 2, "speed": 1, "feet": 4 },
+  "tiles/campina_ground.png": { "scale": 2, "speed": 1, "feet": 19 },
   "tiles/campina_bg.png":     { "scale": 1, "speed": 0.3, "offsetY": 0 }
 }
 
@@ -80,9 +81,10 @@ Um JSON nesta pasta, com o caminho do arquivo como chave:
             use "right" só nos que foram desenhados olhando pra direita. O jogo
             vira sozinho conforme o lado em que anda.
   shinyHue  graus de giro de cor pro brilhante sem arquivo próprio (padrão 150)
-  scale     ampliação do tile/moldura (padrão: automático pra tile, 1 pra moldura)
+  scale     ampliação do tile/moldura (padrão: 2 pro chão, automático pro fundo, 1 pra moldura)
   speed     velocidade de rolagem (chão 1, fundo 0.35)
-  feet      a quantos px (do PNG) da base do chão ficam os pés (padrão 35% da altura)
+  feet      chão: linha do PNG (contando de cima) que fica embaixo dos pés da equipe.
+            Sem ele o chão fica colado na base da faixa. Os tiles de _exemplos\chao\ usam 19.
   slice     corte do 9-slice: número ou [cima, direita, baixo, esquerda]
   repeat    como a borda do painel preenche: stretch (padrão), repeat ou round
 

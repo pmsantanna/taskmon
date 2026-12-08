@@ -395,13 +395,15 @@ Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprit
 | `creatures/<especie>.png` ou `creatures/0001.png` | Criatura (olhando pra esquerda por padrão). O nome pode ser o id ou o número da Dex (`0001`, `001` ou `1`: a ordem do `species.js`, ou o campo `num` da espécie). Animação = quadros lado a lado (ex.: 4×32px = 128×32) |
 | `creatures/<especie>_shiny.png` | Brilhante (opcional, senão a cor é girada) |
 | `items/<id>.png` (`poke-ball`, `great-ball`, `lure-ball`...) | Cápsulas. `items/capsula.png` vale pra qualquer cápsula sem PNG próprio |
-| `tiles/<zona>_ground.png` | Chão da faixa (64 px de altura), repete sem fim e rola enquanto a equipe anda |
+| `tiles/<zona>_ground.png` | Chão da faixa, repete sem fim e rola enquanto a equipe anda. Pixel art em 2× (1 px do PNG = 2 px da faixa), colado na base; com `"feet": <linha>` no `sprites.json` o tile sobe/desce até essa linha do PNG ficar embaixo dos pés |
 | `tiles/<bioma>_ground.png`, `tiles/<bioma>_bg.png` | Valem pra todo lugar daquele bioma (campina, lago, caverna, vulcao, cidade) |
 | `tiles/<zona>_bg.png` | Faixa de fundo atrás do chão (40 px), rola na metade da velocidade. `default_ground/bg.png` valem pra todas as zonas |
 | `props/<id>.png` | Enfeite do caminho (tree, bush, fence, reed, stalagmite, crystal, deadtree, vent, flowers, tallgrass, rock, mushroom, pebbles, ember), desenhado em 2× com a base no chão |
 | `ui/coin.png`, `ui/capsule.png` | Ícones |
 | `badges/<id>.png` | Insígnia de um ginásio (`id` do `gyms.js`). As 8 de Kanto já vêm em `assets/sprites/badges/` (16×16); sem o PNG, é desenhada uma na cor do tipo |
 | `fx/<tipo>.png` | Efeito do golpe na luta, tocado uma vez (`normal`, `fogo`, `agua`, `planta`, `eletrico`, `gelo`, `lutador`, `veneno`, `terra`, `voador`, `psiquico`, `inseto`, `pedra`, `fantasma`, `dragao`, `sombrio`, `aco`, `fada`). Também vale `fx/fx_<tipo>.png`. Quadros quadrados lado a lado (160×32) ou um embaixo do outro (32×192), detectado pelo formato; desenhados em 2× e virados quando o golpe vem da direita. Tipo sem PNG usa o normal. A primeira versão (5 quadros) ficou em `_exemplos/fx-v1/` |
+
+**Chão em tiles (`_exemplos/chao/`).** Um tile por bioma, 128×42 px: linhas 0-3 tufos do horizonte (por cima do fundo), 4-29 a superfície onde os bichos pisam, 30 a quina iluminada e 31-41 a face de terra. Com `"feet": 19` os pés ficam no meio da superfície e a quina aparece no pé da faixa (as últimas linhas da face ficam abaixo da área visível). Já vêm ligados: `campina` (rotas), `cidade`, `caverna` e, por zona, Viridian Forest (campina), Safari Zone e Cinnabar (deserto), Seafoam Islands (neve) e Mt. Ember (outono). Pra voltar ao chão desenhado pelo jogo, apague o `tiles/<nome>_ground.png`; pra trocar, copie outro `chao_<bioma>.png` de `_exemplos/chao/` por cima (mesmo nome) e mantenha o `"feet": 19`.
 
 Os PNGs não pesam na abertura das janelas: o app lê só o tamanho de cada um (cabeçalho do PNG) uma vez e
 cada janela baixa (por `tmsprite://`) apenas o que desenha. O Cabo de Ligação usa `items/link-cable.png`
