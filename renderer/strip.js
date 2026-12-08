@@ -2945,7 +2945,7 @@
     'spawn <bicho> [nv] [shiny]  - selvagem agora, captura garantida',
     'lendario  - o lendário do lugar aparece agora (Seafoam, Power Plant, Mt. Ember, Cerulean, Faraway Island)',
     'historia [reset]  - eventos de história (feitos ou não); reset faz acontecerem de novo',
-    'ovo [bicho] | ovo chocar  - um ovo na equipe (do casal da creche, ou do bicho); chocar = os ovos da equipe chocam já',
+    'ovo [bicho] | ovo chocar [n]  - um ovo na equipe (do casal da creche, ou do bicho); chocar (ou egg hatch) = os ovos da equipe chocam em n passos (padrão 5)',
     'catch on|off  - toda captura sai 100%',
     'item <item> [qtd]  - ex.: item ultra-ball 10',
     'level <nv>  - nível do líder (aprende os golpes até lá)',
@@ -2990,9 +2990,11 @@
         }
         case 'ovo': case 'egg': {
           if (args[0] === 'chocar' || args[0] === 'hatch') {
+            // ~2 passos por segundo de caminhada (o painel mostra (need - progress) * 2).
+            const passos = Math.max(1, parseInt(args[1], 10) || 5);
             const eggs = G.teamEggs(state);
-            eggs.forEach((e) => { e.progress = e.need - 0.05; });
-            say(eggs.length ? `${eggs.length} ovo(s) chocando agora.` : 'Nenhum ovo na equipe.');
+            eggs.forEach((e) => { e.progress = Math.max(e.progress, e.need - passos / 2); });
+            say(eggs.length ? `${eggs.length} ovo(s) chocam em ${passos} passos.` : 'Nenhum ovo na equipe.');
             break;
           }
           if ((state.eggs || []).length >= G.EGGS_MAX) { say(`Já tem ${G.EGGS_MAX} ovos.`); break; }

@@ -286,7 +286,7 @@ o time com o inicial que vence o seu (você com Bulbasaur, ele com Charmander), 
 - Ao chocar, a faixa toca a animação (`ui/hatch.png`, quadros 32×32; a sequência pode ir no `sprites.json`
   em `"sequencia": [[quadro, ms], ...]`) e o filhote aparece no estouro. Vários ovos chocam um de cada vez.
 - Ícone do ovo nos painéis e na ficha: `creatures/0egg.png`, recortado pelo `"crop": [x, y, w, h]` do
-  `sprites.json`. No console de testes: `ovo [bicho]` põe um ovo na equipe e `ovo chocar` choca na hora.
+  `sprites.json`. No console de testes: `ovo [bicho]` põe um ovo na equipe e `ovo chocar [n]` (ou `egg hatch`) faz os ovos da equipe chocarem em n passos (padrão 5).
 
 ### IVs e níveis de esforço (como no Legends: Arceus)
 
