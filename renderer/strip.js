@@ -24,6 +24,17 @@
   const SCENE_DY = 24;
   const TAG_GAP = 144;     // distância líder -> selvagem (centro a centro)
   const snap = (v) => Math.round(v / 2) * 2; // posições sempre em pixel de arte inteiro (2 px do design)
+  // Rolagem em pixel da TELA (não de arte): com 2+ px de tela por pixel de arte, o cenário anda 1 px por vez
+  // em vez de pular o pixel de arte inteiro. Cada pixel de arte continua do mesmo tamanho (nada borra);
+  // só a posição fica mais fina. Usado pelo que rola com o caminho (chão, horizonte, enfeites, poças, itens).
+  const dsnap = (v) => (kd > 0 ? Math.round(v * kd) / kd : snap(v));
+  /** Desenha fn(x em pixel de arte) deslocado pela fração de pixel de tela que falta até sx. */
+  function subpx(sx, fn) {
+    const a = snap(sx), t = dsnap(sx) - a;
+    if (!t) return fn(a);
+    ctx.save(); ctx.translate(t, 0);
+    try { fn(a); } finally { ctx.restore(); }
+  }
   // O card e os botões ficam na borda da tela e os bichos andam pro meio dela (ver layout()).
   let mirror = false, mirrorText = false;
   bridge.onSide && bridge.onSide((m) => { mirror = !!m; });     // a cena (chão, bichos, balões) fica 24 px mais baixa: mais céu, menos terra
@@ -1227,7 +1238,7 @@
   function tiled(im, w, h, offset, y, sy = 0, sh = null) {
     if (!im || im.complete === false || !(im.naturalWidth || im.width)) return;
     const iw = im.naturalWidth || im.width, ih = sh ?? (im.naturalHeight || im.height);
-    let x = -(((snap(offset) % w) + w) % w);
+    let x = -(((dsnap(offset) % w) + w) % w);
     for (; x < groundW + w; x += w) ctx.drawImage(im, 0, sy, iw, ih, x, y, w, h);
   }
 
@@ -1364,7 +1375,7 @@
     const L = hz.layers[layer];
     if (!L) return;
     const P = 2, cfg = L.cfg, salt = zoneHash(state.zone);
-    const off = Math.round((sim.scroll / P) * cfg.speed), viewW = groundW / P;
+    const offD = dsnap(sim.scroll * cfg.speed), off = offD / P, viewW = groundW / P; // off em px de arte (fracionário)
     const i0 = Math.floor((off - L.maxW - cfg.jitter) / cfg.celula), i1 = Math.floor((off + viewW + cfg.jitter) / cfg.celula);
     const base = groundTop / P + (cfg.base - 58); // linha da base em px de arte
     // a fumaça anda pelo relógio (não pela rolagem): a rua nunca fica congelada com a equipe descansando
@@ -1373,8 +1384,8 @@
       const s = hzPick(L, i, salt);
       if (!s) continue;
       const e = L.list[s.k], f = hz.frames[e.n];
-      const ax = i * cfg.celula + s.jit - off, ay = base - f.h + 1; // px de arte
-      const x = ax * P, y = ay * P, w = f.w * P, h = f.h * P;
+      const ay = base - f.h + 1; // px de arte
+      const x = (i * cfg.celula + s.jit) * P - offD, y = ay * P, w = f.w * P, h = f.h * P;
       if (x > groundW || x + w < 0) continue;
       if (s.flip && cfg.espelha !== false && !HZ_NOFLIP.test(e.n)) {
         ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1);
@@ -1385,8 +1396,8 @@
       ctx.globalAlpha = cfg.fumaca ?? 1;
       e.ch.forEach(([cx, cy], k) => { // cada chaminé numa fase
         const fr = hz.frames[hz.smoke[(((tick + k * 2 + i) % hz.smoke.length) + hz.smoke.length) % hz.smoke.length]];
-        const fx = ax + Math.trunc(cx) - (fr.w >> 1) + 1, fy = ay + Math.trunc(cy) - fr.h + 1;
-        ctx.drawImage(hz.img, fr.x, fr.y, fr.w, fr.h, fx * P, fy * P, fr.w * P, fr.h * P);
+        const fx = x + (Math.trunc(cx) - (fr.w >> 1) + 1) * P, fy = ay + Math.trunc(cy) - fr.h + 1;
+        ctx.drawImage(hz.img, fr.x, fr.y, fr.w, fr.h, fx, fy * P, fr.w * P, fr.h * P);
       });
       ctx.globalAlpha = 1;
     }
@@ -1419,13 +1430,13 @@
     const CELL = 96, off = sim.scroll, salt = zoneHash(state.zone);
     for (let i = Math.floor((off - 160) / CELL); i <= Math.floor((off + groundW + 160) / CELL); i++) {
       const r = mulberry32(i * 2654435761 + salt);
-      const cx = snap(i * CELL + r() * CELL - off), cy = snap(top + 16 + r() * 30);
+      const wx = snap(i * CELL + r() * CELL), cy = snap(top + 16 + r() * 30); // posição no mundo
       const rx = snap(24 + r() * 40), ry = snap(4 + r() * 4);
-      if (r() < 0.7) pixelEllipse(cx, cy, rx, ry, `rgba(8,28,16,${(0.38 * k).toFixed(3)})`);
-      if (r() < 0.45) { // raio de sol furando a copa
-        const lx = snap(cx + (r() - 0.5) * CELL), ly = snap(top + 18 + r() * 26);
-        pixelEllipse(lx, ly, snap(10 + r() * 12), 4, `rgba(255,250,200,${(0.22 * k).toFixed(3)})`);
-      }
+      const dark = r() < 0.7, lit = r() < 0.45, ldx = snap((r() - 0.5) * CELL), ly = snap(top + 18 + r() * 26), lr = snap(10 + r() * 12);
+      subpx(wx - off, (cx) => {
+        if (dark) pixelEllipse(cx, cy, rx, ry, `rgba(8,28,16,${(0.38 * k).toFixed(3)})`);
+        if (lit) pixelEllipse(cx + ldx, ly, lr, 4, `rgba(255,250,200,${(0.22 * k).toFixed(3)})`); // raio de sol furando a copa
+      });
     }
   }
 
@@ -1496,7 +1507,7 @@
     }
     return out;
   }
-  const drawProps = (layer) => { for (const { p, sx } of visible(layer)) drawProp(p, sx, BASE[layer]); };
+  const drawProps = (layer) => { for (const { p, sx } of visible(layer)) subpx(sx, (x) => drawProp(p, x, BASE[layer])); };
 
   /** Poça de pixel (água ou lava): elipse achatada com borda, brilho que corre e bolhas na lava. */
   // Poça em pixel art (linhas de 2 px = 1 pixel de arte), vista um pouco de cima: elipse achatada.
@@ -1594,7 +1605,7 @@
       ctx.globalAlpha = 1;
     }
   }
-  const drawPonds = () => { for (const { e, sx } of visibleEvents()) if (e.kind === 'pond') drawPond(e, sx); };
+  const drawPonds = () => { for (const { e, sx } of visibleEvents()) if (e.kind === 'pond') subpx(sx, (x) => drawPond(e, x)); };
 
   /** Item no chão: a cápsula de item (com um brilho) ou, se escondido, só um brilho piscando. */
   const ITEM_Y = FEET + 2; // base do item no chão
@@ -1622,7 +1633,7 @@
   }
   /** Itens do chão que ainda não foram pegos (o que está sendo pego anima no drawEventFx). */
   const drawGroundItems = () => {
-    for (const { e, sx } of visibleEvents()) if (e.kind === 'item' && !sim.doneEvents.has(e.key)) drawGroundItem(e, sx);
+    for (const { e, sx } of visibleEvents()) if (e.kind === 'item' && !sim.doneEvents.has(e.key)) subpx(sx, (x) => drawGroundItem(e, x));
   };
 
   /** Dá um item do loot ([id, peso]) e devolve o nome. 'coins' = moedas pelo nível da zona. */
