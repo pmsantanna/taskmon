@@ -1281,14 +1281,21 @@
   // sempre a mesma coisa e nunca repete o mesmo elemento duas vezes seguidas. Três camadas, de trás pra
   // frente: longe (colinas na névoa), perto (árvores, pedras, ruínas) e sebe (cerca-viva que cobre a base).
   // O chão vem depois: os tufos do topo dele cobrem a base dos elementos e eles parecem plantados.
-  const HZ_LAYERS = ['longe', 'perto', 'sebe'];
+  // Cidade: fundo (fileira de trás, mais clara) e frente (quarteirões de 256 px colados), com fumaça
+  // animada nas chaminés (cada elemento traz "chamines": [[x, y], ...] e o atlas, "fumaca": [quadros]).
+  const HZ_LAYERS = ['longe', 'fundo', 'perto', 'frente', 'sebe'];
   // célula (px de arte), chance de vazio, deslocamento máx., velocidade, linha da base (px de arte, no
   // grid do tile de chão com o topo em 58), seed. "camadas" no sprites.json troca qualquer um.
   const HZ_CFG = {
     longe: { celula: 110, vazio: 0.05, jitter: 24, speed: 0.4, base: 62, seed: 202 },
     perto: { celula: 74, vazio: 0.12, jitter: 16, speed: 0.7, base: 63, seed: 101 },
     sebe: { celula: 46, vazio: 0.22, jitter: 10, speed: 0.7, base: 63, seed: 303 },
+    fundo: { celula: 256, vazio: 0, jitter: 0, speed: 0.55, base: 59, seed: 404, espelha: false, fumaca: 0.7 },
+    frente: { celula: 256, vazio: 0, jitter: 0, speed: 0.7, base: 63, seed: 505, espelha: false, fumaca: 1 },
   };
+  const HZ_SMOKE_FPS = 8;
+  // fachadas com luz de um lado só (ou placa): nunca espelhadas
+  const HZ_NOFLIP = /^(muro|arco|colunata|casa|centro|loja|placa|correio|sobrado|chale|torre|mansarda|predio|celeiro|quarteirao|fundo)/;
   const hzCache = new Map();
   /** Atlas do horizonte do lugar: horizonte/<zona>.png, o "horizonte" do tile de chão, ou o do bioma. */
   function horizonAtlas(gr) {
@@ -1304,14 +1311,19 @@
     }
     const layers = {};
     for (const L of HZ_LAYERS) {
-      const list = (c[L] || []).map((e) => (Array.isArray(e) ? { n: e[0], peso: e[1] ?? 1 } : { n: e.n, peso: e.peso ?? 1 })).filter((e) => frames[e.n] && e.peso > 0);
+      const list = (Array.isArray(c[L]) ? c[L] : [])
+        .map((e) => (Array.isArray(e) ? { n: e[0], peso: e[1] ?? 1, ch: e[2] } : { n: e.n, peso: e.peso ?? 1, ch: e.chamines }))
+        .map((e) => ({ ...e, ch: Array.isArray(e.ch) ? e.ch.filter((q) => Array.isArray(q) && q.length >= 2) : [] }))
+        .filter((e) => frames[e.n] && e.peso > 0);
       if (!list.length) continue;
       const tint = typeof c.tint === 'string' ? c.tint : c.tint && c.tint[L];
-      layers[L] = { list, tot: list.reduce((a, e) => a + e.peso, 0), cfg: { ...HZ_CFG[L], ...((c.camadas || {})[L] || {}) }, img: tint ? tinted(h.img, tint) : h.img };
+      const maxW = Math.max(...list.map((e) => frames[e.n].w));
+      layers[L] = { list, maxW, tot: list.reduce((a, e) => a + e.peso, 0), cfg: { ...HZ_CFG[L], ...((c.camadas || {})[L] || {}) }, img: tint ? tinted(h.img, tint) : h.img };
     }
     // "fundo": { "cor": "#rrggbb", "altura": px de arte } = parede chapada atrás das camadas (mata fechada)
     const wall = c.fundo && c.fundo.cor ? { cor: c.fundo.cor, h: Number(c.fundo.altura) || 20 } : null;
-    const out = Object.keys(layers).length ? { frames, layers, wall } : null;
+    const smoke = (Array.isArray(c.fumaca) ? c.fumaca : []).filter((n) => frames[n]);
+    const out = Object.keys(layers).length ? { frames, layers, wall, smoke, img: h.img } : null;
     hzCache.clear(); hzCache.set(key, out);
     return out;
   }
@@ -1344,19 +1356,30 @@
     if (!L) return;
     const P = 2, cfg = L.cfg, salt = zoneHash(state.zone);
     const off = Math.round((sim.scroll / P) * cfg.speed), viewW = groundW / P;
-    const i0 = Math.floor((off - 200) / cfg.celula), i1 = Math.floor((off + viewW + 40) / cfg.celula);
+    const i0 = Math.floor((off - L.maxW - cfg.jitter) / cfg.celula), i1 = Math.floor((off + viewW + cfg.jitter) / cfg.celula);
     const base = groundTop / P + (cfg.base - 58); // linha da base em px de arte
+    // a fumaça anda pelo relógio (não pela rolagem): a rua nunca fica congelada com a equipe descansando
+    const tick = Math.floor((performance.now() / 1000) * HZ_SMOKE_FPS);
     for (let i = i0; i <= i1; i++) {
       const s = hzPick(L, i, salt);
       if (!s) continue;
-      const name = L.list[s.k].n, f = hz.frames[name];
-      const x = (i * cfg.celula + s.jit - off) * P, y = (base - f.h + 1) * P, w = f.w * P, h = f.h * P;
+      const e = L.list[s.k], f = hz.frames[e.n];
+      const ax = i * cfg.celula + s.jit - off, ay = base - f.h + 1; // px de arte
+      const x = ax * P, y = ay * P, w = f.w * P, h = f.h * P;
       if (x > groundW || x + w < 0) continue;
-      if (s.flip && !/^(muro|arco|colunata)/.test(name)) { // muros e arcos têm luz de um lado só
+      if (s.flip && cfg.espelha !== false && !HZ_NOFLIP.test(e.n)) {
         ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1);
         ctx.drawImage(L.img, f.x, f.y, f.w, f.h, 0, 0, w, h);
         ctx.restore();
       } else ctx.drawImage(L.img, f.x, f.y, f.w, f.h, x, y, w, h);
+      if (!hz.smoke.length || !e.ch.length) continue;
+      ctx.globalAlpha = cfg.fumaca ?? 1;
+      e.ch.forEach(([cx, cy], k) => { // cada chaminé numa fase
+        const fr = hz.frames[hz.smoke[(((tick + k * 2 + i) % hz.smoke.length) + hz.smoke.length) % hz.smoke.length]];
+        const fx = ax + Math.trunc(cx) - (fr.w >> 1) + 1, fy = ay + Math.trunc(cy) - fr.h + 1;
+        ctx.drawImage(hz.img, fr.x, fr.y, fr.w, fr.h, fx * P, fy * P, fr.w * P, fr.h * P);
+      });
+      ctx.globalAlpha = 1;
     }
   }
   const tintCache = new Map();
