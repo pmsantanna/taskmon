@@ -1170,6 +1170,20 @@
     }
     if (e && e.crit) out.push('Aumenta muito a chance de crítico de quem usa.');
     if (m.powder) out.push('Criaturas de Planta são imunes.');
+    if (m.hazard === 'spikes')
+      out.push(
+        'Espalha espinhos no chão do outro lado (até 3 camadas): quem entrar lá perde 1/8, 1/6 ou 1/4 do HP. Voadores não pisam neles.',
+      );
+    if (m.hazard === 'rocks')
+      out.push(
+        'Espalha pedras pontudas em volta do outro lado: quem entrar lá perde 1/8 do HP, mais se for fraco contra Pedra.',
+      );
+    if (m.transform)
+      out.push(
+        'Copia o alvo: forma, tipos, atributos (menos o HP), mudanças de atributos e golpes (com 5 PP cada), até sair da luta.',
+      );
+    if (m.rapidSpin)
+      out.push('Solta quem usa de prisões e sementes e varre as armadilhas do chão.');
     if (id === 'debater') out.push('Usado quando todos os PP acabam.');
     return out;
   }

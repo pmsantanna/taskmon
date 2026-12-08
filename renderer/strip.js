@@ -233,6 +233,9 @@
     sim.lastReward = null;
     sim.fought = new Set();
     sim.legendLeft = false;
+    // armadilhas do chão (Spikes, Stealth Rock): valem a luta toda; no desafio, até o treinador trocar
+    const fk = sim.gym ? `${sim.gym.id}:${sim.gym.stage}` : null;
+    if (!fk || sim.fieldKey !== fk) { sim.field = G.newField(); sim.fieldKey = fk; }
     const gym = sim.gym && gymStage();
     sim.log = [gym ? `${gym.leader} mandou ${name(sim.wild)} nv ${sim.wild.level}!` : `Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
     setPhase('appear');
@@ -276,6 +279,8 @@
     if (back.length) { save(); sync(); }
     sim.queue = [];
     sim.bl = sim.bw = null;
+    sim.field = null;
+    sim.fieldKey = null;
     sim.wild = null;
     sim.capsule = null;
     delete sim.bubbles.cap;
@@ -306,8 +311,23 @@
   const TYPE_B = Object.fromEntries(Object.entries(TYPE_EN).map(([t, [, c]]) => [t, shade(c, -0.35)]));
   const TYPE_TXT = Object.fromEntries(Object.entries(TYPE_EN).map(([t, [, c]]) => [t, shade(c, 0.45)]));
 
+  /** Quantos ainda podem entrar de cada lado (a IA só arma Spikes/Stealth Rock se o outro lado for trocar). */
+  function updateReserve() {
+    if (!sim.field) return;
+    const sg = sim.gym && gymStage();
+    sim.field.wild.reserve = sg ? Math.max(0, sg.team.length - sim.gym.idx - 1) : 0;
+    sim.field.lead.reserve = sim.gym || G.isTurnBased(state) ? aliveMates().length : 0;
+  }
+  /** Quem acabou de entrar pisa nas armadilhas do seu lado. Devolve true se desmaiou com isso. */
+  function enterField(b) {
+    const ev = G.entryHazards(b);
+    if (ev.length) showEvents(ev);
+    return b.c.hp <= 0;
+  }
+
   /** Monta a rodada: os dois escolhem golpe (o líder pode vir escolhido) e a ordem sai por prioridade/velocidade. */
-  function startRound(am = G.chooseMove(sim.bl, sim.bw)) {
+  function startRound(am = (updateReserve(), G.chooseMove(sim.bl, sim.bw))) {
+    updateReserve();
     const bm = G.chooseMove(sim.bw, sim.bl);
     const a = { who: 'lead', move: am }, b = { who: 'wild', move: bm };
     sim.queue = G.firstToAct(sim.bl, am, sim.bw, bm) ? [a, b] : [b, a];
@@ -326,6 +346,7 @@
   }
   /** Só o selvagem age nesta rodada (o líder gastou a vez com item, troca, cápsula ou fuga que falhou). */
   function wildOnlyRound() {
+    updateReserve();
     sim.queue = [{ who: 'wild', move: G.chooseMove(sim.bw, sim.bl) }, { end: true }];
     sim.turnT = 0.5;
   }
@@ -335,8 +356,9 @@
     const lead = G.getLead(state);
     const [kind, arg] = [hit.slice(3).split(':')[0], hit.slice(3).split(':').slice(1).join(':')];
     switch (kind) {
-      case 'mv': { // golpe
-        const usable = lead.moves.filter((m) => (lead.pp[m] ?? 0) > 0);
+      case 'mv': { // golpe (do batalhador: transformado, são os golpes copiados)
+        const fc = sim.bl ? sim.bl.c : lead;
+        const usable = fc.moves.filter((m) => (fc.pp[m] ?? 0) > 0);
         if (arg !== 'debater' && !usable.includes(arg)) return;
         if (arg === 'debater' && usable.length) return;
         sim.choosing = null;
@@ -414,10 +436,11 @@
     sim.fought.add(lead.uid);
     log(forced ? `Vai, ${name(next)}!` : `${name(lead)}, volte! Vai, ${name(next)}!`);
     state.lead = next.uid;
-    sim.bl = G.battler(next, 'lead');
+    sim.bl = G.battler(next, 'lead', sim.field);
     sim.fought.add(next.uid);
     bubble('lead', `VAI, ${G.SPECIES[next.species].name.toUpperCase()}!`, { accent: '#e0a040', color: '#f2ecd8', life: 1.3 });
     sim.flash = 0.5;
+    if (enterField(sim.bl)) { sim.queue = []; faint(); save(); return; } // caiu nas armadilhas
     if (forced) { sim.queue = []; sim.turnT = 0.6; }
     else wildOnlyRound();
     save();
@@ -460,6 +483,7 @@
   }
   function beginChallenge(gy, msg) {
     sim.gym = { ...gy, stage: 0, idx: 0 };
+    sim.fieldKey = null; // desafio novo: chão limpo
     if (state.settings.collapsed) state.settings.collapsed = false;
     toast(msg, 3.5, { kind: 'alert' });
     startEncounter(gymStage().team[0]);
@@ -523,7 +547,7 @@
 
   // ---------- Efeito do golpe (fx/<tipo>.png) ----------
   // Eventos que mostram o efeito (no e.who deles) e os que cancelam (errou, não afeta, falhou).
-  const FX_ON = new Set(['damage', 'stat', 'status', 'confused', 'trap', 'screen', 'protect', 'endure', 'critUp', 'haze', 'bellyDrum', 'painSplit', 'heal', 'seed']);
+  const FX_ON = new Set(['damage', 'stat', 'status', 'confused', 'trap', 'screen', 'protect', 'endure', 'critUp', 'haze', 'bellyDrum', 'painSplit', 'heal', 'seed', 'hazard', 'transform']);
   const FX_OFF = new Set(['miss', 'immune', 'fail', 'nothing', 'cant', 'protected']);
   // Toca uma vez em cima de quem leva o golpe (ou de quem usa, num golpe em si mesmo). Ajustes >
   // "Efeitos de batalha" desliga.
@@ -636,7 +660,27 @@
         case 'trap': floater('PRESO', x, ty, '#e0a040', 1.1, 11); log(`${who} ficou preso pelo ${G.MOVES[e.move].name}!`); break;
         case 'trapDamage': floater(`-${e.amount}`, x, y, '#e0a040'); log(`${who} sofre com o ${e.name}!`); break;
         case 'trapEnd': log(`${who} se soltou do ${e.name}!`); break;
-        case 'spin': log(`${who} se livrou do que o prendia!`); break;
+        case 'spin': log(e.hazards ? `${who} girou e varreu as armadilhas do chão!` : `${who} se livrou do que o prendia!`); break;
+        case 'hazard': {
+          const rocks = e.hazard === 'rocks';
+          const where = e.who === 'lead' ? 'em volta da sua equipe' : sim.gym ? `em volta da equipe de ${gymStage().leader}` : `em volta de ${who}`;
+          floater(rocks ? 'PEDRAS' : `ESPINHOS ${'▲'.repeat(e.layers)}`, x, ty, rocks ? '#d8c060' : '#c8ccc4', 1.2, 11);
+          log(rocks ? `Pedras pontudas flutuam ${where}!` : `Espinhos se espalharam ${where}!`);
+          break;
+        }
+        case 'hazardDamage': {
+          floater(`-${e.amount}`, x, y, e.hazard === 'rocks' ? '#d8c060' : '#c8ccc4');
+          sim.hit = { who: e.who, t: 0 };
+          log(e.hazard === 'rocks' ? `Pedras pontudas cravaram em ${who}!` : `${who} se machucou nos espinhos!`);
+          break;
+        }
+        case 'transform': {
+          floater('TRANSFORM', x, ty, '#d8a0e8', 1.2, 11);
+          sim.glow = { who: e.who, t: 0, color: '#d8a0e8' };
+          sim.tfFx = { who: e.who, t: 0 };
+          log(`${who} se transformou em ${G.SPECIES[e.into].name}!`);
+          break;
+        }
         case 'screen': {
           const nm = e.screen === 'reflect' ? 'Reflect' : 'Light Screen';
           floater(nm.toUpperCase(), x, ty, '#f8e080', 1.1, 11); sim.glow = { who: e.who, t: 0, color: '#f8e080' };
@@ -896,6 +940,7 @@
     for (const [who, b] of Object.entries(sim.bubbles)) if ((b.t += dt) > b.life) delete sim.bubbles[who];
     if (sim.lunge && (sim.lunge.t += dt) > 0.25) sim.lunge = null;
     if (sim.glow && (sim.glow.t += dt) > 0.5) sim.glow = null;
+    if (sim.tfFx && (sim.tfFx.t += dt) > 0.6) sim.tfFx = null;
     if (sim.hit && (sim.hit.t += dt) > 0.3) sim.hit = null;
     if (sim.moveFx.length) sim.moveFx = sim.moveFx.filter((f) => !moveFxDone(f) && (f.t += dt, true));
     for (const who of Object.keys(sim.statFx)) if ((sim.statFx[who].t += dt) > STAT_FX_S) delete sim.statFx[who];
@@ -990,11 +1035,12 @@
         const from = sim.appearFrom ?? enterX;
         sim.wildX = from + (wildTargetX - from) * (1 - Math.pow(1 - kk, 3));
         if (kk >= 1) {
-          sim.bl = G.battler(lead, 'lead');
-          sim.bw = G.battler(sim.wild, 'wild');
+          sim.bl = G.battler(lead, 'lead', sim.field);
+          sim.bw = G.battler(sim.wild, 'wild', sim.field);
           sim.queue = [];
           sim.turnT = 0.4;
           setPhase('fight');
+          if (enterField(sim.bw)) { sim.turnT = 0.9; win(); } // o próximo do treinador caiu nas armadilhas
         }
         break;
       }
@@ -2219,6 +2265,49 @@
   }
 
   // avanço no ataque: o líder vai 20 px pra frente, o selvagem 16 px pra trás (pro lado do líder)
+  // ---------- Transform e armadilhas do chão ----------
+  // Transformado (Ditto/Mew com Transform): desenha o sprite do alvo meio transparente, pulsando de leve
+  // e um pouco lavado, pra dar pra ver que é uma cópia. Logo depois do golpe, pisca entre as duas formas.
+  const TF_FILTER = 'saturate(0.7) brightness(1.12)';
+  const tfBattler = (c) => [sim.bl, sim.bw].find((b) => b && b.tf && b.c.uid === c.uid) || null;
+  function tfAlpha(who) {
+    const b = who === 'lead' ? sim.bl : sim.bw, c = who === 'lead' ? G.getLead(state) : sim.wild;
+    if (!b || !b.tf || !c || b.c.uid !== c.uid) return 1;
+    const fx = sim.tfFx && sim.tfFx.who === who && sim.tfFx.t < 0.6 ? sim.tfFx : null;
+    if (fx) return 0.25 + 0.75 * (fx.t / 0.6); // aparece aos poucos
+    return 0.74 + 0.08 * Math.sin(sim.anim * 3);
+  }
+  const ROCK_ART = ['..##..', '.#ab#.', '#abbc#', '#bbcc#', '.#cc#.', '..##..'];
+  const ROCK_COL = { '#': '#2a2418', a: '#efe2c0', b: '#b0a07a', c: '#6e5e42' };
+  /** Espinhos no chão (uma fileira por camada) e pedras pontudas flutuando em volta de cada lado armado. */
+  function drawHazards() {
+    if (!sim.field || !sim.bl) return;
+    for (const who of ['lead', 'wild']) {
+      const hz = sim.field[who];
+      if (!G.hasHazards(hz)) continue;
+      const x0 = snap(who === 'lead' ? leadX : sim.wildX);
+      for (let l = 0; l < hz.spikes; l++) {
+        for (let i = 0; i < 4; i++) {
+          const sx = x0 + 6 + i * 14 + (l % 2) * 7, sy = FEET + 4 + l * 4;
+          ctx.fillStyle = '#3a3e38';
+          ctx.fillRect(sx - 1, sy - 6, 8, 2); ctx.fillRect(sx, sy - 8, 6, 2); ctx.fillRect(sx + 1, sy - 10, 4, 2); ctx.fillRect(sx + 2, sy - 12, 2, 2);
+          ctx.fillStyle = '#a8aca2';
+          ctx.fillRect(sx + 1, sy - 8, 4, 2); ctx.fillRect(sx + 2, sy - 10, 2, 2);
+        }
+      }
+      if (hz.rocks) { // lascas de pedra flutuando em volta, subindo e descendo devagar
+        const spots = [[-10, 40], [60, 54], [-2, 70], [52, 30]];
+        spots.forEach(([dx, h], i) => {
+          const rx = x0 + dx, ry = snap(FEET - h + Math.sin(sim.anim * 2 + i * 1.7) * 3);
+          ROCK_ART.forEach((row, yy) => { for (let xx = 0; xx < row.length; xx++) {
+            const col = ROCK_COL[row[xx]];
+            if (col) { ctx.fillStyle = col; ctx.fillRect(rx + xx * 2, ry + yy * 2, 2, 2); }
+          } });
+        });
+      }
+    }
+  }
+
   function lungeOffset(who) {
     if (!sim.lunge || sim.lunge.who !== who) return 0;
     return snap(Math.sin((Math.PI * sim.lunge.t) / 0.25) * (who === 'lead' ? 20 : 16));
@@ -2409,13 +2498,15 @@
       if (canEvolve(c)) upArrow(x + BOX / 2, FEET - sz.h);
     });
     if (!flyMatesHidden()) { drawTeamEggs(walking, tick); drawHatchFx(team); }
-    const animated = A.creature(lead.species, lead.shiny).frames > 1;
+    const ltf = sim.bl && sim.bl.tf && sim.bl.c.uid === lead.uid ? sim.bl.tf : null; // transformado: o sprite do alvo, meio transparente
+    const lsp = ltf ? ltf.species : lead.species, lsh = ltf ? ltf.shiny : lead.shiny;
+    const animated = A.creature(lsp, lsh).frames > 1;
     const bob = animated || resting ? 0 : walking || sim.phase === 'caught' ? (tick % 2 === 0 ? -2 : 0) : ((tick >> 2) % 2 === 0 ? -2 : 0);
     // quem está evoluindo vira o "líder" na faixa durante a animação (o líder de verdade some até acabar)
     const fl = flyLead();
     if (anim) animX = leadX;
-    else if (!fl || !fl.hidden) sprite(lead.species, lead.shiny, leadX + lungeOffset('lead'), {
-      dy: fl ? fl.dy : bob, alpha: resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1, fx: sim.statFx.lead,
+    else if (!fl || !fl.hidden) sprite(lsp, lsh, leadX + lungeOffset('lead'), {
+      dy: fl ? fl.dy : bob, alpha: (resting ? 0.45 : hurt('lead') && tick % 2 === 0 ? 0.35 : 1) * tfAlpha('lead'), fx: sim.statFx.lead, filter: ltf ? TF_FILTER : null,
     });
     if (resting) text('Z', leadX + BOX - 4 + Math.sin(sim.t * 3) * 2, 104 - ((sim.t * 6) % 10), { size: 11, color: '#e8ecff' });
     if (sim.flash > 0) {
@@ -2431,12 +2522,14 @@
       const wx = snap(sim.wildX) - lungeOffset('wild');
       const wbob = sim.phase === 'fight' && !sim.defeated && ((tick >> 1) % 2 === 0) ? -2 : 0;
       const flash = hurt('wild') && tick % 2 === 0;
-      sprite(w.species, w.shiny, wx, {
+      const wtf = sim.bw && sim.bw.tf && sim.bw.c.uid === w.uid ? sim.bw.tf : null;
+      sprite(wtf ? wtf.species : w.species, wtf ? wtf.shiny : w.shiny, wx, {
         flip: !sim.fled, dy: wbob, t: sim.defeated ? 0 : sim.anim,
-        alpha: (sim.defeated && !sim.fled ? 0.6 : 1) * sim.wildAlpha,
-        filter: flash ? 'brightness(2.4)' : sim.phase === 'throw' && sim.t > 0.4 ? 'brightness(3)' : null, fx: sim.statFx.wild,
+        alpha: (sim.defeated && !sim.fled ? 0.6 : 1) * sim.wildAlpha * tfAlpha('wild'),
+        filter: flash ? 'brightness(2.4)' : sim.phase === 'throw' && sim.t > 0.4 ? 'brightness(3)' : wtf ? TF_FILTER : null, fx: sim.statFx.wild,
       });
     }
+    drawHazards();
 
     drawMoveFx();
     if (sim.gym && w) drawGymBar(w);
@@ -2611,16 +2704,18 @@
     if (sim.choosing === 'moves') {
       m.title = 'GOLPES';
       m.turn = `TURNO ${sim.round || 1}`;
-      const moves = lead.moves.filter((id) => G.MOVES[id]);
-      const usable = moves.filter((id) => (lead.pp[id] ?? 0) > 0);
+      const fc = sim.bl ? sim.bl.c : lead; // transformado: os golpes copiados (5 PP)
+      const moves = fc.moves.filter((id) => G.MOVES[id]);
+      const usable = moves.filter((id) => (fc.pp[id] ?? 0) > 0);
       m.rows = (usable.length ? moves : ['debater']).map((id, i) => {
         const mv = G.MOVES[id], chip = typeChip(mv.type);
-        const pp = id === 'debater' ? null : lead.pp[id] ?? 0, r = pp == null ? 1 : pp / mv.pp, [fill, ppc] = ppColors(r);
-        const [eff, effColor] = effLine(mv, w);
+        const max = fc !== lead && sim.bl.tf ? Math.min(5, mv.pp) : mv.pp;
+        const pp = id === 'debater' ? null : fc.pp[id] ?? 0, r = pp == null ? 1 : pp / max, [fill, ppc] = ppColors(r);
+        const [eff, effColor] = effLine(mv, sim.bw ? sim.bw.c : w);
         const pow = mv.cat === 'status' ? '' : mv.fixed ? 'DANO FIXO · ' : mv.power > 1 ? `POD ${mv.power} · ` : 'POD VARIÁVEL · ';
         return {
           hit: `bt:mv:${id}`, n: i + 1, name: mv.name, color: chip.base, off: pp === 0,
-          bar: { pct: Math.round(r * 100), fill }, right: pp == null ? '—' : `${pp}/${mv.pp}`, rightColor: ppc,
+          bar: { pct: Math.round(r * 100), fill }, right: pp == null ? '—' : `${pp}/${max}`, rightColor: ppc,
           info: { title: mv.name.toUpperCase(), chip, eff: mv.cat === 'status' ? eff : `${pow}${eff}`, effColor },
         };
       });
@@ -2736,7 +2831,7 @@
         name: G.SPECIES[c.species].name.toUpperCase(), lv: c.level, hp: { r, base, hi },
         xp: withXp ? G.clamp(c.xp / G.xpToNext(c.level), 0, 1) : null,
         st: st ? { short: st.short.slice(0, 3).toUpperCase(), color: st.color } : null,
-        types: G.typesOf(c).map(typeChip), chips: chipsOut,
+        types: G.typesOf(tfBattler(c) ? tfBattler(c).c : c).map(typeChip), chips: chipsOut, // transformado: os tipos copiados
       };
     };
     // na tela o líder fica à esquerda do selvagem (andando pra direita) ou à direita (cena espelhada)
@@ -2922,7 +3017,7 @@
     bridge.stripScale(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   // só leitura, pra diagnóstico/testes: o que está embaixo de um ponto da faixa
-  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), moveFx: () => sim.moveFx.map((f) => `${f.type}@${f.who}`), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, drawScroll: () => drawScroll, flyT: () => (sim.fly ? sim.fly.t : null), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
+  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), moveFx: () => sim.moveFx.map((f) => `${f.type}@${f.who}`), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, drawScroll: () => drawScroll, flyT: () => (sim.fly ? sim.fly.t : null), log: () => (sim.log || []).slice(), field: () => JSON.stringify(sim.field || null), tf: () => JSON.stringify({ lead: sim.bl && sim.bl.tf, wild: sim.bw && sim.bw.tf }), gym: (id) => startGym(id), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
   bridge.onPress((p) => {
     if (DRAG_HITS.has(hitTest(p.x, p.y))) startDrag(p.x, p.y);
     else act(p.x, p.y, 'windows');

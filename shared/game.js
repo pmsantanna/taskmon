@@ -576,6 +576,12 @@
         case 'OHKO':
           m.ohko = true;
           break;
+        case 'SPIKES':
+          m.hazard = 'spikes';
+          break;
+        case 'TRANSFORM':
+          m.transform = true;
+          break;
         default:
           if (multi || fixed) break;
           (MOVE_EFFECT_UNSUPPORTED[E] = MOVE_EFFECT_UNSUPPORTED[E] || []).push(
@@ -589,6 +595,17 @@
   }
   for (const [id, d] of Object.entries(DB.moves || {}))
     if (!MOVES[id]) MOVES[id] = moveFromDb(id, d);
+  // Stealth Rock não existe nos dados da 3ª geração: entra aqui (ensinada pela MT51, ver as MTs do banco).
+  if (!MOVES.stealth_rock)
+    MOVES.stealth_rock = {
+      name: 'Stealth Rock',
+      type: 'pedra',
+      cat: 'status',
+      power: 0,
+      acc: null,
+      pp: 20,
+      hazard: 'rocks',
+    };
 
   // ---------- Espécies (dados em shared/species.js) ----------
   // atk/def = físico, mag/res = mágico (ataque e defesa especiais), spd = velocidade.
@@ -1380,6 +1397,16 @@
         };
       }
     }
+    // MT extra (fora do banco): Stealth Rock, pra qualquer bicho de Pedra ou Terra. À venda na loja.
+    if (
+      MOVES.stealth_rock &&
+      !Object.values(TMS).some((t) => t.move === 'stealth_rock')
+    )
+      TMS.mt51 = {
+        move: 'stealth_rock',
+        price: 1500,
+        compat: ['pedra', 'terra'],
+      };
   }
   // Pedras do banco com o mesmo papel das pedras daqui: as daqui saem da loja e viram a do banco.
   const ITEM_SAME = {
@@ -1861,6 +1888,7 @@
   }
 
   function stats(c) {
+    if (c.tfStats) return c.tfStats; // transformado (Transform): atributos copiados do alvo, HP próprio
     const b = SPECIES[c.species].base;
     const L = c.level;
     const iv = c.ivs || {},
@@ -2047,12 +2075,25 @@
   const stageMult = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s)); // atributos: ×0.25 .. ×4
   const accStageMult = (s) => (s >= 0 ? (3 + s) / 3 : 3 / (3 - s)); // precisão/evasão: ×0.33 .. ×3
 
-  /** Estado de uma criatura dentro da batalha (os estágios zeram quando a luta acaba). */
-  function battler(c, side) {
+  /**
+   * Armadilhas no chão de cada lado (Spikes, Stealth Rock). Valem a luta toda (no desafio, a luta com um
+   * treinador), por isso ficam fora do battler: quem entra no lado leva o dano. reserve = quantos ainda
+   * podem entrar desse lado (a IA só arma o chão se o outro lado tiver alguém pra trocar).
+   */
+  const newField = () => ({
+    lead: { spikes: 0, rocks: false, reserve: 0 },
+    wild: { spikes: 0, rocks: false, reserve: 0 },
+  });
+  const hasHazards = (hz) => !!hz && (hz.spikes > 0 || hz.rocks);
+
+  /** Estado de uma criatura dentro da batalha (os estágios zeram quando a luta acaba). field = newField(). */
+  function battler(c, side, field = null) {
     ensureMoves(c);
     return {
       c,
       side,
+      hz: field ? field[side] : null, // armadilhas do chão deste lado
+      tf: null, // Transform: { from, species, shiny } (b.c vira uma cópia com a forma do alvo)
       stages: Object.fromEntries(STAGES.map((k) => [k, 0])),
       critStage: 0,
       used: {},
@@ -2286,6 +2327,69 @@
       ),
     );
 
+  /**
+   * Transform: o batalhador copia espécie (sprite e tipos), atributos (menos o HP), estágios e golpes do
+   * alvo, com 5 PP cada. O bicho de verdade não muda: b.c vira um Proxy que lê esses campos da cópia e o
+   * resto (HP, status, nível, item) do original. Some quando ele sai da luta ou a luta acaba.
+   */
+  function transformInto(att, def) {
+    const real = att.c,
+      t = def.c;
+    const moves = t.moves.filter((id) => MOVES[id]).slice(0, 4);
+    const over = {
+      species: t.species,
+      moves,
+      pp: Object.fromEntries(
+        moves.map((id) => [id, Math.min(5, MOVES[id].pp)]),
+      ),
+      tfStats: { ...stats(t), hp: maxHp(real) },
+    };
+    const own = (k) => Object.prototype.hasOwnProperty.call(over, k);
+    att.c = new Proxy(real, {
+      get: (o, k) => (own(k) ? over[k] : o[k]),
+      set: (o, k, v) => {
+        if (own(k)) over[k] = v;
+        else o[k] = v;
+        return true;
+      },
+    });
+    att.tf = { from: real.species, species: t.species, shiny: !!t.shiny };
+    att.stages = { ...def.stages };
+    att.critStage = def.critStage;
+  }
+
+  /** Dano das armadilhas em quem acabou de entrar (Stealth Rock pela fraqueza a Pedra, Spikes por camada). */
+  function entryHazards(b) {
+    const ev = [];
+    const hz = b && b.hz,
+      c = b && b.c;
+    if (!hasHazards(hz) || c.hp <= 0) return ev;
+    const mx = maxHp(c);
+    if (hz.rocks) {
+      const mult = typeMult('pedra', typesOf(c));
+      const amount = Math.min(c.hp, Math.max(1, Math.floor((mx * mult) / 8)));
+      if (mult > 0) {
+        c.hp -= amount;
+        ev.push({
+          kind: 'hazardDamage',
+          who: b.side,
+          hazard: 'rocks',
+          amount,
+          mult,
+        });
+      }
+    }
+    if (hz.spikes > 0 && c.hp > 0 && !typesOf(c).includes('voador')) {
+      const frac = [0, 1 / 8, 1 / 6, 1 / 4][Math.min(3, hz.spikes)];
+      const amount = Math.min(c.hp, Math.max(1, Math.floor(mx * frac)));
+      c.hp -= amount;
+      ev.push({ kind: 'hazardDamage', who: b.side, hazard: 'spikes', amount });
+    }
+    if (c.hp <= 0) ev.push({ kind: 'faint', who: b.side });
+    else checkBerry(b, ev);
+    return ev;
+  }
+
   // free = golpe chamado por outro (Metronome): sem as checagens de antes de agir e sem gastar PP.
   function useMove(att, def, id, rng = Math.random, free = false) {
     const ev = [];
@@ -2403,6 +2507,31 @@
     if (m.endure) {
       att.enduring = true;
       ev.push({ kind: 'endure', who: att.side });
+      return ev;
+    }
+    if (m.hazard) {
+      // armadilha no chão do outro lado (não depende do alvo: passa por Proteger e nunca erra)
+      const hz = def.hz;
+      if (!hz) return failNow();
+      if (m.hazard === 'spikes') {
+        if (hz.spikes >= 3) return failNow();
+        hz.spikes++;
+      } else {
+        if (hz.rocks) return failNow();
+        hz.rocks = true;
+      }
+      ev.push({
+        kind: 'hazard',
+        who: def.side,
+        hazard: m.hazard,
+        layers: hz.spikes,
+      });
+      return ev;
+    }
+    if (m.transform) {
+      if (att.tf || def.tf || def.c.hp <= 0) return failNow();
+      transformInto(att, def);
+      ev.push({ kind: 'transform', who: att.side, into: def.c.species });
       return ev;
     }
     if (m.screen) {
@@ -2609,10 +2738,12 @@
           ev,
           true,
         );
-      if (m.rapidSpin && (att.trapped || att.seeded)) {
+      if (m.rapidSpin && (att.trapped || att.seeded || hasHazards(att.hz))) {
+        const hazards = hasHazards(att.hz);
         att.trapped = null;
         att.seeded = 0;
-        ev.push({ kind: 'spin', who: att.side });
+        if (hazards) Object.assign(att.hz, { spikes: 0, rocks: false });
+        ev.push({ kind: 'spin', who: att.side, hazards });
       }
       if (m.selfConfuse && !att.confused && c.hp > 0 && rng() < 0.5)
         confuse(att, ev, true);
@@ -2784,6 +2915,17 @@
         if (m.falseSwipe) score *= 0.8;
       } else if (m.effect?.confuse) {
         score = foe.confused ? 0 : 40 * ((m.acc ?? 100) / 100);
+      } else if (m.hazard) {
+        // só vale com gente pra entrar do outro lado (selvagem não troca)
+        const hz = foe.hz;
+        const room =
+          hz && (m.hazard === 'spikes' ? hz.spikes < 3 : !hz.rocks);
+        score =
+          room && hz.reserve > 0
+            ? (m.hazard === 'rocks' ? 48 : 38) + 6 * Math.min(3, hz.reserve)
+            : 0;
+      } else if (m.transform) {
+        score = self.tf || foe.tf ? 0 : 120; // copiar o inimigo logo no começo
       } else if (m.screen) {
         score = self[m.screen] ? 0 : 30;
       } else if (m.haze) {
@@ -4452,6 +4594,9 @@
     restorePp,
     hasPp,
     battler,
+    newField,
+    entryHazards,
+    hasHazards,
     effStat,
     moveDamage,
     useMove,

@@ -35,7 +35,11 @@ sozinhos). Ele gera `shared/db-data.js`, que o jogo carrega. Sem arquivos aqui, 
   turnos; Rapid Spin solta), Tri Attack, Jump Kick (errou, se machuca), poder pela vida (Flail, Eruption), pelo
   carinho (Return, Frustration), Facade, False Swipe (deixa com 1 de HP), Magnitude, Present, Endeavor,
   Reflect/Light Screen (metade do dano por 5 turnos), Haze, Belly Drum, Pain Split, Endure, Memento, Metronome,
-  Splash e Dream Eater (só em quem dorme). O que ainda não tem mecânica fica como golpe simples; o
+  Splash, Dream Eater (só em quem dorme), Spikes (até 3 camadas no chão do outro lado: quem entra perde 1/8,
+  1/6 ou 1/4 do HP; voador não pisa; Rapid Spin varre) e Transform (copia forma, tipos, atributos menos o HP,
+  estágios e golpes com 5 PP do alvo, até sair da luta; o bicho salvo não muda). Stealth Rock não existe no
+  banco da 3ª geração: vem do jogo (1/8 do HP × a fraqueza a Pedra), ensinada pela `mt51` (à venda, Pedra e
+  Terra). O que ainda não tem mecânica fica como golpe simples; o
   `npm run validar` lista quais.
 - MTs e MOs: as do banco substituem as do jogo. `TM06_TOXIC` vira a `mt06` (Toxic) e `HM01_CUT` a `mo01`; quem
   aprende é a lista do arquivo; preço = preço do item `ITEM_TM06` no arquivo de itens / 10. Sem preço, ela não
