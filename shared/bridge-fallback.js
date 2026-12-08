@@ -17,7 +17,7 @@
   function candidates() {
     const G = window.Game;
     const out = ['items/capsula.png', 'items/super.png', 'tiles/default_ground.png', 'tiles/default_bg.png',
-      ...['hud', 'toast', 'card', 'button', 'background', 'coin', 'capsule', 'fly'].map((n) => `ui/${n}.png`)];
+      ...['hud', 'toast', 'card', 'button', 'background', 'coin', 'capsule', 'fly', 'hatch'].map((n) => `ui/${n}.png`), 'creatures/0egg.png'];
     if (G) {
       G.SPECIES_ORDER.forEach((id, i) => {
         const n = String(i + 1);

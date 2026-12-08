@@ -904,12 +904,21 @@
     // creche e ovos andam com o tempo de jogo
     for (const e of G.tickBreeding(state, dt)) {
       if (e.type === 'egg') toast('A creche achou um ovo! 🥚', 3.5);
-      if (e.type === 'hatch') {
-        toast(`O ovo chocou! Nasceu um ${name(e.creature)}${e.creature.gender ? (e.creature.gender === 'F' ? ' ♀' : ' ♂') : ''}!`, 4);
-        sim.flash = 1;
+      if (e.type === 'hatch') { // animação no lugar do ovo; o aviso sai quando ele estoura
+        const hf = { t: 0, c: e.creature, told: false };
+        if (state.settings.collapsed) { hatchToast(e.creature); hf.told = true; }
+        if (sim.hatchFx) (sim.hatchQueue = sim.hatchQueue || []).push(hf); // um de cada vez
+        else sim.hatchFx = hf;
       }
       save();
       sync();
+    }
+
+    if (sim.hatchFx) {
+      const hf = sim.hatchFx;
+      hf.t += dt * 1000;
+      if (!hf.told && hf.t >= HATCH.pop) { hf.told = true; hatchToast(hf.c); sim.flash = 0.6; }
+      if (hf.t >= HATCH.total) sim.hatchFx = (sim.hatchQueue || []).shift() || null;
     }
 
     // evolução: começa quando não tem luta acontecendo e segura o resto do jogo até acabar
@@ -2123,6 +2132,68 @@
   }
 
   /** Quem anda atrás do líder (e onde), conforme "só o líder" / "equipe toda". */
+  // ---------- Ovos na equipe e eclosão (ui/hatch.png: quadros 32×32 lado a lado) ----------
+  // Sequência do hatch.json: [quadro, ms]. Pode trocar no sprites.json ("ui/hatch.png": { "sequencia": [...] }).
+  const HATCH_SEQ = [[0,700],[1,110],[0,110],[2,110],[0,110],[1,110],[0,110],[2,110],[0,110],[0,500],[3,120],[4,100],[3,100],[5,100],[3,100],[4,100],[3,100],[5,100],[3,100],[3,450],[6,120],[7,80],[6,80],[8,80],[6,80],[7,80],[6,80],[8,80],[6,80],[7,80],[6,80],[8,80],[6,80],[6,300],[9,60],[6,60],[10,60],[6,60],[9,60],[6,60],[10,60],[6,60],[6,200],[16,70],[11,200],[14,50],[11,50],[15,50],[11,50],[14,50],[11,50],[15,50],[11,50],[14,50],[11,50],[15,50],[11,50],[14,50],[11,50],[15,50],[11,50],[16,50],[11,50],[16,50],[17,70],[18,70],[17,50],[18,90],[19,70],[20,70],[21,70],[22,70],[23,90],[24,90]];
+  const HATCH_POP_FRAME = 19; // 'estouro0': os cacos saem e o filhote aparece
+  const HATCH = (() => {
+    const total = HATCH_SEQ.reduce((a, [, ms]) => a + ms, 0);
+    let pop = 0;
+    for (const [f, ms] of HATCH_SEQ) { if (f === HATCH_POP_FRAME) break; pop += ms; }
+    return { total, pop };
+  })();
+  const EGG_STAGE = [0, 3, 6, 11]; // ovo inteiro -> rachaduras (cada um com _esq e _dir logo depois)
+  const hatchToast = (c) => toast(`O ovo chocou! Nasceu um ${name(c)}${c.gender ? (c.gender === 'F' ? ' ♀' : ' ♂') : ''}!`, 4);
+  /** Desenha o quadro f do hatch.png com a caixa de 64 px começando em x (o pé do ovo no chão). */
+  function hatchFrame(f, x) {
+    const im = A.image('ui/hatch.png');
+    if (im && im.complete !== false && (im.naturalWidth || im.width)) {
+      ctx.drawImage(im, f * 32, 0, 32, 32, snap(x), FEET - 56, 64, 64);
+      return;
+    }
+    const eg = A.image('creatures/0egg.png'); // sem a tira: o ovo parado
+    if (eg && f < HATCH_POP_FRAME && (eg.naturalWidth || eg.width)) {
+      const [cx, cy, cw, ch] = (A.cfgOf('creatures/0egg.png').crop) || [0, 0, eg.width, eg.height];
+      ctx.drawImage(eg, cx, cy, cw, ch, snap(x + 32 - cw), FEET - ch * 2, cw * 2, ch * 2);
+    }
+  }
+  /** Ovos levados na equipe: vão no fim da fila, pulando junto, mais rachados quanto mais perto de chocar. */
+  function drawTeamEggs(walking, tick) {
+    if (state.settings.showTeam === false) return;
+    const eggs = G.teamEggs(state);
+    const n0 = state.team.length; // posição na fila logo depois do último bicho
+    eggs.forEach((e, j) => {
+      const x = leadX - GAP * (n0 + j) - (n0 + j === 1 ? 2 : 0);
+      if (x < -BOX) return;
+      const st = Math.min(3, Math.floor((e.progress / e.need) * 4));
+      const period = 3.2 - st * 0.7, ph = (sim.anim + j * 0.9) % period;
+      const f = EGG_STAGE[st] + (ph < 0.11 ? 1 : ph >= 0.22 && ph < 0.33 ? 2 : 0); // balança de vez em quando
+      footShadow(x + BOX / 2, FEET, 26);
+      ctx.save();
+      if (walking && (tick + j) % 2 === 0) ctx.translate(0, -2);
+      hatchFrame(f, x);
+      ctx.restore();
+    });
+  }
+  /** A eclosão: o ovo balança, racha, brilha e estoura; o filhote aparece no estouro, com os cacos por cima. */
+  function drawHatchFx(team) {
+    const hf = sim.hatchFx;
+    if (!hf) return;
+    for (const q of sim.hatchQueue || []) { // na fila: ovo rachado esperando a vez
+      const m = team.find((t) => t.c.uid === q.c.uid);
+      if (m && m.x > -BOX) { footShadow(m.x + BOX / 2, FEET, 26); hatchFrame(EGG_STAGE[3], m.x); }
+    }
+    const seq = (A.cfgOf('ui/hatch.png').sequencia) || HATCH_SEQ;
+    let acc = 0, f = null;
+    for (const [fr, ms] of seq) { acc += ms; if (hf.t < acc) { f = fr; break; } }
+    if (f == null) return;
+    const m = team.find((t) => t.c.uid === hf.c.uid);
+    const x = m ? m.x : leadX - GAP * Math.max(1, state.team.length - 1);
+    if (x < -BOX) return;
+    if (hf.t < HATCH.pop) footShadow(x + BOX / 2, FEET, 26);
+    hatchFrame(f, x);
+  }
+
   function mates(lead) {
     if (state.settings.showTeam === false) return [];
     return state.team.filter((c) => c !== lead).map((c, i) => ({ c, x: leadX - GAP * (i + 1) - (i === 0 ? 2 : 0) })).filter((m) => m.x > -BOX);
@@ -2318,12 +2389,15 @@
     let animX = null;
     team.forEach(({ c, x }, i) => {
       if (anim && anim.uid === c.uid) return; // está evoluindo no lugar do líder
+      if (sim.hatchFx && sim.hatchFx.c.uid === c.uid && sim.hatchFx.t < HATCH.pop) return; // ainda no ovo
+      if ((sim.hatchQueue || []).some((h) => h.c.uid === c.uid)) return; // na fila pra chocar
       if (flyMatesHidden()) return; // voltaram pra cápsula durante o voo
       const still = A.creature(c.species, c.shiny).frames > 1;
       const dy = still ? 0 : walking ? ((tick + i + 1) % 2 === 0 ? -2 : 0) : (((tick >> 2) + i + 1) % 2 === 0 ? -2 : 0);
       const sz = sprite(c.species, c.shiny, x, { dy, alpha: c.hp <= 0 ? 0.45 : 1 });
       if (canEvolve(c)) upArrow(x + BOX / 2, FEET - sz.h);
     });
+    if (!flyMatesHidden()) { drawTeamEggs(walking, tick); drawHatchFx(team); }
     const animated = A.creature(lead.species, lead.shiny).frames > 1;
     const bob = animated || resting ? 0 : walking || sim.phase === 'caught' ? (tick % 2 === 0 ? -2 : 0) : ((tick >> 2) % 2 === 0 ? -2 : 0);
     // quem está evoluindo vira o "líder" na faixa durante a animação (o líder de verdade some até acabar)
@@ -2466,9 +2540,10 @@
 
   function eggInfo() {
     const eggs = state.eggs || [];
-    const e = [...eggs].sort((a, b) => b.progress / b.need - a.progress / a.need)[0];
+    const e = [...eggs].filter((x) => x.inTeam).sort((a, b) => b.progress / b.need - a.progress / a.need)[0];
     const [a, b] = (state.daycare && state.daycare.mons) || [];
-    const hint = G.breedChance(a, b) > 0 ? 'Casal na creche: logo vem um ovo.' : a && b ? 'Esse par não põe ovo.' : 'Deixe um casal na creche.';
+    const hint = eggs.length ? 'Ovo guardado: leve na equipe (creche) pra chocar.'
+      : G.breedChance(a, b) > 0 ? 'Casal na creche: logo vem um ovo.' : a && b ? 'Esse par não põe ovo.' : 'Deixe um casal na creche.';
     return {
       egg: e ? { pct: Math.floor((e.progress / e.need) * 100), left: Math.ceil((e.need - e.progress) * 2) } : null, // ~2 passos por segundo
       eggs: eggs.length, eggsMax: G.EGGS_MAX, daycareHint: hint,
@@ -2859,6 +2934,7 @@
     'spawn <bicho> [nv] [shiny]  - selvagem agora, captura garantida',
     'lendario  - o lendário do lugar aparece agora (Seafoam, Power Plant, Mt. Ember, Cerulean, Faraway Island)',
     'historia [reset]  - eventos de história (feitos ou não); reset faz acontecerem de novo',
+    'ovo [bicho] | ovo chocar  - um ovo na equipe (do casal da creche, ou do bicho); chocar = os ovos da equipe chocam já',
     'catch on|off  - toda captura sai 100%',
     'item <item> [qtd]  - ex.: item ultra-ball 10',
     'level <nv>  - nível do líder (aprende os golpes até lá)',
@@ -2890,7 +2966,7 @@
           const cr = G.createCreature(sp, Math.max(1, Math.min(100, f.num || 5)));
           cr.shiny = f.shiny || cr.shiny;
           G.stampMet(cr, 'console', state.zone);
-          const toTeam = f.team && state.team.length < G.TEAM_MAX;
+          const toTeam = f.team && G.teamRoom(state) > 0;
           (toTeam ? state.team : state.box).push(cr);
           state.dex.seen[sp] = true; state.dex.caught[sp] = true;
           say(`${name(cr)} nv ${cr.level} foi pro ${toTeam ? 'time' : 'Baú'}.`);
@@ -2899,6 +2975,29 @@
         case 'historia': case 'story': {
           if (args[0] === 'reset') { state.story = {}; say('Eventos de história zerados (acontecem de novo ao chegar no lugar).'); break; }
           G.STORY.forEach((e) => say(`${G.storyDone(state, e.id) ? '✓' : '·'} ${e.id} em ${G.zoneById(e.zone).name}${e.give ? ` (dá ${(G.SHOP[e.give] || G.HELD[e.give]).name})` : ''}`));
+          break;
+        }
+        case 'ovo': case 'egg': {
+          if (args[0] === 'chocar' || args[0] === 'hatch') {
+            const eggs = G.teamEggs(state);
+            eggs.forEach((e) => { e.progress = e.need - 0.05; });
+            say(eggs.length ? `${eggs.length} ovo(s) chocando agora.` : 'Nenhum ovo na equipe.');
+            break;
+          }
+          if ((state.eggs || []).length >= G.EGGS_MAX) { say(`Já tem ${G.EGGS_MAX} ovos.`); break; }
+          const [pa, pb] = (state.daycare && state.daycare.mons) || [];
+          let egg;
+          if (args[0]) {
+            const sp = findSpecies(args[0]);
+            if (!sp) { say(`Bicho não encontrado: ${args[0]}`); break; }
+            const p1 = G.createCreature(sp, 10), p2 = G.createCreature(sp, 10);
+            p1.gender = 'F'; p2.gender = 'M';
+            egg = G.makeEgg(p1, p2); egg.species = G.SPECIES[sp] ? sp : egg.species;
+          } else if (G.breedChance(pa, pb) > 0) egg = G.makeEgg(pa, pb);
+          else { say('Sem casal na creche: use "ovo <bicho>".'); break; }
+          egg.inTeam = G.teamRoom(state) > 0;
+          state.eggs.push(egg);
+          say(`Ovo ${egg.inTeam ? 'na equipe' : 'guardado (equipe cheia)'}: vai sair ${name({ species: egg.species })}.`);
           break;
         }
         case 'lendario': case 'legend': { // o lendário do lugar, como se tivesse aparecido sozinho
@@ -3128,6 +3227,10 @@
       }
       case 'daycareTake':
         if (G.daycareTake(state, cmd.uid)) toast('Buscou na creche');
+        break;
+      case 'eggMove':
+        if (G.eggMove(state, cmd.id, cmd.toTeam)) toast(cmd.toTeam ? 'O ovo foi pra equipe: choca enquanto vocês andam' : 'Ovo guardado (para de chocar)');
+        else if (cmd.toTeam) toast('A equipe está cheia (o ovo ocupa uma vaga)');
         break;
       case 'hold': {
         const c = [...state.team, ...state.box].find((x) => x.uid === cmd.uid);

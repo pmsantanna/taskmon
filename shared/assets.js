@@ -416,11 +416,22 @@
   }
 
   const has = (key) => !!files[key.toLowerCase()];
+  /**
+   * Ícone do ovo (creatures/0egg.png) como HTML: um <span> com o PNG de fundo, recortado em "crop"
+   * ([x, y, w, h] no sprites.json) e ampliado k vezes, sem borrar. Sem o PNG, usa o caminho padrão.
+   */
+  function eggIcon(k = 2, attrs = '') {
+    const key = 'creatures/0egg.png', img = files[key];
+    const url = img ? img.src : '../assets/sprites/' + key;
+    const W = (img && img.width) || 40, H = (img && img.height) || 30;
+    const [cx, cy, cw, ch] = Array.isArray(cfgOf(key).crop) ? cfgOf(key).crop : [0, 0, W, H];
+    return `<span class="px egg-ico" role="img" aria-label="Ovo" ${attrs} style="display:inline-block;flex-shrink:0;width:${cw * k}px;height:${ch * k}px;background:url('${url}') ${-cx * k}px ${-cy * k}px / ${W * k}px ${H * k}px no-repeat;image-rendering:pixelated"></span>`;
+  }
   const list = () => Object.keys(files).sort();
 
   root.Assets = {
     load, onChange, get version() { return version; },
-    creature, item, badge, fx, tile, horizon, ui, prop, image, has, list, cfgOf,
+    creature, item, badge, fx, tile, horizon, eggIcon, ui, prop, image, has, list, cfgOf,
     PALETTES, setPalette, get palette() { return palette; }, get paletteId() { return paletteId; },
     frameAt, drawSheet, drawTiled, drawNine, sheetUrl, silhouetteUrl,
   };

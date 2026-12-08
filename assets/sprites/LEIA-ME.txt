@@ -54,6 +54,11 @@ tiles\default_ground.png / default_bg.png
   Zonas: campina, lago, caverna, floresta, vulcao
 
 ui\capsule.png                  Ícone de cápsula (faixa e painéis).
+ui\hatch.png                    Animação do ovo chocando: quadros 32x32 lado a lado (ovo,
+                                rachaduras, brilho e estouro). A ordem e o tempo de cada
+                                quadro podem ir no sprites.json: "sequencia": [[quadro, ms], ...].
+creatures\0egg.png              Ícone do ovo nos painéis. "crop": [x, y, w, h] no sprites.json
+                                recorta o ovo de dentro do PNG.
 
 fx\<tipo>.png                   Efeito do golpe na luta, tocado uma vez em cima do alvo.
                                 Também vale fx\fx_<tipo>.png. Quadros quadrados lado a

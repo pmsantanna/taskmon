@@ -109,7 +109,6 @@
     const [, , w, h] = vb.split(' ').map(Number);
     return `<svg width="${size}" height="${Math.round((size * h) / w)}" viewBox="${vb}" shape-rendering="crispEdges" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="${d}"/></svg>`;
   };
-  const EGG = '../assets/b/ovo.png';
   const COIN = '../assets/b/moeda.png';
 
   /** Folha de sprite como <span> (anima com CSS em degraus). */
@@ -316,8 +315,14 @@
    */
   function partyRow(selUid, cls = '') {
     const lead = G.getLead(state);
+    const eggs = G.teamEggs(state);
     return `<div class="party${cls}">${Array.from({ length: G.TEAM_MAX }, (_, i) => {
       const m = state.team[i];
+      const egg = !m && eggs[i - state.team.length];
+      if (egg) { // ovo levado na equipe: ocupa a vaga e choca enquanto anda
+        const k = egg.progress / egg.need;
+        return `<button class="slot egg-slot" data-cmd="open" data-to="creche" title="Ovo · ${Math.floor(k * 100)}% chocado (creche)">${A.eggIcon(2)}<span class="hp"><i style="width:${pct(k)};background:#e0c060"></i></span></button>`;
+      }
       if (!m) return `<div class="slot empty" data-drop="team:${i}"></div>`;
       const rr = m.hp / G.maxHp(m);
       return `<button class="slot${m.uid === lead?.uid ? ' lead' : ''}${m.uid === selUid ? ' on pulse' : ''}" data-cmd="select" data-uid="${m.uid}" draggable="true" data-drag="team:${m.uid}" data-drop="team:${i}" title="${esc(G.SPECIES[m.species].name)} NV${m.level} · arraste pra mudar a ordem">
@@ -341,7 +346,7 @@
     const actions = evoBtn(c) + (inTeam
       ? `${c.uid !== lead?.uid ? `<button class="pk sm" data-cmd="setLead" data-uid="${c.uid}" title="Definir como líder">★ LÍDER</button>` : '<span class="pk sm on" style="display:inline-flex;align-items:center">★ LÍDER</span>'}
          <button class="pk sm" data-cmd="toBox" data-uid="${c.uid}" ${state.team.length <= 1 ? 'disabled' : ''} title="Mandar pro Baú">BAÚ</button>`
-      : `<button class="pk sm green" data-cmd="toTeam" data-uid="${c.uid}" ${state.team.length >= G.TEAM_MAX ? 'disabled' : ''}>→ EQUIPE</button>`);
+      : `<button class="pk sm green" data-cmd="toTeam" data-uid="${c.uid}" ${G.teamRoom(state) <= 0 ? 'disabled' : ''}>→ EQUIPE</button>`);
     return `
       <div class="show">
         ${portrait(c.species, { shiny: c.shiny, foot: `<span class="ss gold" style="font-size:12px;line-height:1">NV${c.level}</span><div class="bar grow"><i style="width:${pct(r)};background:${hpColor(r)}"></i></div><span class="ss" style="font-size:10px;line-height:1">HP</span>` })}
@@ -379,7 +384,7 @@
       </div>
       <nav class="menu" aria-label="Menu">
         <button class="sq" data-cmd="open" data-to="caixa" title="Baú (${state.box.length})" aria-label="Baú">${svg('chest', 24)}</button>
-        <button class="sq" data-cmd="open" data-to="creche" title="Creche" aria-label="Creche"><img class="px" src="${EGG}" width="20" height="24" alt=""></button>
+        <button class="sq" data-cmd="open" data-to="creche" title="Creche" aria-label="Creche">${A.eggIcon(2)}</button>
         <button class="sq" data-cmd="open" data-to="status" title="Golpes e status" aria-label="Golpes">${svg('sword', 24)}</button>
         <button class="sq" data-cmd="open" data-to="dex" title="Dex" aria-label="Dex">${svg('dex', 24)}</button>
         <button class="sq" data-cmd="open" data-to="mapa" title="Mapa" aria-label="Mapa">${svg('map', 24)}</button>
@@ -763,7 +768,7 @@
         IV <input type="number" min="0" max="100" placeholder="0" data-f="minIv" value="${esc(boxFilter.minIv)}"> A <input type="number" min="0" max="100" placeholder="100" data-f="maxIv" value="${esc(boxFilter.maxIv)}">
         <select data-sort>${opt('recent', 'Recentes', boxSort)}${opt('species', 'Espécie', boxSort)}${opt('level', 'Nível', boxSort)}${opt('iv', 'IV', boxSort)}</select>
       </div>
-      <div class="inset boxteam"><span class="lbl">EQUIPE ${state.team.length}/${G.TEAM_MAX} · ARRASTE ENTRE A EQUIPE E O BAÚ</span>${partyRow(sel, ' sm')}</div>
+      <div class="inset boxteam"><span class="lbl">EQUIPE ${G.TEAM_MAX - G.teamRoom(state)}/${G.TEAM_MAX} · ARRASTE ENTRE A EQUIPE E O BAÚ</span>${partyRow(sel, ' sm')}</div>
       <div class="inset scroll" style="flex:1;min-height:0" data-drop="box">
         ${list.length ? `<div class="boxgrid">${list.slice(0, 280).map((m) => `<button class="cell${marked.has(m.uid) ? ' sel' : ''}${m.uid === sel ? ' on' : ''}" data-cmd="boxCell" data-uid="${m.uid}" draggable="true" data-drag="box:${m.uid}" title="${esc(G.SPECIES[m.species].name)} NV${m.level} · IV ${G.ivPercent(m)}%${m.locked ? ' · trancado' : ''}">
             <span class="lv">${m.level}</span>${spr(m.species, { shiny: m.shiny, size: 32 })}<span class="mk">${m.locked ? '🔒' : marked.has(m.uid) ? '✓' : ''}</span></button>`).join('')}</div>`
@@ -772,7 +777,7 @@
       <div class="inset" style="padding:8px 10px;display:flex;align-items:center;gap:8px;flex-shrink:0;min-height:52px">
         ${inBox ? `${spr(c.species, { shiny: c.shiny, size: 32 })}<span class="grow" style="display:flex;flex-direction:column;gap:3px"><b style="font-size:15px;color:#f2ecd8">${esc(G.SPECIES[c.species].name)}${c.shiny ? ' ✦' : ''} ${gender(c, 13)}</b><span class="ss muted" style="font-size:9px">NV${c.level} · IV ${G.ivPercent(c)}% · ${esc(G.NATURES[c.nature]?.name || '')}</span></span>
           <button class="pk sm" data-cmd="lock" data-uid="${c.uid}">${c.locked ? 'DESTRANCAR' : 'TRANCAR'}</button>
-          <button class="pk sm green" data-cmd="toTeam" data-uid="${c.uid}" ${state.team.length >= G.TEAM_MAX ? 'disabled' : ''}>→ EQUIPE</button>
+          <button class="pk sm green" data-cmd="toTeam" data-uid="${c.uid}" ${G.teamRoom(state) <= 0 ? 'disabled' : ''}>→ EQUIPE</button>
           <button class="pk sm" data-cmd="open" data-to="status">STATUS</button>`
           : '<span class="muted grow" style="font-size:13px">Clique num bicho pra ver. Arraste pra equipe (ou de lá pra cá) pra mover. MARCAR escolhe quem soltar.</span>'}
       </div>
@@ -799,12 +804,15 @@
       <div class="inset" style="flex-shrink:0;padding:4px 4px">
         <div style="padding:4px 8px"><span class="lbl">OVOS ${eggs.length}/${G.EGGS_MAX}</span></div>
         ${eggs.length ? eggs.map((e) => {
-          const k = e.progress / e.need;
-          return `<div class="egg"><img class="px" src="${EGG}" width="24" height="28" alt="Ovo">
-            <span class="grow" style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:600;color:#f2ecd8">Ovo <span class="muted" style="font-size:12px">${k > 0.85 ? 'quase chocando!' : k > 0.5 ? 'se mexendo…' : 'vai demorar'}</span></span>
+          const k = e.progress / e.need, room = G.teamRoom(state) > 0;
+          const mood = !e.inTeam ? 'guardado: leve na equipe pra chocar' : k > 0.85 ? 'quase chocando!' : k > 0.5 ? 'se mexendo…' : 'vai demorar';
+          return `<div class="egg"${e.inTeam ? '' : ' style="opacity:.7"'}>${A.eggIcon(2)}
+            <span class="grow" style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:600;color:#f2ecd8">Ovo${e.inTeam ? ' <span class="ss" style="font-size:9px;color:#1b1608;background:#8ac25a;padding:1px 4px">NA EQUIPE</span>' : ''} <span class="muted" style="font-size:12px">${mood}</span></span>
             <span class="eggbar"><i style="width:${Math.round(k * 100)}%"></i></span></span>
-            <span class="ss" style="font-size:10px;color:#d8dcd6;text-align:right">FALTAM<br>${fmt(Math.ceil((e.need - e.progress) * 2))} PASSOS</span></div>`;
-        }).join('') : '<p class="muted" style="margin:4px 8px 8px;font-size:13px">Sem ovos. Eles chocam sozinhos com o tempo de jogo.</p>'}
+            <span class="ss" style="font-size:10px;color:#d8dcd6;text-align:right">FALTAM<br>${fmt(Math.ceil((e.need - e.progress) * 2))} PASSOS</span>
+            ${e.inTeam ? `<button class="pk sm" data-cmd="eggMove" data-id="${e.id}" data-to="box" title="Guardar (para de chocar e libera a vaga)">GUARDAR</button>`
+              : `<button class="pk sm green" data-cmd="eggMove" data-id="${e.id}" data-to="team" ${room ? '' : 'disabled'} title="${room ? 'Levar na equipe pra chocar' : 'A equipe está cheia'}">LEVAR</button>`}</div>`;
+        }).join('') : '<p class="muted" style="margin:4px 8px 8px;font-size:13px">Sem ovos. Eles chocam levados na equipe (ocupam uma vaga), com o tempo de jogo. Do ovo sai qualquer bicho dos grupos de ovo do casal.</p>'}
       </div>
       <div class="inset scroll" style="flex:1;min-height:0;padding:2px">
         <div style="padding:6px 8px"><span class="lbl">DEIXAR NA CRECHE</span></div>
@@ -1152,7 +1160,7 @@
       ...s, battle: null, resting: null, lastSaved: null, today: null,
       team: s.team.map((c) => [c.uid, c.species, c.level, c.xp, Math.round(c.hp), c.moves, c.known, c.status, c.effort, c.held, c.locked, c.pp]),
       box: s.box.map((c) => [c.uid, c.level, c.locked, c.held, c.moves]),
-      eggs: KIND === 'creche' ? s.eggs : (s.eggs || []).length,
+      eggs: KIND === 'creche' ? s.eggs : (s.eggs || []).map((e) => (e.inTeam ? Math.floor((e.progress / e.need) * 20) : -1)), // vaga do ovo na equipe
       ui, sel, v: A.version, marked: [...marked], boxFilter, boxSort, pinned, fighting: !!s.battle,
     };
     const key = JSON.stringify(slim);
@@ -1319,6 +1327,7 @@
       }
       case 'daycarePut': send({ type: 'daycarePut', uid: d.uid }); break;
       case 'daycareTake': send({ type: 'daycareTake', uid: d.uid }); break;
+      case 'eggMove': send({ type: 'eggMove', id: d.id, toTeam: d.to === 'team' }); break;
       case 'dexSel': set({ dexSel: Number(d.i) }); break;
       case 'dexTab': set({ dexTab: d.tab }); break;
       case 'dexFilter': set({ dexFilter: { all: 'caught', caught: 'seen', seen: 'all' }[ui.dexFilter] }); break;

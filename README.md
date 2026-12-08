@@ -122,7 +122,7 @@ No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na 
 - Fechou o app? Ao abrir de novo você ganha o progresso do tempo fora (até 8 h).
 - **Golpes**: cada criatura tem até 4, aprendidos por nível ou por MT. No STATUS, **TROCAR** escolhe os
   ativos; clique num golpe pra ver a descrição e clique de novo pra abrir os detalhes.
-- **Creche e ovos**: deixe um casal na **Creche** (ovo na EQUIPE); os ovos chocam sozinhos com o tempo.
+- **Creche e ovos**: deixe um casal na **Creche** (ovo na EQUIPE); o ovo choca levado na equipe, com o tempo.
 - **Ajustes**: engrenagem no topo da EQUIPE.
 - **MTs**: aba MTs da Loja. Compre ou ache as exclusivas em batalha e ensine pra quem for compatível.
 - **Espécies** ficam todas em [`shared/species.js`](shared/species.js): nome, tipos, atributos, captura,
@@ -276,10 +276,17 @@ o time com o inicial que vence o seu (você com Bulbasaur, ele com Charmander), 
 - Cada espécie tem uma proporção de fêmeas: iniciais 12,5% (como no original), a maioria 50%, Boitatá sem sexo.
 - Na **creche** (2 vagas), um macho e uma fêmea que compartilham um **grupo de ovo** (Campo, Água, Planta,
   Inseto, Mineral, Voador) tentam fazer um ovo a cada 60 s de jogo: 50% se são da mesma linhagem, 25% se não.
-- O filhote é da **forma base da mãe**, nasce no nível 1, herda **3 IVs** sorteados dos pais (5 se um deles
-  segura o **Laço do Destino**) e a **natureza** de quem segura a **Pedra Eterna**. Brilhante: 1 em 256.
-- Até 4 ovos chocando ao mesmo tempo, de 5 a 20 min de jogo conforme a raridade (contam também com o app fechado).
-- Sprite do ovo: `creatures/_egg.png` na pasta de sprites.
+- Do ovo sai **qualquer bicho dos grupos de ovo que o casal divide** (formas base, sem lendários), sorteado
+  por igual: um casal Voador pode dar Pidgey, Spearow, Zubat, Doduo, Farfetch'd... É o jeito fácil de achar
+  bichos que não aparecem por perto. O filhote nasce no nível 1, herda **3 IVs** sorteados dos pais (5 se um
+  deles segura o **Laço do Destino**) e a **natureza** de quem segura a **Pedra Eterna**. Brilhante: 1 em 256.
+- O ovo **só choca levado na equipe**: ocupa uma das 6 vagas, vai no fim da fila na faixa (mais rachado quanto
+  mais perto de chocar) e anda com o tempo de jogo. Ovo que chega com a equipe cheia fica **guardado** e parado;
+  na Creche, LEVAR/GUARDAR troca. Até 4 ovos no total, de 5 a 20 min de jogo conforme a raridade.
+- Ao chocar, a faixa toca a animação (`ui/hatch.png`, quadros 32×32; a sequência pode ir no `sprites.json`
+  em `"sequencia": [[quadro, ms], ...]`) e o filhote aparece no estouro. Vários ovos chocam um de cada vez.
+- Ícone do ovo nos painéis e na ficha: `creatures/0egg.png`, recortado pelo `"crop": [x, y, w, h]` do
+  `sprites.json`. No console de testes: `ovo [bicho]` põe um ovo na equipe e `ovo chocar` choca na hora.
 
 ### IVs e níveis de esforço (como no Legends: Arceus)
 

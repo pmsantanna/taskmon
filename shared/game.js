@@ -1763,6 +1763,11 @@
   }
 
   const TEAM_MAX = 6;
+  /** Ovos levados na equipe (ocupam vaga e são os únicos que chocam). */
+  const teamEggs = (state) => (state.eggs || []).filter((e) => e.inTeam);
+  /** Vagas livres na equipe (bichos + ovos levados). */
+  const teamRoom = (state) =>
+    TEAM_MAX - state.team.length - teamEggs(state).length;
   const TM_DROP_CHANCE = 0.025; // por vitória, se ainda houver MT exclusiva pra achar na zona
   const SHINY_CHANCE = 1 / 256;
   const OFFLINE_CAP_S = 8 * 3600;
@@ -3257,6 +3262,8 @@
         state.daycare.egg = null;
     }
     state.eggs = (state.eggs || []).filter((e) => SPECIES[e.species]);
+    for (const e of state.eggs) // saves de antes: ovo vai pra equipe se couber
+      if (typeof e.inTeam !== 'boolean') e.inTeam = teamRoom(state) > 0;
     if (!state.team.length && state.box.length)
       state.team.push(state.box.shift());
     if (!state.team.length) state.starterChosen = false;
@@ -3667,7 +3674,7 @@
     c.hp = maxHp(c);
     afterBattle(c);
     restorePp(c);
-    if (state.team.length < TEAM_MAX) state.team.push(c);
+    if (teamRoom(state) > 0) state.team.push(c);
     else state.box.push(c);
     state.dex.caught[c.species] = true;
     state.stats.caught++;
@@ -3848,8 +3855,9 @@
 
   // ---------- Creche, ovos e eclosão ----------
   // Dois bichos de sexos opostos que compartilham um grupo de ovo, deixados na creche, às vezes
-  // produzem um ovo. O filhote é da forma base da mãe, herda 3 IVs dos pais (5 com Laço do Destino)
-  // e a natureza de quem segura a Pedra Eterna. O ovo choca com o tempo de jogo.
+  // produzem um ovo. O filhote é qualquer forma base (não lendária) dos grupos de ovo que o casal
+  // divide, herda 3 IVs dos pais (5 com Laço do Destino) e a natureza de quem segura a Pedra Eterna.
+  // O ovo só choca levado na equipe (ocupa uma vaga), com o tempo de jogo; guardado, fica parado.
   const DAYCARE_MAX = 2;
   const EGGS_MAX = 4;
   const EGG_CHECK_S = 60; // a cada quanto tempo a creche tenta fazer um ovo
@@ -3882,9 +3890,25 @@
   /** Tempo (s) pra chocar: espécies mais raras demoram mais. */
   const hatchTime = (sp) => Math.round(300 + (1 - SPECIES[sp].catch) * 900);
 
+  /** Formas base (não lendárias) dos grupos de ovo que os dois dividem: o que pode sair do ovo. */
+  function eggPool(a, b) {
+    const ga = SPECIES[a.species].egg,
+      gb = SPECIES[b.species].egg;
+    const shared = ga.filter((g) => gb.includes(g) && g !== 'indefinido');
+    const out = SPECIES_ORDER.filter((sp) => {
+      const d = SPECIES[sp];
+      return (
+        !d.legendary &&
+        baseSpecies(sp) === sp &&
+        (d.egg || []).some((g) => shared.includes(g))
+      );
+    });
+    return out.length ? out : [baseSpecies((a.gender === 'F' ? a : b).species)];
+  }
+
   function makeEgg(a, b, rng = Math.random) {
-    const mother = a.gender === 'F' ? a : b;
-    const species = baseSpecies(mother.species);
+    const pool = eggPool(a, b);
+    const species = pool[randInt(rng, 0, pool.length - 1)];
     const knot = [a, b].some((p) => p.held === 'laco_destino');
     const stats = [...STAT_KEYS].sort(() => rng() - 0.5).slice(0, knot ? 5 : 3);
     const ivs = Object.fromEntries(
@@ -3922,7 +3946,7 @@
     stampMet(c, 'ovo', 'creche');
     c.hp = maxHp(c);
     ensureMoves(c);
-    if (state.team.length < TEAM_MAX) state.team.push(c);
+    if (teamRoom(state) > 0) state.team.push(c);
     else state.box.push(c);
     state.dex.seen[c.species] = true;
     state.dex.caught[c.species] = true;
@@ -3953,11 +3977,13 @@
       }
     } else if (!chance) dc.t = 0;
     if (dc.egg && state.eggs.length < EGGS_MAX) {
-      // pega o ovo sozinho quando há espaço
+      // pega o ovo sozinho quando há espaço: vai pra equipe se tiver vaga, senão fica guardado
+      dc.egg.inTeam = teamRoom(state) > 0;
       state.eggs.push(dc.egg);
       dc.egg = null;
     }
     for (const egg of [...state.eggs]) {
+      if (!egg.inTeam) continue; // guardado: não choca
       egg.progress = Math.min(egg.need, egg.progress + dt);
       if (egg.progress >= egg.need) {
         state.eggs.splice(state.eggs.indexOf(egg), 1);
@@ -3987,12 +4013,22 @@
     return true;
   }
 
+  /** Leva o ovo na equipe (precisa de vaga) ou guarda (para de chocar). */
+  function eggMove(state, eggId, toTeam) {
+    ensureBreeding(state);
+    const e = state.eggs.find((x) => x.id === eggId);
+    if (!e || !!e.inTeam === !!toTeam) return false;
+    if (toTeam && teamRoom(state) <= 0) return false;
+    e.inTeam = !!toTeam;
+    return true;
+  }
+
   function daycareTake(state, cUid) {
     ensureBreeding(state);
     const i = state.daycare.mons.findIndex((c) => c.uid === cUid);
     if (i < 0) return false;
     const [c] = state.daycare.mons.splice(i, 1);
-    if (state.team.length < TEAM_MAX) state.team.push(c);
+    if (teamRoom(state) > 0) state.team.push(c);
     else state.box.push(c);
     state.daycare.t = 0;
     return true;
@@ -4171,7 +4207,7 @@
     const dest = to === 'team' ? state.team : state.box;
     const i = from.findIndex((c) => c.uid === uidToMove);
     if (i < 0) return false;
-    if (to === 'team' && state.team.length >= TEAM_MAX) return false;
+    if (to === 'team' && teamRoom(state) <= 0) return false;
     if (to === 'box' && state.team.length <= 1) return false; // precisa de pelo menos um na equipe
     const [c] = from.splice(i, 1);
     dest.push(c);
@@ -4216,12 +4252,12 @@
       return { ok: true, leadChanged: false };
     }
     const [c] = state.box.splice(bi, 1);
-    if (state.team.length < TEAM_MAX) {
+    if (teamRoom(state) > 0) {
       state.team.splice(Math.min(at, state.team.length), 0, c);
       return { ok: true, leadChanged: false };
     }
     // equipe cheia: troca com quem está no lugar (o líder trocado passa a liderança pro que chegou)
-    const [out] = state.team.splice(at, 1, c);
+    const [out] = state.team.splice(Math.min(at, state.team.length - 1), 1, c);
     state.box.push(out);
     if (state.lead === out.uid) state.lead = c.uid;
     return { ok: true, swapped: out.uid, leadChanged: state.lead !== lead0 };
@@ -4289,6 +4325,10 @@
     BIOME_LABEL,
     SHOP,
     TEAM_MAX,
+    teamRoom,
+    teamEggs,
+    eggPool,
+    eggMove,
     stampMet,
     CATCH_MODES,
     ensureSettings,

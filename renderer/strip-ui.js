@@ -24,7 +24,6 @@
     back: svg([12, 12], '0 0 8 8', 'M3 1h1v1H3v1h5v2H3v1h1v1H3V6H2V5H1V3h1V2h1z', 'style="color:#ead9b0"'),
     clock: svg([16, 16], '0 0 8 8', 'M2 0h4v1h1v1h1v4H7v1H6v1H2V7H1V6H0V2h1V1h1zM2 1v1H1v4h1v1h4V6h1V2H6V1zM3 2h1v2h2v1H3z', 'style="color:#ead9b0"'),
   };
-  const EGG = '../assets/b/ovo.png';
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (n) => Math.round(n).toLocaleString('pt-BR');
@@ -143,12 +142,12 @@
       if (!E) {
         return `<div style="display:flex;flex-direction:column;gap:7px">
           <div class="row"><span class="k9 ss">OVO</span><span class="v9 ss">${v.eggs}/${v.eggsMax}</span></div>
-          <div style="display:flex;align-items:center;gap:8px"><div class="egg-box" style="opacity:.45"><img class="px" src="${EGG}" width="48" height="56" alt="" style="filter:grayscale(1)"></div>
+          <div style="display:flex;align-items:center;gap:8px"><div class="egg-box" style="opacity:.45;filter:grayscale(1)">${A.eggIcon(3)}</div>
           <span style="font-size:11px;line-height:1.15;color:#a8b0a8">${esc(v.daycareHint)}</span></div></div>`;
       }
       return `<div style="display:flex;flex-direction:column;gap:7px">
         <div style="display:flex;align-items:center;gap:8px">
-          <div class="egg-box"><img class="px" id="egg-img" src="${EGG}" width="48" height="56" alt="Ovo chocando"></div>
+          <div class="egg-box">${A.eggIcon(3, 'id="egg-img"')}</div>
           <div style="display:flex;flex-direction:column;gap:4px">
             <span class="k9 ss">OVO${v.eggs > 1 ? ` <span style="color:#e0a040">×${v.eggs}</span>` : ''}</span>
             <span class="ss" style="font-size:8px;color:#a8b0a8;line-height:1">FALTAM</span>
@@ -225,7 +224,7 @@
     set('c-auto', 'cauto', v.auto, (el, on) => { el.textContent = on ? 'AUTO ON' : 'AUTO OFF'; el.className = `auto ss ${on ? 'on' : 'off'}`; });
     set('cm-auto', 'cmauto', v.auto, (el, on) => { el.style.background = on ? '#6f9a4a' : '#262c32'; el.title = on ? 'AUTO ON' : 'AUTO OFF'; });
     text('cm-caps', 'cmcaps', fmt(v.caps));
-    set('cm-ico', 'cmico', v.card, (el, c) => { el.innerHTML = c === 'ovo' ? `<img class="px" src="${EGG}" width="24" height="28" alt="">` : c === 'hoje' ? ICON.clock : ICON.dex; });
+    set('cm-ico', 'cmico', v.card, (el, c) => { el.innerHTML = c === 'ovo' ? A.eggIcon(2) : c === 'hoje' ? ICON.clock : ICON.dex; });
     text('cm-txt', 'cmtxt', v.card === 'ovo' ? (v.egg ? `${v.egg.pct}%` : '—') : v.card === 'hoje' ? `${v.today.caught}x` : `${v.area.caught}/${v.area.total}`);
   }
 
