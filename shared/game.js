@@ -3855,8 +3855,9 @@
 
   // ---------- Creche, ovos e eclosão ----------
   // Dois bichos de sexos opostos que compartilham um grupo de ovo, deixados na creche, às vezes
-  // produzem um ovo. O filhote é qualquer forma base (não lendária) dos grupos de ovo que o casal
-  // divide, herda 3 IVs dos pais (5 com Laço do Destino) e a natureza de quem segura a Pedra Eterna.
+  // produzem um ovo. O filhote costuma ser da linhagem da mãe (35%) ou do pai (20%); no resto, qualquer
+  // forma base (não lendária) dos grupos de ovo que o casal divide. Ele herda 3 IVs dos pais (5 com
+  // Laço do Destino) e a natureza de quem segura a Pedra Eterna.
   // O ovo só choca levado na equipe (ocupa uma vaga), com o tempo de jogo; guardado, fica parado.
   const DAYCARE_MAX = 2;
   const EGGS_MAX = 4;
@@ -3906,9 +3907,18 @@
     return out.length ? out : [baseSpecies((a.gender === 'F' ? a : b).species)];
   }
 
+  const EGG_MOTHER = 0.35, EGG_FATHER = 0.2; // o resto (45%) é sorteado entre todo o grupo
+
   function makeEgg(a, b, rng = Math.random) {
     const pool = eggPool(a, b);
-    const species = pool[randInt(rng, 0, pool.length - 1)];
+    const mother = a.gender === 'F' ? a : b,
+      father = mother === a ? b : a;
+    const pick = (p) => (pool.includes(baseSpecies(p.species)) ? baseSpecies(p.species) : null);
+    const r = rng();
+    const species =
+      (r < EGG_MOTHER && pick(mother)) ||
+      (r >= EGG_MOTHER && r < EGG_MOTHER + EGG_FATHER && pick(father)) ||
+      pool[randInt(rng, 0, pool.length - 1)];
     const knot = [a, b].some((p) => p.held === 'laco_destino');
     const stats = [...STAT_KEYS].sort(() => rng() - 0.5).slice(0, knot ? 5 : 3);
     const ivs = Object.fromEntries(

@@ -2911,7 +2911,7 @@
     bridge.stripScale(e.deltaY < 0 ? 1 : -1);
   }, { passive: false });
   // só leitura, pra diagnóstico/testes: o que está embaixo de um ponto da faixa
-  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), moveFx: () => sim.moveFx.map((f) => `${f.type}@${f.who}`), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, flyT: () => (sim.fly ? sim.fly.t : null), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
+  window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), moveFx: () => sim.moveFx.map((f) => `${f.type}@${f.who}`), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, drawScroll: () => drawScroll, flyT: () => (sim.fly ? sim.fly.t : null), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
   bridge.onPress((p) => {
     if (DRAG_HITS.has(hitTest(p.x, p.y))) startDrag(p.x, p.y);
     else act(p.x, p.y, 'windows');
@@ -3317,18 +3317,30 @@
 
   // A lógica roda num timer próprio (30×/s) e o desenho no requestAnimationFrame. Se o sistema
   // parar de desenhar a janela por um tempo, o jogo e as mensagens continuam andando.
+  // Rolagem suave: a lógica anda a 30×/s e o desenho a 60 (ou mais), então entre dois passos da lógica o
+  // desenho projeta a rolagem pela velocidade do último passo. Sem isso o chão e as camadas do fundo
+  // (cada uma na sua velocidade) andam aos trancos em quadros irregulares e a cidade parece tremer.
+  let scrollRate = 0, tickAt = performance.now(), drawScroll = 0;
   function tick() {
     const now = performance.now();
     const real = Math.min((now - last) / 1000, 0.25);
     last = now;
     if (!(real > 0)) return;
     const dt = real * SPEED;
+    const s0 = sim.scroll;
     update(dt);
+    const rate = (sim.scroll - s0) / real;
+    scrollRate = rate > 0 && rate < 400 ? rate : 0; // parou, trocou de lugar ou deu um salto: sem projeção
+    tickAt = now;
     if ((syncTimer += real) > 1) { syncTimer = 0; sync(); noticeEvolutions(); }
     if ((saveTimer += real) > 10) { saveTimer = 0; save(); }
   }
   function frame() {
+    const s0 = sim.scroll;
+    sim.scroll = s0 + scrollRate * Math.min(performance.now() - tickAt, 34) / 1000;
+    drawScroll = sim.scroll;
     try { draw(); } catch (err) { console.error(err); }
+    sim.scroll = s0;
     requestAnimationFrame(frame);
   }
 

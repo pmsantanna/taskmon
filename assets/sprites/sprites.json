@@ -6,7 +6,7 @@
   "creatures/0egg.png": { "crop": [14, 14, 13, 14] },
   "ui/fly.png": { "frames": 5, "fps": 10, "facing": "left", "dive": 0, "flap": [1, 2, 3, 4], "mount": [31, 32] },
   "tiles/campina_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
-  "tiles/cidade_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
+  "tiles/cidade_ground.png": { "feet": 19, "faixas": [[19, 0.75], [23, 1]] },
   "tiles/caverna_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]] },
   "tiles/safari-zone_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "deserto" },
   "tiles/seafoam-islands_ground.png": { "feet": 19, "faixas": [[11, 0.7], [8, 0.85], [23, 1]], "horizonte": "neve" },
@@ -56,6 +56,6 @@
     "longe": [["casas_1_longe", 1], ["casas_2_longe", 1], ["colina_150_longe", 1], ["colina_190_longe", 1]],
     "fundo": [["fundo_0", 1], ["fundo_1", 1], ["fundo_2", 1], ["fundo_3", 1]],
     "frente": [["quarteirao_0", 1], ["quarteirao_1", 1], ["quarteirao_2", 1], ["quarteirao_3", 1], ["quarteirao_4", 1], ["quarteirao_5", 1]],
-    "camadas": { "longe": { "speed": 0.3, "base": 58 } }
+    "camadas": { "longe": { "speed": 0.25, "base": 58 }, "fundo": { "speed": 0.5 }, "frente": { "speed": 0.75 } }
   }
 }
