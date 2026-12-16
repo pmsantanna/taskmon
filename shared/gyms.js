@@ -120,7 +120,7 @@
       badge: 'Insígnia do Trovão',
       tm: 'mt34',
       strategy: 'status', // Thunder Wave em todo mundo
-      sets: { raichu: 'parafusao' },
+      sets: { pikachu: 'endeavor' },
       opens: [
         'rota_11',
         'rota_9',

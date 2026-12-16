@@ -248,7 +248,7 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
   `endeavor` (Focus Sash + Endeavor + Quick Attack), `desespero` (Salac + Endure + Reversal/Flail), `laco`
   (Focus Sash + Destiny Bond), `contra` (Focus Sash + Counter + Mirror Coat), `ohko` (Quick Claw + Mind Reader
   + Fissure/Horn Drill/Sheer Cold), `perish` (Perish Song + Mean Look + Protect), `sono` (Chesto + Rest) e
-  `parafusao` (Brightpowder + Thunder Wave + Swagger + Double Team). Vêm com: Surge (Raichu parafusão), Koga
+  `parafusao` (Brightpowder + Thunder Wave + Swagger + Double Team). Vêm com: Surge (Pikachu endeavor), Koga
   (Weezing laço), Sabrina (Mr. Mime contra), Giovanni (Dugtrio OHKO), Lorelei (Lapras perish), Bruno
   (Hitmonchan contra) e Agatha (Gengar laço). Treinador de rota (nível 15+) às vezes aparece com um combo num
   bicho que combina (aviso "Esse treinador parece perigoso…"), e aí usa a IA esperta. Mecânicas que vieram
