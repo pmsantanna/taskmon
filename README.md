@@ -201,6 +201,22 @@ entrar (selvagem não troca). **Transform** (Ditto, Mew): copia a forma, os tipo
 os estágios e os golpes do alvo (5 PP cada) até sair da luta; o sprite vira o do alvo, meio transparente e
 lavado. O bicho salvo não muda.
 
+### Treinadores de rota
+
+Andando num lugar com selvagens, às vezes (14% dos encontros, depois das 5 primeiras lutas) quem aparece é um
+**treinador** do banco (`trainers.h` + `trainer_parties.h`: Garoto, Caçador de Insetos, Montanhista, Criador de
+Aves, Recruta Rocket...), com o time no nível do lugar (até 3 acima, e no máximo 2 acima do seu bicho mais
+forte). A luta é como a do ginásio: o time vem um por um, não dá pra capturar e FUGIR desiste (perder = a
+equipe descansa). Usa a IA simples, como os selvagens. EXP de treinador (1,5×) e, no fim:
+
+- **moedas**: a taxa da classe × o nível do bicho mais forte (Garoto 8, Montanhista 18, Cavalheiro 35, Dama 50...;
+  tabela `ROUTE_CLASSES` no `game.js`);
+- **item** (60%): remédio, cápsula ou reviver, melhores conforme o nível (Doce Raro de vez em quando nos fortes);
+- **MT** (15%, só na primeira vitória): uma das MTs da loja que você ainda não tem.
+
+Cada treinador vencido fica no save (`trainersBeaten`); só volta (revanche: metade das moedas, sem MT) quando
+não sobra ninguém novo no nível do lugar. No console de testes: `treinador [id]` (ex.: `treinador YOUNGSTER_BEN`).
+
 ### Ginásios e insígnias
 
 Os ginásios ficam no `shared/gyms.js` (arquivo de **dados**, como o `species.js`; vem com os 8 de Kanto, na ordem do FireRed). Cada um diz em

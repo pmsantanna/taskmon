@@ -339,7 +339,7 @@
   }
   /** O que o lado de lá faz: selvagem = IA simples; treinador (ginásio/Liga) = IA esperta, com remédios e estratégia. */
   function wildAction() {
-    if (!sim.gym) return { move: G.chooseMove(sim.bw, sim.bl) };
+    if (!sim.gym || sim.gym.kind === 'trainer') return { move: G.chooseMove(sim.bw, sim.bl) }; // treinador de rota: IA simples
     const sg = gymStage();
     return G.trainerChoice(sim.bw, sim.bl, { items: sim.trainerItems || [], strategy: sg.strategy || [] });
   }
@@ -494,9 +494,34 @@
   function beginChallenge(gy, msg) {
     sim.gym = { ...gy, stage: 0, idx: 0 };
     sim.fieldKey = null; // desafio novo: chão limpo
-    if (state.settings.collapsed) state.settings.collapsed = false;
+    if (state.settings.collapsed && gy.kind !== 'trainer') state.settings.collapsed = false; // treinador de rota: não abre a faixa
     toast(msg, 3.5, { kind: 'alert' });
     startEncounter(gymStage().team[0]);
+  }
+  // ---------- Treinadores de rota ----------
+  // No lugar de um encontro selvagem, às vezes um treinador do banco desafia (G.pickRouteTrainer). A luta é
+  // como a do ginásio (time um por um, sem captura, FUGIR = desistir), com a IA simples; prêmio no fim.
+  /** Sorteia um treinador pro encontro (ou força o de id, pelo console). Devolve true se começou a luta. */
+  function routeTrainer(id = null) {
+    if (!id && (state.stats.battles < 5 || Math.random() >= G.ROUTE_TRAINER_CHANCE)) return false;
+    if (!state.team.some((c) => c.hp > 0)) return false;
+    const t = G.pickRouteTrainer(state, Math.random, id);
+    if (!t) return false;
+    if (G.getLead(state).hp <= 0) state.lead = state.team.find((c) => c.hp > 0).uid;
+    beginChallenge({ kind: 'trainer', id: t.id, trainer: t, stages: [{ title: t.title, leader: t.name, team: G.gymTeam({ team: t.team }), items: t.items, strategy: [] }] },
+      `${t.title} ${t.name} quer lutar!`);
+    return true;
+  }
+  /** Venceu o treinador de rota: moedas, item, MT. */
+  function winTrainerNow(sg) {
+    const gy = sim.gym;
+    const r = G.winRouteTrainer(state, gy.trainer);
+    sim.gym = null;
+    toast(`Você venceu ${sg.title} ${sg.leader}!`, 3, { kind: 'success', sub: `+${r.coins.toLocaleString('pt-BR')} moedas${r.first ? '' : ' (revanche)'}` });
+    if (r.item) toast(`${sg.leader} te deu: ${G.SHOP[r.item].name}!`, 3);
+    if (r.tm) toast(`${sg.leader} te deu a ${r.tm.toUpperCase()}: ${G.MOVES[G.TMS[r.tm].move].name}!`, 4, { kind: 'success' });
+    log(`Você venceu ${sg.title} ${sg.leader}!`);
+    setPhase('win');
   }
   const stageIntro = (sg) => toast(sg.intro ? `${sg.leader}: “${sg.intro}”` : `${sg.title} ${sg.leader} entra na arena!`, 3, { kind: 'alert' });
   /** Um bicho do treinador caiu: o próximo entra, o próximo treinador (Liga) ou acabou o desafio. */
@@ -513,6 +538,7 @@
       return;
     }
     if (gy.kind === 'league') return winLeagueNow(sg);
+    if (gy.kind === 'trainer') return winTrainerNow(sg);
     const g = G.gymById(gy.id);
     const r = G.winGym(state, gy.id);
     sim.gym = null;
@@ -545,10 +571,10 @@
     sim.choosing = null;
     state.stats.battles++;
     if (forfeit) {
-      toast(league ? `Você saiu da ${G.LEAGUE.name}. Da próxima vez, começa de novo pela primeira luta.` : `Você desistiu do desafio de ${sg.leader}. Dá pra tentar de novo quando quiser.`, 3.5);
+      toast(league ? `Você saiu da ${G.LEAGUE.name}. Da próxima vez, começa de novo pela primeira luta.` : gy.kind === 'trainer' ? `Você fugiu da luta com ${sg.title} ${sg.leader}.` : `Você desistiu do desafio de ${sg.leader}. Dá pra tentar de novo quando quiser.`, 3.5);
       setPhase('win');
     } else {
-      toast(league ? `Você perdeu para ${sg.leader}… a ${G.LEAGUE.name} recomeça do zero` : `Você perdeu para ${sg.leader}… a equipe vai descansar`, 3.5);
+      toast(league ? `Você perdeu para ${sg.leader}… a ${G.LEAGUE.name} recomeça do zero` : `Você perdeu para ${gy.kind === 'trainer' ? `${sg.title} ${sg.leader}` : sg.leader}… a equipe vai descansar`, 3.5);
       if (sg.lose) toast(`${sg.leader}: “${sg.lose}”`, 3.5);
       setPhase('rest');
     }
@@ -1045,7 +1071,7 @@
           const lg = G.legendaryAt(state, state.zone);
           // lendário com chase (Mew): aparece e some no mato antes da luta; sem selvagens no lugar, é só ele
           if (lg && lg.chase && (!G.hasWild(state.zone) || Math.random() < lg.chance)) startChase(lg);
-          else if (G.hasWild(state.zone)) startEncounter(); // cidade: sem selvagens
+          else if (G.hasWild(state.zone) && !routeTrainer()) startEncounter(); // cidade: sem selvagens
         }
         break;
 
@@ -2719,7 +2745,7 @@
       case 'down': case 'prompt': return { text: `? ${nm} NV${w.level}`, color: red, alert: Math.floor(sim.t * 4) % 2 === 0 };
       case 'throw': case 'shake': case 'retry': return { text: 'CÁPSULA · · ·', color: gold };
       case 'caught': return { text: 'PEGOU!', color: gold };
-      case 'gymNext': return { text: 'O LÍDER MANDA O PRÓXIMO…', color: gold };
+      case 'gymNext': return { text: sim.gym && sim.gym.kind === 'trainer' ? 'O TREINADOR MANDA O PRÓXIMO…' : 'O LÍDER MANDA O PRÓXIMO…', color: gold };
       case 'win':
         if (sim.fled) return { text: `${nm} FUGIU`, color: gray };
         if (sim.ranAway) return { text: 'FUGIU DA LUTA', color: gray };
@@ -3096,6 +3122,7 @@
     'lendario  - o lendário do lugar aparece agora (Seafoam, Power Plant, Mt. Ember, Cerulean, Faraway Island)',
     'historia [reset]  - eventos de história (feitos ou não); reset faz acontecerem de novo',
     'ovo [bicho] | ovo chocar [n]  - um ovo na equipe (do casal da creche, ou do bicho); chocar (ou egg hatch) = os ovos da equipe chocam em n passos (padrão 5)',
+    'treinador [id]  - um treinador da rota desafia agora (id do banco, ex.: YOUNGSTER_BEN)',
     'catch on|off  - toda captura sai 100%',
     'item <item> [qtd]  - ex.: item ultra-ball 10',
     'level <nv>  - nível do líder (aprende os golpes até lá)',
@@ -3172,6 +3199,18 @@
           endBattle();
           startEncounter(G.legendWild(state, state.zone));
           say(`${name(sim.wild)} nv ${sim.wild.level} apareceu.`);
+          break;
+        }
+        case 'treinador': case 'trainer': {
+          if (!state.starterChosen || !lead) { say('Escolha o inicial primeiro.'); break; }
+          const id = args[0] ? String(args[0]).toUpperCase().replace(/^TRAINER_/, '') : null;
+          if (id && !G.ROUTE_TRAINERS.some((t) => t.id === id)) { say(`Treinador de rota não encontrado: ${id}`); break; }
+          state.team.forEach((c) => { if (c.hp <= 0) c.hp = G.maxHp(c); });
+          sim.event = null; sim.fly = null;
+          endBattle();
+          const t = id || G.pickRouteTrainer(state).id;
+          routeTrainer(t);
+          say(`${G.ROUTE_TRAINERS.find((x) => x.id === t).name} (${t}) desafiou.`);
           break;
         }
         case 'spawn': {

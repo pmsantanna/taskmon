@@ -4061,6 +4061,127 @@
       return `O ginásio só abre pra quem tem ${g.need} insígnia${g.need > 1 ? 's' : ''} (você tem ${have})`;
     return '';
   }
+  // ---------- Treinadores de rota ----------
+  // Andando num lugar com selvagens, às vezes quem aparece é um treinador do banco (trainers.h) com o time
+  // no nível do lugar. Só as classes de treinador de rota do FireRed (sem líderes, Elite, rival, Rocket
+  // chefe, duplas). Paga moedas pela classe × nível do bicho mais forte, pode dar um item e, na primeira
+  // vitória, uma MT. Quem já foi vencido só volta quando não sobra ninguém novo no nível (revanche: metade).
+  // [nome da classe, moedas por nível]
+  const ROUTE_CLASSES = {
+    YOUNGSTER: ['Garoto', 8],
+    BUG_CATCHER: ['Caçador de Insetos', 6],
+    LASS: ['Garota', 8],
+    SAILOR: ['Marinheiro', 16],
+    CAMPER: ['Campista', 10],
+    PICNICKER: ['Piqueniqueira', 10],
+    POKEMANIAC: ['Colecionador', 25],
+    SUPER_NERD: ['Nerd', 12],
+    HIKER: ['Montanhista', 18],
+    BIKER: ['Motoqueiro', 10],
+    BURGLAR: ['Ladrão', 45],
+    ENGINEER: ['Engenheiro', 24],
+    FISHERMAN: ['Pescador', 18],
+    SWIMMER_M: ['Nadador', 6],
+    SWIMMER_F: ['Nadadora', 6],
+    CUE_BALL: ['Brigão', 12],
+    GAMER: ['Apostador', 36],
+    BEAUTY: ['Beldade', 35],
+    PSYCHIC: ['Médium', 12],
+    ROCKER: ['Roqueiro', 12],
+    JUGGLER: ['Malabarista', 18],
+    TAMER: ['Domador', 20],
+    BIRD_KEEPER: ['Criador de Aves', 12],
+    BLACK_BELT: ['Faixa-Preta', 12],
+    SCIENTIST: ['Cientista', 24],
+    TEAM_ROCKET: ['Recruta Rocket', 15],
+    COOLTRAINER: ['Treinador Ás', 18],
+    GENTLEMAN: ['Cavalheiro', 35],
+    CHANNELER: ['Médium', 15],
+    PKMN_RANGER: ['Guarda', 15],
+    AROMA_LADY: ['Dama Aroma', 20],
+    RUIN_MANIAC: ['Explorador', 24],
+    LADY: ['Dama', 50],
+    PKMN_BREEDER: ['Criador', 20],
+    TUBER: ['Criança da Boia', 4],
+    CRUSH_GIRL: ['Lutadora', 12],
+  };
+  const ROUTE_TRAINERS = Object.entries(TRAINERS)
+    .filter(
+      ([, t]) =>
+        ROUTE_CLASSES[t.cls] &&
+        (t.party || []).length &&
+        t.party.every((m) => SPECIES[m.species] || ID_BY_KEY[dbKey(m.species)]),
+    )
+    .map(([id, t]) => {
+      const team = buildTeam(t.party, () => {});
+      const [title, rate] = ROUTE_CLASSES[t.cls];
+      return {
+        id,
+        name: t.name,
+        title,
+        rate,
+        team,
+        top: team.reduce((a, m) => Math.max(a, m.level), 1),
+        items: trainerItems(t.items || [], () => {}),
+      };
+    });
+  const ROUTE_TRAINER_CHANCE = 0.14; // por encontro, num lugar com selvagens
+  /** Um treinador pro lugar atual (ou o de id, pro console), ou null. */
+  function pickRouteTrainer(state, rng = Math.random, id = null) {
+    if (id) return ROUTE_TRAINERS.find((t) => t.id === id) || null;
+    const z = zoneById(state.zone);
+    if (!z || !hasWild(z) || !ROUTE_TRAINERS.length) return null;
+    const [lo, hi] = z.levels;
+    // até 3 níveis acima do lugar, mas não muito acima da equipe (no máximo +2 do mais forte)
+    const best = state.team.reduce((a, c) => Math.max(a, c.level), 1);
+    const cap = Math.max(lo, Math.min(hi + 3, best + 2));
+    let pool = ROUTE_TRAINERS.filter((t) => t.top >= lo && t.top <= cap);
+    if (!pool.length)
+      // nenhum no nível: os 6 mais perto
+      pool = [...ROUTE_TRAINERS]
+        .sort((a, b) => Math.abs(a.top - hi - 2) - Math.abs(b.top - hi - 2))
+        .slice(0, 6);
+    const beaten = state.trainersBeaten || {};
+    const fresh = pool.filter((t) => !beaten[t.id]);
+    const list = fresh.length ? fresh : pool;
+    return list[randInt(rng, 0, list.length - 1)];
+  }
+  // item de prêmio por faixa de nível do treinador
+  const TRAINER_LOOT = [
+    [15, ['potion', 'poke-ball', 'antidote', 'paralyze_heal', 'awakening']],
+    [30, ['super_potion', 'great-ball', 'full_heal', 'revive', 'ether']],
+    [Infinity, ['hyper_potion', 'ultra-ball', 'full_heal', 'revive', 'max_revive', 'rare_candy']],
+  ];
+  /** Venceu o treinador de rota: moedas, talvez um item e (na primeira vez) talvez uma MT. */
+  function winRouteTrainer(state, t, rng = Math.random) {
+    const first = !(state.trainersBeaten || {})[t.id];
+    state.trainersBeaten = { ...(state.trainersBeaten || {}), [t.id]: Date.now() };
+    const coins = Math.max(10, Math.round(t.rate * t.top * (first ? 1 : 0.5)));
+    state.coins += coins;
+    let item = null;
+    if (rng() < (first ? 0.6 : 0.3)) {
+      const tier = TRAINER_LOOT.find(([max]) => t.top <= max)[1].filter(
+        (id) => SHOP[id],
+      );
+      if (tier.length) {
+        item = tier[randInt(rng, 0, tier.length - 1)];
+        state.items[item] = (state.items[item] || 0) + 1;
+      }
+    }
+    let tm = null;
+    if (first && rng() < 0.15) {
+      const pool = Object.keys(TMS).filter(
+        (id) => !hasTm(state, id) && TMS[id].price != null,
+      );
+      if (pool.length) {
+        tm = pool[randInt(rng, 0, pool.length - 1)];
+        state.tms = { ...(state.tms || {}), [tm]: true };
+      }
+    }
+    state.stats.trainerWins = (state.stats.trainerWins || 0) + 1;
+    return { first, coins, item, tm };
+  }
+
   function winGym(state, gymId) {
     const g = gymById(gymId);
     if (!g) return null;
@@ -5039,6 +5160,10 @@
     gymAt,
     gymTeam,
     winGym,
+    ROUTE_TRAINERS,
+    ROUTE_TRAINER_CHANCE,
+    pickRouteTrainer,
+    winRouteTrainer,
     gymBlock,
     LEAGUE,
     leagueAt,
