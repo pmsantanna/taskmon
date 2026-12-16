@@ -336,6 +336,7 @@
       FREEZE_HIT: 'congelado',
     }[E];
     if (E === 'THAW_HIT') m.thawUser = true; // descongela quem usa
+    if (E === 'TOXIC') m.badPoison = true; // veneno grave: o dano cresce a cada turno
     const multi = { MULTI_HIT: 3, DOUBLE_HIT: 2, TWINEEDLE: 2, TRIPLE_KICK: 6 }[
       E
     ]; // golpes de vários acertos: média
@@ -605,6 +606,17 @@
       acc: null,
       pp: 20,
       hazard: 'rocks',
+    };
+  // Toxic Spikes também não existe na 3ª geração (MT52, ver as MTs do banco).
+  if (!MOVES.toxic_spikes)
+    MOVES.toxic_spikes = {
+      name: 'Toxic Spikes',
+      type: 'veneno',
+      cat: 'status',
+      power: 0,
+      acc: null,
+      pp: 20,
+      hazard: 'toxic',
     };
 
   // ---------- Espécies (dados em shared/species.js) ----------
@@ -1407,6 +1419,11 @@
         price: 1500,
         compat: ['pedra', 'terra'],
       };
+    if (
+      MOVES.toxic_spikes &&
+      !Object.values(TMS).some((t) => t.move === 'toxic_spikes')
+    )
+      TMS.mt52 = { move: 'toxic_spikes', price: 1500, compat: ['veneno'] };
   }
   // Pedras do banco com o mesmo papel das pedras daqui: as daqui saem da loja e viram a do banco.
   const ITEM_SAME = {
@@ -2081,10 +2098,11 @@
    * podem entrar desse lado (a IA só arma o chão se o outro lado tiver alguém pra trocar).
    */
   const newField = () => ({
-    lead: { spikes: 0, rocks: false, reserve: 0 },
-    wild: { spikes: 0, rocks: false, reserve: 0 },
+    lead: { spikes: 0, rocks: false, toxic: 0, reserve: 0 },
+    wild: { spikes: 0, rocks: false, toxic: 0, reserve: 0 },
   });
-  const hasHazards = (hz) => !!hz && (hz.spikes > 0 || hz.rocks);
+  const hasHazards = (hz) =>
+    !!hz && (hz.spikes > 0 || hz.rocks || hz.toxic > 0);
 
   /** Estado de uma criatura dentro da batalha (os estágios zeram quando a luta acaba). field = newField(). */
   function battler(c, side, field = null) {
@@ -2094,6 +2112,7 @@
       side,
       hz: field ? field[side] : null, // armadilhas do chão deste lado
       tf: null, // Transform: { from, species, shiny } (b.c vira uma cópia com a forma do alvo)
+      toxic: 0, // veneno grave: turnos envenenado (o dano é toxic/16); zera ao sair da luta
       stages: Object.fromEntries(STAGES.map((k) => [k, 0])),
       critStage: 0,
       used: {},
@@ -2262,10 +2281,13 @@
       return false;
     }
     target.c.status = status;
+    // veneno grave (Toxic, 2 camadas de Toxic Spikes): o dano cresce a cada turno enquanto ele fica na luta
+    const bad = status === 'veneno' && !!(move && move.badPoison);
+    target.toxic = bad ? 1 : 0;
     if (status === 'sono')
       target.c.sleep = 1 + Math.floor(rand(Math.random, 0, 3)); // 1 a 3 turnos
     if (status === 'congelado') target.frozenTurns = 0;
-    ev.push({ kind: 'status', who: target.side, status });
+    ev.push({ kind: 'status', who: target.side, status, ...(bad ? { bad } : {}) });
     const cureWhat = heldOf(target).berryCure;
     if (
       canUseOnce(target, 'berryCure') &&
@@ -2275,6 +2297,7 @@
       target.used[target.c.held] = true;
       target.c.status = null;
       target.c.sleep = 0;
+      target.toxic = 0;
       ev.push({
         kind: 'item',
         who: target.side,
@@ -2384,6 +2407,14 @@
       const amount = Math.min(c.hp, Math.max(1, Math.floor(mx * frac)));
       c.hp -= amount;
       ev.push({ kind: 'hazardDamage', who: b.side, hazard: 'spikes', amount });
+    }
+    if (hz.toxic > 0 && c.hp > 0 && !typesOf(c).includes('voador')) {
+      // Toxic Spikes: quem é de veneno (e pisa no chão) recolhe os espinhos; os outros se envenenam
+      if (typesOf(c).includes('veneno')) {
+        hz.toxic = 0;
+        ev.push({ kind: 'hazardClear', who: b.side, hazard: 'toxic' });
+      } else
+        applyStatus(b, 'veneno', { badPoison: hz.toxic >= 2 }, ev, true);
     }
     if (c.hp <= 0) ev.push({ kind: 'faint', who: b.side });
     else checkBerry(b, ev);
@@ -2516,6 +2547,9 @@
       if (m.hazard === 'spikes') {
         if (hz.spikes >= 3) return failNow();
         hz.spikes++;
+      } else if (m.hazard === 'toxic') {
+        if (hz.toxic >= 2) return failNow();
+        hz.toxic++;
       } else {
         if (hz.rocks) return failNow();
         hz.rocks = true;
@@ -2524,7 +2558,7 @@
         kind: 'hazard',
         who: def.side,
         hazard: m.hazard,
-        layers: hz.spikes,
+        layers: m.hazard === 'toxic' ? hz.toxic : hz.spikes,
       });
       return ev;
     }
@@ -2742,7 +2776,8 @@
         const hazards = hasHazards(att.hz);
         att.trapped = null;
         att.seeded = 0;
-        if (hazards) Object.assign(att.hz, { spikes: 0, rocks: false });
+        if (hazards)
+          Object.assign(att.hz, { spikes: 0, rocks: false, toxic: 0 });
         ev.push({ kind: 'spin', who: att.side, hazards });
       }
       if (m.selfConfuse && !att.confused && c.hp > 0 && rng() < 0.5)
@@ -2835,7 +2870,13 @@
       }
     }
     const frac =
-      c.status === 'queimadura' ? 1 / 16 : c.status === 'veneno' ? 1 / 8 : 0;
+      c.status === 'queimadura'
+        ? 1 / 16
+        : c.status === 'veneno'
+          ? b.toxic > 0
+            ? Math.min(15, b.toxic++) / 16 // veneno grave: 1/16, 2/16, 3/16...
+            : 1 / 8
+          : 0;
     if (frac) {
       const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) * frac)));
       c.hp -= amount;
@@ -2919,10 +2960,16 @@
         // só vale com gente pra entrar do outro lado (selvagem não troca)
         const hz = foe.hz;
         const room =
-          hz && (m.hazard === 'spikes' ? hz.spikes < 3 : !hz.rocks);
+          hz &&
+          (m.hazard === 'spikes'
+            ? hz.spikes < 3
+            : m.hazard === 'toxic'
+              ? hz.toxic < 2
+              : !hz.rocks);
         score =
           room && hz.reserve > 0
-            ? (m.hazard === 'rocks' ? 48 : 38) + 6 * Math.min(3, hz.reserve)
+            ? { rocks: 48, spikes: 38, toxic: 40 }[m.hazard] +
+              6 * Math.min(3, hz.reserve)
             : 0;
       } else if (m.transform) {
         score = self.tf || foe.tf ? 0 : 120; // copiar o inimigo logo no começo

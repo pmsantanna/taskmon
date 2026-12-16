@@ -190,9 +190,12 @@ RECARREGANDO…). Golpes com `charge: true` (e um `chargeText`) gastam um turno 
 dourado e brilho, e saem no turno seguinte sem gastar PP de novo. Golpes com `seed` plantam uma semente
 que suga o alvo no fim de cada turno e cura quem usou (planta é imune); veja o topo do `moves.js`.
 
-**Armadilhas no chão**: Spikes (até 3 camadas) e Stealth Rock (MT51, pra Pedra e Terra) ficam do lado do
-alvo pela luta toda (no ginásio/Liga, até o treinador trocar): quem entra ali leva o dano (Spikes: 1/8, 1/6 ou
-1/4 do HP, voador não pisa; Stealth Rock: 1/8 × a fraqueza a Pedra). Aparecem como espinhos no chão e lascas
+**Armadilhas no chão**: Spikes (até 3 camadas), Stealth Rock (MT51, pra Pedra e Terra) e Toxic Spikes (MT52,
+pra Veneno; até 2 camadas) ficam do lado do alvo pela luta toda (no ginásio/Liga, até o treinador trocar): quem
+entra ali leva o dano (Spikes: 1/8, 1/6 ou 1/4 do HP, voador não pisa; Stealth Rock: 1/8 × a fraqueza a Pedra)
+ou se envenena (Toxic Spikes: 1 camada envenena, 2 envenenam gravemente; voador não pisa e quem é de Veneno
+recolhe os espinhos). **Veneno grave** (também o do Toxic): o dano cresce a cada turno (1/16, 2/16...) e volta
+a ser veneno comum quando ele sai da luta. Aparecem como espinhos no chão (os venenosos, roxos) e lascas
 de pedra flutuando; Rapid Spin varre o próprio lado. A IA só arma o chão quando o outro lado ainda tem quem
 entrar (selvagem não troca). **Transform** (Ditto, Mew): copia a forma, os tipos, os atributos (menos o HP),
 os estágios e os golpes do alvo (5 PP cada) até sair da luta; o sprite vira o do alvo, meio transparente e

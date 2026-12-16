@@ -484,6 +484,7 @@
       acc: 90,
       pp: 10,
       effect: { status: 'veneno' },
+      badPoison: true,
     },
     hiper_raio: {
       name: 'Hiper-Raio',
@@ -1177,6 +1178,14 @@
     if (m.hazard === 'rocks')
       out.push(
         'Espalha pedras pontudas em volta do outro lado: quem entrar lá perde 1/8 do HP, mais se for fraco contra Pedra.',
+      );
+    if (m.hazard === 'toxic')
+      out.push(
+        'Espalha espinhos venenosos no chão do outro lado (até 2 camadas): quem entrar lá fica envenenado (com 2, gravemente). Voadores não pisam; quem é de Veneno recolhe os espinhos.',
+      );
+    if (m.badPoison)
+      out.push(
+        'Veneno grave: o dano cresce a cada turno (1/16, 2/16, 3/16...) enquanto ele fica na luta.',
       );
     if (m.transform)
       out.push(

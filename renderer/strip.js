@@ -630,7 +630,7 @@
         case 'status': {
           const st = G.STATUS[e.status];
           floater(st.short.toUpperCase(), x, ty, st.color, 1.1, 11);
-          log(e.rest ? `${who} dormiu e recuperou a saúde!` : `${who} ficou ${st.label.toLowerCase()}!`);
+          log(e.rest ? `${who} dormiu e recuperou a saúde!` : e.bad ? `${who} ficou gravemente envenenado!` : `${who} ficou ${st.label.toLowerCase()}!`);
           break;
         }
         case 'fail': log('Não teve efeito…'); break;
@@ -662,10 +662,10 @@
         case 'trapEnd': log(`${who} se soltou do ${e.name}!`); break;
         case 'spin': log(e.hazards ? `${who} girou e varreu as armadilhas do chão!` : `${who} se livrou do que o prendia!`); break;
         case 'hazard': {
-          const rocks = e.hazard === 'rocks';
+          const rocks = e.hazard === 'rocks', tox = e.hazard === 'toxic';
           const where = e.who === 'lead' ? 'em volta da sua equipe' : sim.gym ? `em volta da equipe de ${gymStage().leader}` : `em volta de ${who}`;
-          floater(rocks ? 'PEDRAS' : `ESPINHOS ${'▲'.repeat(e.layers)}`, x, ty, rocks ? '#d8c060' : '#c8ccc4', 1.2, 11);
-          log(rocks ? `Pedras pontudas flutuam ${where}!` : `Espinhos se espalharam ${where}!`);
+          floater(rocks ? 'PEDRAS' : `${tox ? 'VENENO' : 'ESPINHOS'} ${'▲'.repeat(e.layers)}`, x, ty, rocks ? '#d8c060' : tox ? '#c080e0' : '#c8ccc4', 1.2, 11);
+          log(rocks ? `Pedras pontudas flutuam ${where}!` : tox ? `Espinhos venenosos se espalharam ${where}!` : `Espinhos se espalharam ${where}!`);
           break;
         }
         case 'hazardDamage': {
@@ -674,6 +674,7 @@
           log(e.hazard === 'rocks' ? `Pedras pontudas cravaram em ${who}!` : `${who} se machucou nos espinhos!`);
           break;
         }
+        case 'hazardClear': floater('RECOLHEU', x, ty, '#c080e0', 1.1, 11); log(`${who} recolheu os espinhos venenosos!`); break;
         case 'transform': {
           floater('TRANSFORM', x, ty, '#d8a0e8', 1.2, 11);
           sim.glow = { who: e.who, t: 0, color: '#d8a0e8' };
@@ -2293,6 +2294,17 @@
           ctx.fillRect(sx - 1, sy - 6, 8, 2); ctx.fillRect(sx, sy - 8, 6, 2); ctx.fillRect(sx + 1, sy - 10, 4, 2); ctx.fillRect(sx + 2, sy - 12, 2, 2);
           ctx.fillStyle = '#a8aca2';
           ctx.fillRect(sx + 1, sy - 8, 4, 2); ctx.fillRect(sx + 2, sy - 10, 2, 2);
+        }
+      }
+      for (let l = 0; l < (hz.toxic || 0); l++) { // espinhos venenosos: roxos, entre os comuns
+        for (let i = 0; i < 3; i++) {
+          const sx = x0 + 13 + i * 14 + (l % 2) * 7, sy = FEET + 6 + l * 4;
+          ctx.fillStyle = '#2e1838';
+          ctx.fillRect(sx, sy - 6, 6, 2); ctx.fillRect(sx + 1, sy - 8, 4, 2); ctx.fillRect(sx + 2, sy - 10, 2, 2);
+          ctx.fillStyle = '#b060d0';
+          ctx.fillRect(sx + 2, sy - 8, 2, 2);
+          ctx.fillStyle = '#e0a0f0';
+          ctx.fillRect(sx + 2, sy - 6, 2, 2);
         }
       }
       if (hz.rocks) { // lascas de pedra flutuando em volta, subindo e descendo devagar
