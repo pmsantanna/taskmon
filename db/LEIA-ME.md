@@ -40,7 +40,8 @@ sozinhos). Ele gera `shared/db-data.js`, que o jogo carrega. Sem arquivos aqui, 
   estágios e golpes com 5 PP do alvo, até sair da luta; o bicho salvo não muda). Stealth Rock não existe no
   banco da 3ª geração: vem do jogo (1/8 do HP × a fraqueza a Pedra), ensinada pela `mt51` (à venda, Pedra e
   Terra); Toxic Spikes também (até 2 camadas: envenena, com 2 gravemente; Veneno recolhe), pela `mt52` (à
-  venda, Veneno). Toxic envenena gravemente (o dano cresce 1/16 por turno na luta). O que ainda não tem mecânica fica como golpe simples; o
+  venda, Veneno); Sticky Web também (−1 de Velocidade em quem entra, voador não pisa), pela `mt53` (à venda,
+  Inseto). Toxic envenena gravemente (o dano cresce 1/16 por turno na luta). O que ainda não tem mecânica fica como golpe simples; o
   `npm run validar` lista quais.
 - MTs e MOs: as do banco substituem as do jogo. `TM06_TOXIC` vira a `mt06` (Toxic) e `HM01_CUT` a `mo01`; quem
   aprende é a lista do arquivo; preço = preço do item `ITEM_TM06` no arquivo de itens / 10. Sem preço, ela não

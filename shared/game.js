@@ -618,6 +618,17 @@
       pp: 20,
       hazard: 'toxic',
     };
+  // Sticky Web também (MT53): teia no chão que deixa mais lento quem entra.
+  if (!MOVES.sticky_web)
+    MOVES.sticky_web = {
+      name: 'Sticky Web',
+      type: 'inseto',
+      cat: 'status',
+      power: 0,
+      acc: null,
+      pp: 20,
+      hazard: 'web',
+    };
 
   // ---------- Espécies (dados em shared/species.js) ----------
   // atk/def = físico, mag/res = mágico (ataque e defesa especiais), spd = velocidade.
@@ -1424,6 +1435,11 @@
       !Object.values(TMS).some((t) => t.move === 'toxic_spikes')
     )
       TMS.mt52 = { move: 'toxic_spikes', price: 1500, compat: ['veneno'] };
+    if (
+      MOVES.sticky_web &&
+      !Object.values(TMS).some((t) => t.move === 'sticky_web')
+    )
+      TMS.mt53 = { move: 'sticky_web', price: 1500, compat: ['inseto'] };
   }
   // Pedras do banco com o mesmo papel das pedras daqui: as daqui saem da loja e viram a do banco.
   const ITEM_SAME = {
@@ -2098,11 +2114,11 @@
    * podem entrar desse lado (a IA só arma o chão se o outro lado tiver alguém pra trocar).
    */
   const newField = () => ({
-    lead: { spikes: 0, rocks: false, toxic: 0, reserve: 0 },
-    wild: { spikes: 0, rocks: false, toxic: 0, reserve: 0 },
+    lead: { spikes: 0, rocks: false, toxic: 0, web: false, reserve: 0 },
+    wild: { spikes: 0, rocks: false, toxic: 0, web: false, reserve: 0 },
   });
   const hasHazards = (hz) =>
-    !!hz && (hz.spikes > 0 || hz.rocks || hz.toxic > 0);
+    !!hz && (hz.spikes > 0 || hz.rocks || hz.toxic > 0 || hz.web);
 
   /** Estado de uma criatura dentro da batalha (os estágios zeram quando a luta acaba). field = newField(). */
   function battler(c, side, field = null) {
@@ -2416,6 +2432,11 @@
       } else
         applyStatus(b, 'veneno', { badPoison: hz.toxic >= 2 }, ev, true);
     }
+    if (hz.web && c.hp > 0 && !typesOf(c).includes('voador')) {
+      // Sticky Web: quem pisa na teia perde 1 estágio de Velocidade
+      ev.push({ kind: 'webbed', who: b.side });
+      applyStages(b, { spd: -1 }, ev);
+    }
     if (c.hp <= 0) ev.push({ kind: 'faint', who: b.side });
     else checkBerry(b, ev);
     return ev;
@@ -2550,6 +2571,9 @@
       } else if (m.hazard === 'toxic') {
         if (hz.toxic >= 2) return failNow();
         hz.toxic++;
+      } else if (m.hazard === 'web') {
+        if (hz.web) return failNow();
+        hz.web = true;
       } else {
         if (hz.rocks) return failNow();
         hz.rocks = true;
@@ -2777,7 +2801,12 @@
         att.trapped = null;
         att.seeded = 0;
         if (hazards)
-          Object.assign(att.hz, { spikes: 0, rocks: false, toxic: 0 });
+          Object.assign(att.hz, {
+            spikes: 0,
+            rocks: false,
+            toxic: 0,
+            web: false,
+          });
         ev.push({ kind: 'spin', who: att.side, hazards });
       }
       if (m.selfConfuse && !att.confused && c.hp > 0 && rng() < 0.5)
@@ -2965,10 +2994,12 @@
             ? hz.spikes < 3
             : m.hazard === 'toxic'
               ? hz.toxic < 2
-              : !hz.rocks);
+              : m.hazard === 'web'
+                ? !hz.web
+                : !hz.rocks);
         score =
           room && hz.reserve > 0
-            ? { rocks: 48, spikes: 38, toxic: 40 }[m.hazard] +
+            ? { rocks: 48, spikes: 38, toxic: 40, web: 36 }[m.hazard] +
               6 * Math.min(3, hz.reserve)
             : 0;
       } else if (m.transform) {

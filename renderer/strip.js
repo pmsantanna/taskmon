@@ -662,10 +662,10 @@
         case 'trapEnd': log(`${who} se soltou do ${e.name}!`); break;
         case 'spin': log(e.hazards ? `${who} girou e varreu as armadilhas do chão!` : `${who} se livrou do que o prendia!`); break;
         case 'hazard': {
-          const rocks = e.hazard === 'rocks', tox = e.hazard === 'toxic';
+          const rocks = e.hazard === 'rocks', tox = e.hazard === 'toxic', web = e.hazard === 'web';
           const where = e.who === 'lead' ? 'em volta da sua equipe' : sim.gym ? `em volta da equipe de ${gymStage().leader}` : `em volta de ${who}`;
-          floater(rocks ? 'PEDRAS' : `${tox ? 'VENENO' : 'ESPINHOS'} ${'▲'.repeat(e.layers)}`, x, ty, rocks ? '#d8c060' : tox ? '#c080e0' : '#c8ccc4', 1.2, 11);
-          log(rocks ? `Pedras pontudas flutuam ${where}!` : tox ? `Espinhos venenosos se espalharam ${where}!` : `Espinhos se espalharam ${where}!`);
+          floater(rocks ? 'PEDRAS' : web ? 'TEIA' : `${tox ? 'VENENO' : 'ESPINHOS'} ${'▲'.repeat(e.layers)}`, x, ty, rocks ? '#d8c060' : tox ? '#c080e0' : web ? '#e8e4d8' : '#c8ccc4', 1.2, 11);
+          log(rocks ? `Pedras pontudas flutuam ${where}!` : web ? `Uma teia grudenta se esticou ${where}!` : tox ? `Espinhos venenosos se espalharam ${where}!` : `Espinhos se espalharam ${where}!`);
           break;
         }
         case 'hazardDamage': {
@@ -674,6 +674,7 @@
           log(e.hazard === 'rocks' ? `Pedras pontudas cravaram em ${who}!` : `${who} se machucou nos espinhos!`);
           break;
         }
+        case 'webbed': log(`${who} ficou preso na teia grudenta!`); break;
         case 'hazardClear': floater('RECOLHEU', x, ty, '#c080e0', 1.1, 11); log(`${who} recolheu os espinhos venenosos!`); break;
         case 'transform': {
           floater('TRANSFORM', x, ty, '#d8a0e8', 1.2, 11);
@@ -2280,6 +2281,22 @@
   }
   const ROCK_ART = ['..##..', '.#ab#.', '#abbc#', '#bbcc#', '.#cc#.', '..##..'];
   const ROCK_COL = { '#': '#2a2418', a: '#efe2c0', b: '#b0a07a', c: '#6e5e42' };
+  /** Teia (Sticky Web) vista de lado: raios e anéis numa elipse achatada, com sombra pra destacar do chão. */
+  function drawWeb(cx, cy) {
+    const pts = new Set();
+    const put = (u, v) => pts.add(`${snap(cx + u * 40)},${snap(cy + v * 7)}`);
+    for (let k = 0; k < 8; k++) { // raios
+      const ang = (k / 8) * Math.PI * 2;
+      for (let r = 0.12; r <= 1.001; r += 0.08) put(Math.cos(ang) * r, Math.sin(ang) * r);
+    }
+    for (const r of [0.35, 0.68, 1]) // anéis
+      for (let k = 0; k < 64; k++) { const ang = (k / 64) * Math.PI * 2; put(Math.cos(ang) * r, Math.sin(ang) * r); }
+    const list = [...pts].map((p) => p.split(',').map(Number));
+    ctx.fillStyle = 'rgba(20, 18, 30, 0.45)';
+    for (const [x, y] of list) ctx.fillRect(x, y + 2, 2, 2);
+    ctx.fillStyle = 'rgba(248, 246, 236, 0.9)';
+    for (const [x, y] of list) ctx.fillRect(x, y, 2, 2);
+  }
   /** Espinhos no chão (uma fileira por camada) e pedras pontudas flutuando em volta de cada lado armado. */
   function drawHazards() {
     if (!sim.field || !sim.bl) return;
@@ -2296,6 +2313,7 @@
           ctx.fillRect(sx + 1, sy - 8, 4, 2); ctx.fillRect(sx + 2, sy - 10, 2, 2);
         }
       }
+      if (hz.web) drawWeb(x0 + BOX / 2, FEET + 3); // teia achatada no chão, embaixo dos espinhos
       for (let l = 0; l < (hz.toxic || 0); l++) { // espinhos venenosos: roxos, entre os comuns
         for (let i = 0; i < 3; i++) {
           const sx = x0 + 13 + i * 14 + (l % 2) * 7, sy = FEET + 6 + l * 4;

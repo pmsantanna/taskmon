@@ -1183,6 +1183,10 @@
       out.push(
         'Espalha espinhos venenosos no chão do outro lado (até 2 camadas): quem entrar lá fica envenenado (com 2, gravemente). Voadores não pisam; quem é de Veneno recolhe os espinhos.',
       );
+    if (m.hazard === 'web')
+      out.push(
+        'Estica uma teia no chão do outro lado: quem entrar lá perde 1 estágio de Velocidade. Voadores não pisam.',
+      );
     if (m.badPoison)
       out.push(
         'Veneno grave: o dano cresce a cada turno (1/16, 2/16, 3/16...) enquanto ele fica na luta.',
