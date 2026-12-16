@@ -48,6 +48,12 @@ horizonte\<nome>.png           Atlas de elementos do horizonte (árvores, pedras
                                 ficam no sprites.json (veja os horizonte/*.png de lá). Nome:
                                 a zona, o "horizonte" do tile de chão ou o bioma. Originais
                                 em _exemplos\horizonte\.
+trainers\<nome>.png            Treinador na faixa quando desafia (líder, Liga, treinador de
+                                rota): sprite de mapa, tira de quadros 16x32 (0 frente, 1 costas,
+                                2 de lado olhando pra esquerda, 3-8 andando, 7-8 de lado). Desenhado
+                                em 2x. Ordem de busca: o "sprite" do gyms.js, o id do treinador
+                                (youngster_ben.png), o retrato do banco (super_nerd.png) e o mapa
+                                TRAINER_SPRITE do game.js (super_nerd -> man.png).
 tiles\default_ground.png / default_bg.png
                                 Usados nas zonas que não têm tile próprio.
 

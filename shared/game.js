@@ -1496,6 +1496,83 @@
     }
     return team;
   }
+  // Sprite do treinador na faixa (assets/sprites/trainers/<nome>.png, tira de quadros 16×32 do mapa):
+  // o retrato do banco (.trainerPic) -> o sprite de mapa. Classes sem sprite próprio no pacote usam o mais
+  // parecido. Vale primeiro um PNG com o id do treinador (trainers/youngster_ben.png) ou com o nome do
+  // retrato (trainers/super_nerd.png), se existir.
+  const TRAINER_SPRITE = {
+    youngster: 'youngster',
+    bug_catcher: 'bug_catcher',
+    lass: 'lass',
+    sailor: 'sailor',
+    camper: 'camper',
+    picnicker: 'picnicker',
+    pokemaniac: 'poke_maniac',
+    super_nerd: 'man',
+    hiker: 'hiker',
+    biker: 'biker',
+    burglar: 'balding_man',
+    engineer: 'worker_m',
+    fisherman: 'fisher',
+    swimmer_m: 'swimmer_m_land',
+    swimmer_f: 'swimmer_f_land',
+    cue_ball: 'fat_man',
+    gamer: 'old_man_1',
+    beauty: 'beauty',
+    psychic_m: 'boy',
+    psychic_f: 'woman_1',
+    rocker: 'rocker',
+    juggler: 'man',
+    tamer: 'balding_man',
+    bird_keeper: 'boy',
+    black_belt: 'black_belt',
+    scientist: 'scientist',
+    rocket_grunt_m: 'rocket_m',
+    rocket_grunt_f: 'rocket_f',
+    cooltrainer_m: 'cooltrainer_m',
+    cooltrainer_f: 'cooltrainer_f',
+    gentleman: 'gentleman',
+    channeler: 'channeler',
+    pokemon_ranger_m: 'cooltrainer_m',
+    pokemon_ranger_f: 'cooltrainer_f',
+    aroma_lady: 'woman_2',
+    ruin_maniac: 'hiker',
+    lady: 'woman_3',
+    pokemon_breeder: 'woman_1',
+    tuber_m: 'tuber_m_land',
+    tuber_f: 'tuber_f',
+    crush_girl: 'crush_girl',
+    painter: 'woman_2',
+    rich_boy: 'rich_boy',
+    leader_brock: 'brock',
+    leader_misty: 'misty',
+    leader_lt_surge: 'lt_surge',
+    leader_erika: 'erika',
+    leader_koga: 'koga',
+    leader_sabrina: 'sabrina',
+    leader_blaine: 'blaine',
+    leader_giovanni: 'giovanni',
+    elite_four_lorelei: 'lorelei',
+    elite_four_bruno: 'bruno',
+    elite_four_agatha: 'agatha',
+    elite_four_lance: 'lance',
+    rival_early: 'blue',
+    rival_late: 'blue',
+    champion_rival: 'blue',
+    red: 'red_normal',
+    leaf: 'green_normal',
+    professor_oak: 'prof_oak',
+  };
+  /** Nomes de sprite pra tentar, na ordem: o do gyms.js, o id do treinador, o retrato e o mapa acima. */
+  const trainerSprites = (id, pic, own = null) =>
+    [
+      ...new Set(
+        [own, id && String(id).toLowerCase(), pic, pic && TRAINER_SPRITE[pic]]
+          .filter(Boolean)
+          .map(String),
+      ),
+    ];
+
   // Estratégias que a IA dos treinadores aceita (strategy no gyms.js) e o que cada uma favorece.
   const STRATEGIES = ['hazards', 'status', 'setup', 'stall', 'offense'];
   /** strategy: 'x' ou ['x', 'y'] -> lista válida (avisa as desconhecidas). */
@@ -1589,6 +1666,7 @@
       need: Math.max(0, Number(g.need) || 0), // insígnias que precisa ter pra desafiar
       rematch: g.rematch !== false,
       items: trainerItems(g.items ?? (tr && tr.items), warn), // remédios que o líder usa na luta
+      sprite: trainerSprites(tid, tr && tr.pic, g.sprite), // sprite na faixa (trainers/<nome>.png)
       strategy: trainerStrategy(g.strategy, warn),
       intro: g.intro || null,
       lose: g.lose || null,
@@ -1632,6 +1710,7 @@
         leader: tr.name,
         missing,
         items: tr.items || [],
+        sprite: trainerSprites(tid, tr.pic),
       };
       if (missing.length && !quiet)
         warnL(
@@ -1683,6 +1762,7 @@
         }
         const wl = (msg) => warnL(`${label}: ${msg}`);
         return {
+          sprite: m.sprite || null,
           strategy: trainerStrategy(m.strategy, wl),
           itemsOverride: m.items != null ? trainerItems(m.items, wl) : null,
           teach: m.teach || null,
@@ -4016,6 +4096,7 @@
         items: (m.itemsOverride || v.items || []).filter(
           (id) => SHOP[id] && SHOP[id].med,
         ),
+        sprite: [m.sprite, ...(v.sprite || [])].filter(Boolean),
         strategy: m.strategy,
         intro: m.intro,
         win: m.win,
@@ -4123,6 +4204,7 @@
         team,
         top: team.reduce((a, m) => Math.max(a, m.level), 1),
         items: trainerItems(t.items || [], () => {}),
+        sprite: trainerSprites(id, t.pic),
       };
     });
   const ROUTE_TRAINER_CHANCE = 0.14; // por encontro, num lugar com selvagens
@@ -5161,6 +5243,7 @@
     gymTeam,
     winGym,
     ROUTE_TRAINERS,
+    TRAINER_SPRITE,
     ROUTE_TRAINER_CHANCE,
     pickRouteTrainer,
     winRouteTrainer,

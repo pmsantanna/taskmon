@@ -214,6 +214,12 @@ equipe descansa). Usa a IA simples, como os selvagens. EXP de treinador (1,5×) 
 - **item** (60%): remédio, cápsula ou reviver, melhores conforme o nível (Doce Raro de vez em quando nos fortes);
 - **MT** (15%, só na primeira vitória): uma das MTs da loja que você ainda não tem.
 
+Quem desafia (treinador de rota, líder ou Liga) aparece na faixa: entra andando pelo lado aberto, para
+atrás do bicho dele com um "!" e fica de lado olhando pra equipe; no fim, fica no chão e vai ficando pra trás.
+Sprites em `assets/sprites/trainers/` (sprites de mapa 16×32); o retrato do banco (`.trainerPic`) escolhe
+qual (mapa `TRAINER_SPRITE` no `game.js`; um PNG com o id do treinador, ex. `youngster_ben.png`, tem
+prioridade; nos ginásios dá pra pôr `sprite` no `gyms.js`).
+
 Cada treinador vencido fica no save (`trainersBeaten`); só volta (revanche: metade das moedas, sem MT) quando
 não sobra ninguém novo no nível do lugar. No console de testes: `treinador [id]` (ex.: `treinador YOUNGSTER_BEN`).
 

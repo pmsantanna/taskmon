@@ -32,6 +32,8 @@
 //   items    remédios que o líder usa na luta, um de cada vez: ['hyper_potion', 'full_heal'] ou
 //            { hyper_potion: 2 }. Padrão: os do trainers.h (.items). [] = nenhum. A IA usa com HP baixo
 //            (se o remédio deixa ele de pé) ou pra curar sono/congelado/paralisia/veneno grave.
+//   sprite   sprite do líder na faixa: nome de um PNG em assets/sprites/trainers/ (padrão: o do retrato do
+//            banco, ex.: LEADER_BROCK -> trainers/brock.png)
 //   intro    fala do líder no começo da luta (opcional)
 //   win      fala do líder quando você ganha (opcional)
 //   lose     fala do líder quando você perde (opcional)
@@ -46,7 +48,7 @@
 //     trainer  id do treinador no banco (ou uma lista de time, como o team dos ginásios)
 //     rematch  time das revanches, depois de virar campeão (opcional)
 //     title    o que aparece antes do nome (padrão: Elite dos Quatro; o último, Campeão)
-//     strategy, teach, items  como nos ginásios
+//     strategy, teach, items, sprite  como nos ginásios
 //     leader   nome (padrão: o do banco)
 //     intro, win, lose  falas (opcionais)
 //   O trainer/rematch também pode depender do inicial do jogador, como o rival do jogo original:

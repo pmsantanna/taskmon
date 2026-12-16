@@ -468,7 +468,7 @@
     const block = G.gymBlock(state, g);
     if (block) { toast(block, 3); return; }
     if (!readyForChallenge()) return;
-    beginChallenge({ kind: 'gym', id: g.id, stages: [{ title: 'Líder', leader: g.leader, team: G.gymTeam(g), items: g.items, strategy: g.strategy, intro: g.intro, win: g.win, lose: g.lose }] },
+    beginChallenge({ kind: 'gym', id: g.id, stages: [{ title: 'Líder', leader: g.leader, team: G.gymTeam(g), items: g.items, strategy: g.strategy, sprite: g.sprite, intro: g.intro, win: g.win, lose: g.lose }] },
       g.intro ? `${g.leader}: “${g.intro}”` : `${g.leader}, líder do ginásio, aceitou o desafio!`);
   }
   // Liga: os membros um atrás do outro, sem curar no meio (remédios da mochila valem). Perdeu ou desistiu
@@ -496,6 +496,7 @@
     sim.fieldKey = null; // desafio novo: chão limpo
     if (state.settings.collapsed && gy.kind !== 'trainer') state.settings.collapsed = false; // treinador de rota: não abre a faixa
     toast(msg, 3.5, { kind: 'alert' });
+    trainerEnters();
     startEncounter(gymStage().team[0]);
   }
   // ---------- Treinadores de rota ----------
@@ -508,7 +509,7 @@
     const t = G.pickRouteTrainer(state, Math.random, id);
     if (!t) return false;
     if (G.getLead(state).hp <= 0) state.lead = state.team.find((c) => c.hp > 0).uid;
-    beginChallenge({ kind: 'trainer', id: t.id, trainer: t, stages: [{ title: t.title, leader: t.name, team: G.gymTeam({ team: t.team }), items: t.items, strategy: [] }] },
+    beginChallenge({ kind: 'trainer', id: t.id, trainer: t, stages: [{ title: t.title, leader: t.name, team: G.gymTeam({ team: t.team }), items: t.items, strategy: [], sprite: t.sprite }] },
       `${t.title} ${t.name} quer lutar!`);
     return true;
   }
@@ -994,6 +995,7 @@
     if (sim.lunge && (sim.lunge.t += dt) > 0.25) sim.lunge = null;
     if (sim.glow && (sim.glow.t += dt) > 0.5) sim.glow = null;
     if (sim.tfFx && (sim.tfFx.t += dt) > 0.6) sim.tfFx = null;
+    if (sim.trainerFx) sim.trainerFx.t += dt;
     if (sim.hit && (sim.hit.t += dt) > 0.3) sim.hit = null;
     if (sim.moveFx.length) sim.moveFx = sim.moveFx.filter((f) => !moveFxDone(f) && (f.t += dt, true));
     for (const who of Object.keys(sim.statFx)) if ((sim.statFx[who].t += dt) > STAT_FX_S) delete sim.statFx[who];
@@ -1133,7 +1135,7 @@
         if (sim.t >= (gy && gy.nextStage ? 2.6 : 1.2)) {
           if (!gy) { endBattle(); break; }
           // o status da equipe continua até o fim do desafio (como no jogo original); endBattle limpa
-          if (gy.nextStage) { gy.nextStage = false; gy.stage++; gy.idx = 0; stageIntro(gymStage()); save(); } else gy.idx++;
+          if (gy.nextStage) { gy.nextStage = false; gy.stage++; gy.idx = 0; stageIntro(gymStage()); trainerEnters(); save(); } else gy.idx++;
           startEncounter(gymStage().team[gy.idx]);
         }
         break;
@@ -2318,6 +2320,61 @@
   }
 
   // avanço no ataque: o líder vai 20 px pra frente, o selvagem 16 px pra trás (pro lado do líder)
+  // ---------- Treinador na faixa ----------
+  // Quem desafia (líder, Liga, treinador de rota) entra andando pelo lado aberto até ficar atrás do bicho
+  // dele, com um "!" em cima, e fica de lado olhando pra equipe durante a luta. Acabou: ele fica no chão
+  // e vai ficando pra trás quando a equipe volta a andar. Sprite: trainers/<nome>.png (tira de quadros
+  // 16×32 do mapa: 0 frente, 1 costas, 2 de lado olhando pra esquerda, 7-8 andando de lado).
+  const TRAINER_WALK_S = 0.9;
+  function trainerEnters() {
+    const sg = gymStage();
+    sim.trainerFx = sg ? { names: sg.sprite || [], t: 0, out: null } : null;
+  }
+  function trainerSheet(names) {
+    for (const n of names || []) {
+      const img = A.image(`trainers/${n}.png`);
+      if (img && img.width) return img;
+    }
+    return null;
+  }
+  function drawTrainer() {
+    const fx = sim.trainerFx;
+    if (!fx) return;
+    const img = trainerSheet(fx.names);
+    if (!img) return;
+    if (!sim.gym && !fx.out) fx.out = { scroll: drawScroll }; // acabou: fica parado no chão do mundo
+    const base = wildTargetX + BOX + 26; // longe o bastante pros selos de tipo do bicho não cobrirem a cabeça
+    let x = base, walking = false;
+    if (fx.out) {
+      x = base - (drawScroll - fx.out.scroll);
+      if (x < -48 || sim.phase === 'fly') { sim.trainerFx = null; return; }
+    } else if (fx.t < TRAINER_WALK_S) {
+      const kk = fx.t / TRAINER_WALK_S;
+      x = enterX + (base - enterX) * kk;
+      walking = true;
+    }
+    const fh = img.height, fw = img.width % 16 === 0 && fh === 32 ? 16 : fh;
+    const frames = Math.max(1, Math.floor(img.width / fw));
+    // andando: 7, 2, 8, 2 (quando a tira tem os passos); parado: 2 (de lado); tira curta: o último que tiver
+    const side = Math.min(2, frames - 1);
+    const step = Math.floor(fx.t * 8) % 4;
+    const f = walking && frames >= 9 ? [7, side, 8, side][step] : side;
+    const dw = fw * 2, dh = fh * 2;
+    const px = snap(x), py = snap(FEET - dh + (walking && frames < 9 && step % 2 ? -2 : 0));
+    footShadow(px + dw / 2, FEET, dw);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, f * fw, 0, fw, fh, px, py, dw, dh);
+    ctx.restore();
+    // "!" de quem viu você (logo depois de chegar)
+    if (!fx.out && fx.t >= TRAINER_WALK_S && fx.t < TRAINER_WALK_S + 1.2) {
+      const bx = px + dw / 2 - 6, by = py - 18;
+      ctx.fillStyle = '#0a0c0e'; ctx.fillRect(bx - 2, by - 2, 16, 18);
+      ctx.fillStyle = '#f2ecd8'; ctx.fillRect(bx, by, 12, 14);
+      ctx.fillStyle = '#c0402e'; ctx.fillRect(bx + 4, by + 2, 4, 6); ctx.fillRect(bx + 4, by + 10, 4, 2);
+    }
+  }
+
   // ---------- Transform e armadilhas do chão ----------
   // Transformado (Ditto/Mew com Transform): desenha o sprite do alvo meio transparente, pulsando de leve
   // e um pouco lavado, pra dar pra ver que é uma cópia. Logo depois do golpe, pisca entre as duas formas.
@@ -2597,6 +2654,7 @@
       ctx.globalAlpha = 1;
     }
 
+    drawTrainer(); // o treinador fica atrás do bicho dele
     // selvagem (olha pra esquerda; foge virado pra direita)
     const w = sim.wild;
     if (w && sim.phase !== 'shake' && sim.phase !== 'caught') {

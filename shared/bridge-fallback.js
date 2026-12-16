@@ -29,6 +29,7 @@
       Object.keys(G.TYPE_LABEL || {}).forEach((t) => out.push(`fx/${t}.png`, `fx/fx_${t}.png`)); // efeito do golpe por tipo
       G.ZONES.forEach((z) => out.push(`tiles/${z.id}_ground.png`, `tiles/${z.id}_bg.png`, `tiles/${z.biome}_ground.png`, `tiles/${z.biome}_bg.png`, `horizonte/${z.id}.png`, `horizonte/${z.biome}.png`));
       ['campina', 'caverna', 'deserto', 'neve', 'outono', 'floresta'].forEach((n) => out.push(`horizonte/${n}.png`)); // horizontes dos tiles de chão
+      new Set(Object.values(G.TRAINER_SPRITE || {})).forEach((n) => out.push(`trainers/${n}.png`)); // treinadores na faixa
     }
     return out;
   }
