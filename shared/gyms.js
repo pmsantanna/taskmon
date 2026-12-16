@@ -19,6 +19,19 @@
 //   opens    lugares que só abrem com essa insígnia: ['id', ...] (além do unlock de cada lugar)
 //   need     insígnias que precisa ter pra desafiar (ex.: 7 no último ginásio; padrão 0)
 //   rematch  false = não dá pra lutar de novo depois de ganhar (padrão: dá, por EXP e moedas)
+//   strategy como a IA do líder joga (opcional; um nome ou uma lista). Todo treinador de ginásio e da Liga já
+//            usa a IA esperta: prevê o dano dos dois lados e quem age primeiro, mata quando dá, cura na hora
+//            certa e só gasta turno sem atacar quando aguenta o próximo golpe. A estratégia puxa pra um estilo:
+//              'hazards'  arma o chão primeiro (Spikes, Stealth Rock, Toxic Spikes, Sticky Web)
+//              'status'   prioriza dormir/paralisar/envenenar/queimar
+//              'setup'    sobe atributo antes de atacar (até +3) e arrisca mais pra isso
+//              'stall'    veneno, cura, proteger, evasão: vence no cansaço
+//              'offense'  quase só ataca, o mais forte possível
+//   teach    golpes extras pro time do líder, por espécie: { onix: ['stealth_rock'] }. Entram no lugar do
+//            golpe que vale menos (ou numa vaga livre). Serve pra dar a ferramenta da estratégia.
+//   items    remédios que o líder usa na luta, um de cada vez: ['hyper_potion', 'full_heal'] ou
+//            { hyper_potion: 2 }. Padrão: os do trainers.h (.items). [] = nenhum. A IA usa com HP baixo
+//            (se o remédio deixa ele de pé) ou pra curar sono/congelado/paralisia/veneno grave.
 //   intro    fala do líder no começo da luta (opcional)
 //   win      fala do líder quando você ganha (opcional)
 //   lose     fala do líder quando você perde (opcional)
@@ -33,6 +46,7 @@
 //     trainer  id do treinador no banco (ou uma lista de time, como o team dos ginásios)
 //     rematch  time das revanches, depois de virar campeão (opcional)
 //     title    o que aparece antes do nome (padrão: Elite dos Quatro; o último, Campeão)
+//     strategy, teach, items  como nos ginásios
 //     leader   nome (padrão: o do banco)
 //     intro, win, lose  falas (opcionais)
 //   O trainer/rematch também pode depender do inicial do jogador, como o rival do jogo original:
@@ -67,6 +81,8 @@
       trainer: 'LEADER_BROCK',
       badge: 'Insígnia da Rocha',
       tm: 'mt39',
+      strategy: 'hazards', // Geodude arma Stealth Rock antes de tudo
+      teach: { geodude: ['stealth_rock'] },
       opens: ['rota_3', 'mt-moon', 'rota_4', 'cerulean'],
     },
     {
@@ -75,6 +91,7 @@
       trainer: 'LEADER_MISTY',
       badge: 'Insígnia da Cascata',
       tm: 'mt03',
+      strategy: 'stall', // Recover com Staryu/Starmie
       opens: [
         'rota_24',
         'rota_25',
@@ -90,6 +107,7 @@
       trainer: 'LEADER_LT_SURGE',
       badge: 'Insígnia do Trovão',
       tm: 'mt34',
+      strategy: 'status', // Thunder Wave em todo mundo
       opens: [
         'rota_11',
         'rota_9',
@@ -107,6 +125,7 @@
       trainer: 'LEADER_ERIKA',
       badge: 'Insígnia do Arco-Íris',
       tm: 'mt19',
+      strategy: 'status', // pós: sono, paralisia, veneno
       opens: [
         'rota_12',
         'rota_13',
@@ -125,6 +144,8 @@
       trainer: 'LEADER_KOGA',
       badge: 'Insígnia da Alma',
       tm: 'mt06',
+      strategy: ['stall', 'hazards'], // Toxic Spikes + Toxic + Minimize/Acid Armor
+      teach: { koffing: ['toxic_spikes'] },
       opens: [
         'saffron',
         'power-plant',
@@ -139,6 +160,7 @@
       trainer: 'LEADER_SABRINA',
       badge: 'Insígnia do Pântano',
       tm: 'mt04',
+      strategy: 'setup', // Calm Mind antes de bater
       opens: ['cinnabar', 'rota_21'],
     },
     {
@@ -147,6 +169,7 @@
       trainer: 'LEADER_BLAINE',
       badge: 'Insígnia do Vulcão',
       tm: 'mt38',
+      strategy: 'offense',
       opens: ['mt-ember'],
     },
     {
@@ -156,6 +179,8 @@
       need: 7,
       badge: 'Insígnia da Terra',
       tm: 'mt26',
+      strategy: ['hazards', 'offense'], // Rhyhorn arma Stealth Rock e o resto bate forte
+      teach: { rhyhorn: ['stealth_rock'] },
       opens: ['victory-road', 'indigo-plateau', 'cerulean-cave', 'mt-silver'],
     },
   ];
@@ -167,9 +192,21 @@
     name: 'Liga',
     members: [
       { trainer: 'ELITE_FOUR_LORELEI', rematch: 'ELITE_FOUR_LORELEI_2' },
-      { trainer: 'ELITE_FOUR_BRUNO', rematch: 'ELITE_FOUR_BRUNO_2' },
-      { trainer: 'ELITE_FOUR_AGATHA', rematch: 'ELITE_FOUR_AGATHA_2' },
-      { trainer: 'ELITE_FOUR_LANCE', rematch: 'ELITE_FOUR_LANCE_2' },
+      {
+        trainer: 'ELITE_FOUR_BRUNO',
+        rematch: 'ELITE_FOUR_BRUNO_2',
+        strategy: 'offense',
+      },
+      {
+        trainer: 'ELITE_FOUR_AGATHA',
+        rematch: 'ELITE_FOUR_AGATHA_2',
+        strategy: 'status',
+      },
+      {
+        trainer: 'ELITE_FOUR_LANCE',
+        rematch: 'ELITE_FOUR_LANCE_2',
+        strategy: ['setup', 'offense'],
+      },
       {
         title: 'Campeão',
         leader: 'Gary', // no banco o rival se chama TERRY

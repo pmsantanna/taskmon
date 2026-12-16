@@ -248,7 +248,7 @@
     }
     return out;
   }
-  /** { LEADER_BROCK: { name, cls, partyRef } } (o time em si vem do trainer_parties.h). */
+  /** { LEADER_BROCK: { name, cls, partyRef, items } } (o time em si vem do trainer_parties.h). */
   function parseTrainers(text) {
     const out = {};
     const chunks = String(text).split(/\[\s*TRAINER_(?=\w+\s*\]\s*=\s*\{)/).slice(1);
@@ -258,7 +258,10 @@
       const nm = ch.match(/\.trainerName\s*=\s*_\(\s*"([^"]*)"/), cls = ch.match(/\.trainerClass\s*=\s*TRAINER_CLASS_(\w+)/);
       const party = ch.match(/sParty_\w+/);
       if (!nm || id === 'NONE') continue;
-      out[id] = { name: title(nm[1]), cls: cls ? cls[1] : '', partyRef: party ? party[0] : null };
+      // itens que o treinador usa na luta (.items = {ITEM_HYPER_POTION, ...}): ids em minúsculas sem ITEM_
+      const its = ch.match(/\.items\s*=\s*\{([^}]*)\}/);
+      const items = its ? (its[1].match(/ITEM_\w+/g) || []).filter((x) => x !== 'ITEM_NONE').map((x) => x.slice(5).toLowerCase()) : [];
+      out[id] = { name: title(nm[1]), cls: cls ? cls[1] : '', partyRef: party ? party[0] : null, items };
     }
     return out;
   }
@@ -297,7 +300,7 @@
     }
     for (const s of Object.values(db.species)) if (s.dex) delete s.dex.textKey;
     // treinador + time (sem o trainers.h, cada sParty_ vira um "treinador" com o nome do time)
-    for (const [id, t] of Object.entries(trainers)) if (t.partyRef && parties[t.partyRef]) db.trainers[id] = { name: t.name, cls: t.cls, party: parties[t.partyRef] };
+    for (const [id, t] of Object.entries(trainers)) if (t.partyRef && parties[t.partyRef]) db.trainers[id] = { name: t.name, cls: t.cls, party: parties[t.partyRef], ...(t.items && t.items.length ? { items: t.items } : {}) };
     if (!Object.keys(trainers).length) for (const [ref, party] of Object.entries(parties)) db.trainers[ref.replace(/^sParty_/, '')] = { name: ref.replace(/^sParty_/, ''), cls: '', party };
     return db;
   }

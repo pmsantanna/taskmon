@@ -212,7 +212,16 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
   líder e uma bolinha por bicho que falta.
 - Não dá pra capturar (CÁPSULA bloqueada) e FUGIR vira **DESISTIR**. Na luta automática, quem desmaia é
   trocado pelo próximo de pé; por turnos, você escolhe. Todo mundo desmaiado = derrota: a equipe descansa e
-  dá pra tentar de novo.
+  dá pra tentar de novo. O status da sua equipe (veneno, sono, paralisia...) continua até o fim do desafio.
+- **IA dos treinadores** (ginásios e Liga): prevê o dano dos dois lados e quem age primeiro; mata quando dá
+  (com prioridade se você for mais rápido), só gasta turno com armadilha, status ou subir atributo quando aguenta
+  o próximo golpe, não repete o que não tem efeito e cura na hora certa, com golpe (Recover...) ou com os
+  **remédios do líder** (os do `trainers.h`, ex.: Giovanni 2 Hyper Potion + Full Heal, Elite 2 Full Restore),
+  usados antes dos golpes e só quando deixam o bicho de pé por mais um golpe. Cada líder tem uma **estratégia**
+  no `gyms.js` (`strategy`: `hazards`, `status`, `setup`, `stall`, `offense`) e pode ganhar golpes pra ela
+  (`teach`): Brock e Giovanni armam Stealth Rock, Koga arma Toxic Spikes e vence no veneno, Surge e Erika
+  espalham status, Sabrina sobe atributo antes de bater, Blaine e Bruno só atacam. Selvagens continuam com a
+  IA simples.
 - Vitória: a **insígnia** (aparece girando na faixa), moedas (`reward`, padrão nível mais alto × 50; revanche
   dá 1/4), a MT de prêmio (`tm`) e os lugares do `opens` abrem. EXP de treinador = 1,5× (sem moedas nem itens
   por bicho). Revanche liberada, a não ser com `rematch: false`.

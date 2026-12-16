@@ -235,7 +235,10 @@
     sim.legendLeft = false;
     // armadilhas do chão (Spikes, Stealth Rock): valem a luta toda; no desafio, até o treinador trocar
     const fk = sim.gym ? `${sim.gym.id}:${sim.gym.stage}` : null;
-    if (!fk || sim.fieldKey !== fk) { sim.field = G.newField(); sim.fieldKey = fk; }
+    if (!fk || sim.fieldKey !== fk) { // treinador novo: chão limpo e a mochila dele cheia
+      sim.field = G.newField(); sim.fieldKey = fk;
+      sim.trainerItems = sim.gym ? [...(gymStage().items || [])] : [];
+    }
     const gym = sim.gym && gymStage();
     sim.log = [gym ? `${gym.leader} mandou ${name(sim.wild)} nv ${sim.wild.level}!` : `Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
     setPhase('appear');
@@ -328,10 +331,17 @@
   /** Monta a rodada: os dois escolhem golpe (o líder pode vir escolhido) e a ordem sai por prioridade/velocidade. */
   function startRound(am = (updateReserve(), G.chooseMove(sim.bl, sim.bw))) {
     updateReserve();
-    const bm = G.chooseMove(sim.bw, sim.bl);
-    const a = { who: 'lead', move: am }, b = { who: 'wild', move: bm };
-    sim.queue = G.firstToAct(sim.bl, am, sim.bw, bm) ? [a, b] : [b, a];
+    const wa = wildAction();
+    const a = { who: 'lead', move: am }, b = { who: 'wild', ...wa };
+    // remédio do treinador sai antes dos golpes
+    sim.queue = !wa.item && G.firstToAct(sim.bl, am, sim.bw, wa.move) ? [a, b] : [b, a];
     sim.queue.push({ end: true });
+  }
+  /** O que o lado de lá faz: selvagem = IA simples; treinador (ginásio/Liga) = IA esperta, com remédios e estratégia. */
+  function wildAction() {
+    if (!sim.gym) return { move: G.chooseMove(sim.bw, sim.bl) };
+    const sg = gymStage();
+    return G.trainerChoice(sim.bw, sim.bl, { items: sim.trainerItems || [], strategy: sg.strategy || [] });
   }
 
   // ---------- Luta por turnos ----------
@@ -347,7 +357,7 @@
   /** Só o selvagem age nesta rodada (o líder gastou a vez com item, troca, cápsula ou fuga que falhou). */
   function wildOnlyRound() {
     updateReserve();
-    sim.queue = [{ who: 'wild', move: G.chooseMove(sim.bw, sim.bl) }, { end: true }];
+    sim.queue = [{ who: 'wild', ...wildAction() }, { end: true }];
     sim.turnT = 0.5;
   }
   const aliveMates = () => state.team.filter((c) => c.uid !== state.lead && c.hp > 0);
@@ -458,7 +468,7 @@
     const block = G.gymBlock(state, g);
     if (block) { toast(block, 3); return; }
     if (!readyForChallenge()) return;
-    beginChallenge({ kind: 'gym', id: g.id, stages: [{ title: 'Líder', leader: g.leader, team: G.gymTeam(g), intro: g.intro, win: g.win, lose: g.lose }] },
+    beginChallenge({ kind: 'gym', id: g.id, stages: [{ title: 'Líder', leader: g.leader, team: G.gymTeam(g), items: g.items, strategy: g.strategy, intro: g.intro, win: g.win, lose: g.lose }] },
       g.intro ? `${g.leader}: “${g.intro}”` : `${g.leader}, líder do ginásio, aceitou o desafio!`);
   }
   // Liga: os membros um atrás do outro, sem curar no meio (remédios da mochila valem). Perdeu ou desistiu
@@ -674,6 +684,16 @@
           log(e.hazard === 'rocks' ? `Pedras pontudas cravaram em ${who}!` : `${who} se machucou nos espinhos!`);
           break;
         }
+        case 'trainerItem': {
+          const it = G.SHOP[e.item];
+          const by = sim.gym ? gymStage().leader : 'O treinador';
+          if (e.amount > 0) floater(`+${e.amount}`, x, y, '#8ac25a');
+          floater(it.name.toUpperCase(), x, ty, '#ead9b0', 1.2, 11);
+          bubble(e.who, it.name.toUpperCase(), { accent: '#8ac25a', color: '#c8e8a8', life: 1.2 });
+          sim.glow = { who: e.who, t: 0, color: '#8ac25a' };
+          log(`${by} usou ${it.name} em ${G.SPECIES[sim.wild.species].name}!${e.cured ? ' O status foi curado.' : ''}`);
+          break;
+        }
         case 'webbed': log(`${who} ficou preso na teia grudenta!`); break;
         case 'hazardClear': floater('RECOLHEU', x, ty, '#c080e0', 1.1, 11); log(`${who} recolheu os espinhos venenosos!`); break;
         case 'transform': {
@@ -733,7 +753,12 @@
     } else {
       const [att, def] = act.who === 'lead' ? [sim.bl, sim.bw] : [sim.bw, sim.bl];
       if (att.c.hp <= 0 || def.c.hp <= 0) return 0;
-      events = G.useMove(att, def, act.move);
+      if (act.item) { // remédio do treinador: sai da mochila dele
+        const i = (sim.trainerItems || []).indexOf(act.item);
+        if (i < 0) return 0;
+        sim.trainerItems.splice(i, 1);
+        events = G.trainerUseItem(att, act.item);
+      } else events = G.useMove(att, def, act.move);
     }
     showEvents(events);
     const lead = G.getLead(state);
@@ -1081,7 +1106,7 @@
         const gy = sim.gym;
         if (sim.t >= (gy && gy.nextStage ? 2.6 : 1.2)) {
           if (!gy) { endBattle(); break; }
-          for (const c of state.team) if (c.uid === state.lead || sim.fought.has(c.uid)) G.afterBattle(c);
+          // o status da equipe continua até o fim do desafio (como no jogo original); endBattle limpa
           if (gy.nextStage) { gy.nextStage = false; gy.stage++; gy.idx = 0; stageIntro(gymStage()); save(); } else gy.idx++;
           startEncounter(gymStage().team[gy.idx]);
         }

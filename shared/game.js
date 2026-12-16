@@ -1496,6 +1496,48 @@
     }
     return team;
   }
+  // Estratégias que a IA dos treinadores aceita (strategy no gyms.js) e o que cada uma favorece.
+  const STRATEGIES = ['hazards', 'status', 'setup', 'stall', 'offense'];
+  /** strategy: 'x' ou ['x', 'y'] -> lista válida (avisa as desconhecidas). */
+  function trainerStrategy(raw, warn) {
+    const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).map(String);
+    for (const x of list)
+      if (!STRATEGIES.includes(x))
+        warn(
+          `strategy "${x}" não existe (use ${STRATEGIES.join(', ')}; ficou de fora)`,
+        );
+    return list.filter((x) => STRATEGIES.includes(x));
+  }
+  /** items: ['hyper_potion', ...] ou { hyper_potion: 2 } -> lista de remédios da loja (avisa os outros). */
+  function trainerItems(raw, warn) {
+    const list = Array.isArray(raw)
+      ? raw
+      : raw && typeof raw === 'object'
+        ? Object.entries(raw).flatMap(([k, n]) =>
+            Array(Math.max(0, Number(n) || 0)).fill(k),
+          )
+        : [];
+    return list.filter((id) => {
+      const ok = SHOP[id] && SHOP[id].med && (SHOP[id].med.heal || SHOP[id].med.cure);
+      if (!ok) warn(`item "${id}" não é um remédio de HP/status (ficou de fora)`);
+      return ok;
+    });
+  }
+  /** teach: { especie: ['golpe', ...] } -> golpes extras por espécie do time (avisa golpe desconhecido). */
+  function trainerTeach(raw, team, warn) {
+    if (!raw || typeof raw !== 'object') return team;
+    return team.map((m) => {
+      const key = Object.keys(raw).find(
+        (k) => k === m.species || ID_BY_KEY[dbKey(k)] === m.species,
+      );
+      if (!key) return m;
+      const extra = [].concat(raw[key]).filter((id) => {
+        if (!MOVES[id]) warn(`teach: golpe "${id}" não existe (ficou de fora)`);
+        return !!MOVES[id];
+      });
+      return extra.length ? { ...m, teach: extra } : m;
+    });
+  }
   const GYMS = [];
   (GD.GYMS || []).forEach((g, i) => {
     if (!g || !g.zone) return;
@@ -1507,8 +1549,12 @@
       warn(
         `treinador "${tid}" não está no banco (coloque o trainers.h e o trainer_parties.h do decomp em db/ e rode npm run db)`,
       );
-    const team = buildTeam(
-      Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [],
+    const team = trainerTeach(
+      g.teach,
+      buildTeam(
+        Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [],
+        warn,
+      ),
       warn,
     );
     if (!team.length) warn('time vazio (sem trainer do banco nem team)');
@@ -1542,6 +1588,8 @@
       }),
       need: Math.max(0, Number(g.need) || 0), // insígnias que precisa ter pra desafiar
       rematch: g.rematch !== false,
+      items: trainerItems(g.items ?? (tr && tr.items), warn), // remédios que o líder usa na luta
+      strategy: trainerStrategy(g.strategy, warn),
       intro: g.intro || null,
       lose: g.lose || null,
       win: g.win || null,
@@ -1572,14 +1620,19 @@
         else warnL(`${label}: ${m}`);
       };
       if (Array.isArray(src))
-        return { team: buildTeam(src, w), leader: null, missing };
+        return { team: buildTeam(src, w), leader: null, missing, items: [] };
       const tid = String(src).replace(/^TRAINER_/, ''),
         tr = TRAINERS[tid];
       if (!tr) {
         warnL(`${label}: treinador "${tid}" não está no banco`);
         return null;
       }
-      const r = { team: buildTeam(tr.party, w), leader: tr.name, missing };
+      const r = {
+        team: buildTeam(tr.party, w),
+        leader: tr.name,
+        missing,
+        items: tr.items || [],
+      };
       if (missing.length && !quiet)
         warnL(
           `${label} (${tid}): espécies que não existem no species.js (ficaram de fora): ${missing.join(', ')}`,
@@ -1628,7 +1681,11 @@
           warnL(`${label}: time vazio`);
           return null;
         }
+        const wl = (msg) => warnL(`${label}: ${msg}`);
         return {
+          strategy: trainerStrategy(m.strategy, wl),
+          itemsOverride: m.items != null ? trainerItems(m.items, wl) : null,
+          teach: m.teach || null,
           title:
             m.title ||
             (i === L.members.length - 1 ? 'Campeão' : 'Elite dos Quatro'),
@@ -2941,6 +2998,274 @@
     return rng() < 0.5;
   }
 
+  // ---------- IA dos treinadores (ginásios e Liga) ----------
+  /**
+   * Dano esperado de um golpe (sem crítico, fator aleatório no meio), sem mexer em nada. 0 = não afeta
+   * ou não dá pra usar agora. A precisão fica de fora (hitChance).
+   */
+  function estDamage(att, def, id) {
+    const m = MOVES[id];
+    if (!m || (m.cat === 'status' && !m.fixed)) return 0;
+    if (
+      (m.needsSleep && att.c.status !== 'sono') ||
+      (m.needsTargetSleep && def.c.status !== 'sono') ||
+      (m.firstTurn && att.turns > 0) ||
+      (m.ohko && def.c.level > att.c.level)
+    )
+      return 0;
+    let n = 0;
+    const r = moveDamage(att, def, id, () => (n++ === 0 ? 0.999 : 0.5));
+    return r.mult === 0 ? 0 : r.amount;
+  }
+  const usableMoves = (b) =>
+    b.c.moves.filter((id) => MOVES[id] && (b.c.pp[id] ?? 0) > 0);
+  /** Maior dano que `att` consegue fazer em `def` no próximo golpe (e o golpe). */
+  function bestHit(att, def) {
+    let best = { id: null, dmg: 0 };
+    for (const id of usableMoves(att)) {
+      const d = estDamage(att, def, id) * hitChance(att, def, MOVES[id]);
+      if (d > best.dmg) best = { id, dmg: d };
+    }
+    return best;
+  }
+  /** Quem age primeiro com esses golpes (sem sorteio: empate conta como não). */
+  function actsFirst(a, aMove, b, bMove) {
+    const pa = MOVES[aMove]?.priority || 0,
+      pb = MOVES[bMove]?.priority || 0;
+    if (pa !== pb) return pa > pb;
+    return effStat(a, 'spd') > effStat(b, 'spd');
+  }
+  /** Quanto um remédio cura nesse bicho agora (HP) e se cura o status. */
+  function medEffect(b, id) {
+    const fx = (SHOP[id] && SHOP[id].med) || {};
+    const c = b.c,
+      mx = maxHp(c);
+    const heal = fx.heal
+      ? Math.min(mx - c.hp, fx.heal === 'full' ? mx : fx.heal)
+      : 0;
+    const cure =
+      !!fx.cure && !!c.status && (fx.cure === 'all' || fx.cure === c.status);
+    return { heal, cure };
+  }
+
+  /**
+   * IA dos treinadores: prevê o dano dos dois lados e quem age primeiro. Mata quando dá (com prioridade se o
+   * outro é mais rápido), só gasta turno com armadilha/status/subir atributo quando aguenta o próximo golpe,
+   * cura com golpe ou remédio na hora certa e não repete o que não tem efeito. Quase sem sorte.
+   * ctx = { items: ['hyper_potion', ...] (a lista do treinador; a IA não tira dela), strategy: ['status', ...] }
+   * Devolve { move } ou { item }.
+   */
+  function trainerChoice(self, foe, ctx = {}, rng = Math.random) {
+    const c = self.c;
+    if (self.charging && MOVES[self.charging]) return { move: self.charging };
+    if (self.mustRecharge) return { move: c.moves[0] || 'debater' };
+    const strat = new Set(ctx.strategy || []);
+    const mx = maxHp(c),
+      hp = c.hp,
+      hpR = hp / mx;
+    const fmx = maxHp(foe.c),
+      fhp = foe.c.hp;
+    const threat = bestHit(foe, self); // o golpe mais forte do outro em mim
+    const foeFaster = effStat(foe, 'spd') > effStat(self, 'spd');
+    const mine = bestHit(self, foe);
+    const canKill = usableMoves(self).some(
+      (id) =>
+        estDamage(self, foe, id) >= fhp &&
+        hitChance(self, foe, MOVES[id]) >= 0.85 &&
+        actsFirst(self, id, foe, threat.id),
+    );
+    // aguenta mais um golpe do outro? (pra gastar um turno sem atacar)
+    const doomed = threat.dmg >= hp && foeFaster;
+    const safe = threat.dmg < hp * (strat.has('setup') ? 0.55 : 0.45);
+    const lasting = threat.dmg * 2 < hp; // aguenta dois (subir atributo vale a pena)
+
+    // ---- remédio (age antes dos golpes) ----
+    const items = ctx.items || [];
+    if (items.length && !canKill) {
+      let pick = null,
+        pickScore = 0;
+      for (const id of new Set(items)) {
+        const { heal, cure } = medEffect(self, id);
+        let sc = 0;
+        // HP baixo e, curado, aguenta o próximo golpe e mais um (senão é só adiar e gastar o remédio)
+        if (heal > 0 && hpR <= 0.35 && hp + heal - threat.dmg > threat.dmg * 1.1)
+          sc = 100 + (heal / mx) * 50;
+        // status que atrapalha (dormindo, congelado, paralisado, veneno grave)
+        if (
+          cure &&
+          (['sono', 'congelado', 'paralisia'].includes(c.status) ||
+            (c.status === 'veneno' && self.toxic > 1)) &&
+          !doomed
+        )
+          sc = Math.max(sc, 70 + (heal > 0 ? 20 : 0));
+        if (sc > pickScore) {
+          pickScore = sc;
+          pick = id;
+        }
+      }
+      if (pick) return { item: pick };
+    }
+    if (!hasPp(c)) return { move: 'debater' };
+
+    const physFoe = threat.id && MOVES[threat.id].cat === 'fisico';
+    const bestCat = mine.id ? MOVES[mine.id].cat : 'fisico';
+    let best = null,
+      bestScore = -1;
+    for (const id of usableMoves(self)) {
+      const m = MOVES[id];
+      const acc = hitChance(self, foe, m);
+      let score = 0;
+      if (m.cat !== 'status' || m.fixed) {
+        const d = estDamage(self, foe, id);
+        const first = actsFirst(self, id, foe, threat.id);
+        if (d >= fhp) {
+          // mata: o mais certeiro, e quem age antes
+          score = 200 * acc + (first ? 60 : 0) + (m.priority > 0 && foeFaster ? 40 : 0);
+          if (m.recoil || m.selfKO) score -= m.selfKO ? 120 : 10;
+        } else {
+          score = (Math.min(d, fhp) / fmx) * 100 * acc;
+          if (m.recharge) score *= 0.6;
+          if (m.charge) score *= 0.45;
+          if (m.drain && hpR < 0.6) score *= 1.2;
+          if (m.recoil && hpR < 0.3) score *= 0.7;
+          if (m.trap && !foe.trapped) score *= 1.1;
+          if (m.falseSwipe) score *= 0.85;
+          if (m.selfKO) score = doomed || hpR < 0.25 ? score * 1.3 : score * 0.1;
+          if (m.effect && m.effect.status && !foe.c.status) score *= 1.1;
+          if (m.priority > 0 && doomed) score *= 1.3; // vai cair antes: ao menos bate
+        }
+        if (strat.has('offense')) score *= 1.15;
+      } else if (doomed) {
+        score = 0; // vai cair antes de agir: golpe de status não serve
+      } else if (m.hazard) {
+        const hz = foe.hz;
+        const room =
+          hz &&
+          (m.hazard === 'spikes'
+            ? hz.spikes < 3
+            : m.hazard === 'toxic'
+              ? hz.toxic < 2
+              : m.hazard === 'web'
+                ? !hz.web
+                : !hz.rocks);
+        score =
+          room && hz.reserve > 0 && safe
+            ? 70 + 12 * Math.min(3, hz.reserve) + (strat.has('hazards') ? 60 : 0)
+            : 0;
+      } else if (m.effect && m.effect.status) {
+        const st = m.effect.status;
+        if (foe.c.status || statusImmune(foe, st, m)) score = 0;
+        else {
+          score =
+            st === 'sono'
+              ? 115
+              : st === 'paralisia'
+                ? 70 + (foeFaster ? 35 : 0)
+                : st === 'queimadura'
+                  ? physFoe
+                    ? 95
+                    : 45
+                  : st === 'veneno'
+                    ? m.badPoison
+                      ? 85
+                      : 60
+                    : 50;
+          if (strat.has('status')) score += 45;
+          if (strat.has('stall') && st === 'veneno') score += 35;
+          if (!safe && st !== 'sono') score *= 0.4;
+          score *= acc;
+        }
+      } else if (m.effect && m.effect.crit) {
+        score = self.critStage < 2 && lasting ? 45 : 0;
+      } else if (m.effect && m.effect.stat && m.effect.target === 'self') {
+        // subir atributo: só os que ajudam e enquanto aguenta
+        const cap = strat.has('setup') ? 3 : 2;
+        let v = 0;
+        for (const [k, delta] of Object.entries(m.effect.stat)) {
+          if (delta <= 0 || self.stages[k] >= cap) continue;
+          if ((k === 'atk' && bestCat === 'fisico') || (k === 'mag' && bestCat === 'magico'))
+            v += 45;
+          else if (k === 'spd' && foeFaster) v += 35;
+          else if ((k === 'def' && physFoe) || (k === 'res' && !physFoe && threat.id))
+            v += 35;
+          else if (k === 'eva') v += strat.has('stall') ? 45 : 25;
+        }
+        score = lasting ? v : v * 0.25;
+        if (strat.has('setup')) score *= 1.6;
+        if (strat.has('offense')) score *= 0.6;
+      } else if (m.effect && m.effect.stat) {
+        // baixar atributo do outro: só o que ele usa
+        let v = 0;
+        for (const [k, delta] of Object.entries(m.effect.stat)) {
+          if (delta >= 0 || foe.stages[k] <= -2) continue;
+          if ((k === 'atk' && physFoe) || (k === 'mag' && threat.id && !physFoe))
+            v += 35;
+          else if (k === 'spd' && foeFaster) v += 30;
+          else if (k === 'acc') v += strat.has('stall') ? 35 : 18;
+          else v += 10;
+        }
+        score = (safe ? v : v * 0.3) * acc;
+        if (m.effect.confuse) score += foe.confused ? 0 : 30;
+      } else if (m.effect && m.effect.confuse) {
+        score = foe.confused || !safe ? 0 : 50 * acc;
+      } else if (m.heal) {
+        const h = Math.min(mx - hp, Math.floor(mx * m.heal));
+        score =
+          hpR < 0.5 && h > threat.dmg
+            ? 150
+            : hpR < 0.7 && !doomed
+              ? 45
+              : 0;
+        if (strat.has('stall')) score *= 1.4;
+      } else if (m.rest) {
+        score = hpR < 0.35 && threat.dmg < mx ? 120 : hpR < 0.55 && c.status ? 80 : 0;
+      } else if (m.protect) {
+        score = self.protectChain
+          ? 0
+          : (foe.c.status === 'veneno' || foe.c.status === 'queimadura' || foe.seeded
+              ? 55
+              : 6) + (strat.has('stall') ? 30 : 0);
+      } else if (m.screen) {
+        const fits = m.screen === 'reflect' ? physFoe : !physFoe && threat.id;
+        score = self[m.screen] || !fits || !safe ? 0 : 65;
+      } else if (m.seed) {
+        score = foe.seeded || typesOf(foe.c).includes('planta') ? 0 : safe ? 70 : 20;
+      } else if (m.haze) {
+        score = Object.values(foe.stages).reduce((a, v) => a + Math.max(0, v), 0) >= 2 ? 90 : 0;
+      } else if (m.bellyDrum) {
+        score = hpR > 0.75 && lasting && self.stages.atk < 6 ? 95 : 0;
+      } else if (m.painSplit) {
+        score = hpR < 0.4 && fhp / fmx > 0.6 ? 100 : 0;
+      } else if (m.transform) {
+        score = self.tf || foe.tf ? 0 : 110;
+      } else if (m.metronome) {
+        score = 30;
+      } else score = 0; // golpe sem mecânica aqui (Roar, Mist...): não gasta turno
+      score *= rand(rng, 0.95, 1.05);
+      if (score > bestScore) {
+        bestScore = score;
+        best = id;
+      }
+    }
+    return { move: best || 'debater' };
+  }
+
+  /** O treinador usa um remédio no bicho dele (em luta). Devolve os eventos. */
+  function trainerUseItem(b, id) {
+    const ev = [];
+    const { heal, cure } = medEffect(b, id);
+    const c = b.c;
+    if (heal > 0) c.hp += heal;
+    if (cure) {
+      c.status = null;
+      c.sleep = 0;
+      b.toxic = 0;
+    }
+    if (cure && b.confused && SHOP[id].med.cure === 'all') b.confused = 0;
+    ev.push({ kind: 'trainerItem', who: b.side, item: id, amount: heal, cured: cure });
+    return ev;
+  }
+
   /** IA simples (os dois lados lutam sozinhos): pontua cada golpe e escolhe com um pouco de sorte. */
   function chooseMove(self, foe, rng = Math.random) {
     const c = self.c;
@@ -3630,6 +3955,20 @@
         for (const id of c.moves) if (!c.known.includes(id)) c.known.push(id);
         c.pp = Object.fromEntries(c.moves.map((id) => [id, MOVES[id].pp]));
       }
+      // golpes ensinados pela estratégia (teach): entram no lugar do golpe que vale menos
+      for (const id of m.teach || []) {
+        if (c.moves.includes(id)) continue;
+        if (!c.known.includes(id)) c.known.push(id);
+        if (c.moves.length < 4) c.moves.push(id);
+        else {
+          const worst = c.moves.reduce((a, b) =>
+            moveValue(c, b) < moveValue(c, a) ? b : a,
+          );
+          delete c.pp[worst];
+          c.moves[c.moves.indexOf(worst)] = id;
+        }
+        c.pp[id] = MOVES[id].pp;
+      }
       c.held = m.held;
       c.hp = maxHp(c);
       return c;
@@ -3673,7 +4012,11 @@
       return {
         title: m.title,
         leader: m.leader || v.leader || m.title,
-        team: v.team,
+        team: trainerTeach(m.teach, v.team, () => {}),
+        items: (m.itemsOverride || v.items || []).filter(
+          (id) => SHOP[id] && SHOP[id].med,
+        ),
+        strategy: m.strategy,
         intro: m.intro,
         win: m.win,
         lose: m.lose,
@@ -4681,6 +5024,10 @@
     endOfTurn,
     firstToAct,
     chooseMove,
+    trainerChoice,
+    trainerUseItem,
+    estDamage,
+    STRATEGIES,
     afterBattle,
     catchChance,
     newGame,
