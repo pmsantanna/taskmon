@@ -29,6 +29,16 @@
 //              'offense'  quase só ataca, o mais forte possível
 //   teach    golpes extras pro time do líder, por espécie: { onix: ['stealth_rock'] }. Entram no lugar do
 //            golpe que vale menos (ou numa vaga livre). Serve pra dar a ferramenta da estratégia.
+//   sets     combos "macabros" (golpes + item) por espécie do time: { raticate: 'endeavor' }. A IA sabe jogar
+//            com eles. Os combos (TRAINER_SETS no game.js):
+//              endeavor   Focus Sash + Endeavor + Quick Attack: aguenta com 1, iguala o HP e termina
+//              desespero  Salac Berry + Endure + Reversal/Flail: aguenta, fica rápido e bate com força máxima
+//              laco       Focus Sash + Destiny Bond: quem o nocautear cai junto
+//              contra     Focus Sash + Counter + Mirror Coat: devolve o golpe em dobro
+//              ohko       Quick Claw + Mind Reader/Lock-On + Fissure/Horn Drill/Sheer Cold: nocaute garantido
+//              perish     Leftovers + Perish Song + Mean Look + Protect: os dois caem em 3 turnos
+//              sono       Chesto Berry + Rest + Curse: cura tudo e acorda na hora
+//              parafusao  Brightpowder + Thunder Wave + Swagger + Double Team: paralisado e confuso
 //   items    remédios que o líder usa na luta, um de cada vez: ['hyper_potion', 'full_heal'] ou
 //            { hyper_potion: 2 }. Padrão: os do trainers.h (.items). [] = nenhum. A IA usa com HP baixo
 //            (se o remédio deixa ele de pé) ou pra curar sono/congelado/paralisia/veneno grave.
@@ -48,7 +58,7 @@
 //     trainer  id do treinador no banco (ou uma lista de time, como o team dos ginásios)
 //     rematch  time das revanches, depois de virar campeão (opcional)
 //     title    o que aparece antes do nome (padrão: Elite dos Quatro; o último, Campeão)
-//     strategy, teach, items, sprite  como nos ginásios
+//     strategy, teach, sets, items, sprite  como nos ginásios
 //     leader   nome (padrão: o do banco)
 //     intro, win, lose  falas (opcionais)
 //   O trainer/rematch também pode depender do inicial do jogador, como o rival do jogo original:
@@ -110,6 +120,7 @@
       badge: 'Insígnia do Trovão',
       tm: 'mt34',
       strategy: 'status', // Thunder Wave em todo mundo
+      sets: { raichu: 'parafusao' },
       opens: [
         'rota_11',
         'rota_9',
@@ -148,6 +159,7 @@
       tm: 'mt06',
       strategy: ['stall', 'hazards'], // Toxic Spikes + Toxic + Minimize/Acid Armor
       teach: { koffing: ['toxic_spikes'] },
+      sets: { weezing: 'laco' },
       opens: [
         'saffron',
         'power-plant',
@@ -163,6 +175,7 @@
       badge: 'Insígnia do Pântano',
       tm: 'mt04',
       strategy: 'setup', // Calm Mind antes de bater
+      sets: { mrmime: 'contra' },
       opens: ['cinnabar', 'rota_21'],
     },
     {
@@ -183,6 +196,7 @@
       tm: 'mt26',
       strategy: ['hazards', 'offense'], // Rhyhorn arma Stealth Rock e o resto bate forte
       teach: { rhyhorn: ['stealth_rock'] },
+      sets: { dugtrio: 'ohko' },
       opens: ['victory-road', 'indigo-plateau', 'cerulean-cave', 'mt-silver'],
     },
   ];
@@ -193,16 +207,22 @@
     zone: 'indigo-plateau',
     name: 'Liga',
     members: [
-      { trainer: 'ELITE_FOUR_LORELEI', rematch: 'ELITE_FOUR_LORELEI_2' },
+      {
+        trainer: 'ELITE_FOUR_LORELEI',
+        rematch: 'ELITE_FOUR_LORELEI_2',
+        sets: { lapras: 'perish' },
+      },
       {
         trainer: 'ELITE_FOUR_BRUNO',
         rematch: 'ELITE_FOUR_BRUNO_2',
         strategy: 'offense',
+        sets: { hitmonchan: 'contra' },
       },
       {
         trainer: 'ELITE_FOUR_AGATHA',
         rematch: 'ELITE_FOUR_AGATHA_2',
         strategy: 'status',
+        sets: { gengar: 'laco' },
       },
       {
         trainer: 'ELITE_FOUR_LANCE',

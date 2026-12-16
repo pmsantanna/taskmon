@@ -583,6 +583,26 @@
         case 'TRANSFORM':
           m.transform = true;
           break;
+        case 'DESTINY_BOND':
+          m.destinyBond = true;
+          break;
+        case 'COUNTER':
+          m.counter = 'fisico'; // devolve 2× o dano físico que levou neste turno
+          m.priority = -5;
+          break;
+        case 'MIRROR_COAT':
+          m.counter = 'magico';
+          m.priority = -5;
+          break;
+        case 'LOCK_ON':
+          m.lockOn = true;
+          break;
+        case 'PERISH_SONG':
+          m.perish = true;
+          break;
+        case 'MEAN_LOOK':
+          m.meanLook = true;
+          break;
         default:
           if (multi || fixed) break;
           (MOVE_EFFECT_UNSUPPORTED[E] = MOVE_EFFECT_UNSUPPORTED[E] || []).push(
@@ -1316,6 +1336,23 @@
         return { catBoost: { cat: 'fisico', mult: 1.5 } };
       case 'FOCUS_BAND':
         return { focusChance: (p || 10) / 100 };
+      // bagas de aperto: com 1/4 do HP, sobem um atributo (1×)
+      case 'ATTACK_UP':
+        return { pinch: 'atk' };
+      case 'DEFENSE_UP':
+        return { pinch: 'def' };
+      case 'SPEED_UP':
+        return { pinch: 'spd' };
+      case 'SP_ATTACK_UP':
+        return { pinch: 'mag' };
+      case 'SP_DEFENSE_UP':
+        return { pinch: 'res' };
+      case 'CRITICAL_UP':
+        return { pinch: 'crit' };
+      case 'RANDOM_STAT_UP':
+        return { pinch: 'random' };
+      case 'QUICK_CLAW':
+        return { quickClaw: (p || 20) / 100 };
       default:
         return null; // sem efeito no jogo (ainda dá pra segurar: serve de item pra evolução por troca)
     }
@@ -1374,6 +1411,15 @@
     }
     if (used) DB_ITEMS.push(it.id);
   }
+  // Focus Sash não existe na 3ª geração: entra aqui (com o HP cheio, aguenta com 1 de HP; 1× por luta).
+  if (!HELD.focus_sash)
+    HELD.focus_sash = {
+      name: 'Focus Sash',
+      desc: 'Com o HP cheio, aguenta com 1 de HP um golpe que nocautearia (1× por luta).',
+      price: 350,
+      hue: 10,
+      sash: true,
+    };
   // ---------- MTs e MOs do banco (db/) ----------
   // Com a tabela de MTs/MOs, elas substituem as MTs do moves.js: mt06 = MT06 (Toxic), mo01 = MO01 (Cut).
   // Quem aprende = a tabela (por espécie). MT com preço no arquivo de itens: à venda (preço / 10); sem preço
@@ -1573,6 +1619,129 @@
       ),
     ];
 
+  // ---------- Combos (sets) dos treinadores ----------
+  // Conjuntos de golpes + item que viram armadilhas na mão da IA dos treinadores. No gyms.js:
+  // sets: { especie: 'endeavor' }. Treinador de rota às vezes vem com um (ROUTE_SET_CHANCE), num bicho da
+  // lista `species` do combo. Golpe entre colchetes = o primeiro que existir; 'OHKO' = o golpe de nocaute
+  // que combina com o tipo. O resto das vagas fica com os golpes de dano que ele já tinha.
+  const TRAINER_SETS = {
+    endeavor: {
+      name: 'Faixa + Endeavor',
+      held: 'focus_sash',
+      moves: ['endeavor', 'quick_attack'],
+      species: ['rattata', 'raticate', 'meowth', 'persian', 'spearow', 'fearow', 'doduo', 'dodrio', 'pidgey', 'pidgeotto'],
+    },
+    desespero: {
+      name: 'Endure + Flail',
+      held: 'salac_berry',
+      moves: ['endure', ['reversal', 'flail']],
+      species: ['magikarp', 'krabby', 'kingler', 'mankey', 'primeape', 'machop', 'machoke', 'machamp', 'hitmonlee', 'pinsir', 'tauros', 'poliwrath'],
+    },
+    laco: {
+      name: 'Faixa + Destiny Bond',
+      held: 'focus_sash',
+      moves: ['destiny_bond'],
+      species: ['gastly', 'haunter', 'gengar', 'koffing', 'weezing'],
+    },
+    contra: {
+      name: 'Faixa + Counter/Mirror Coat',
+      held: 'focus_sash',
+      moves: ['counter', 'mirror_coat'],
+      species: ['mr_mime', 'hitmonchan', 'chansey', 'clefable', 'wigglytuff', 'snorlax', 'slowbro'],
+    },
+    ohko: {
+      name: 'Lock-On + nocaute',
+      held: 'quick_claw',
+      moves: [['mind_reader', 'lock_on'], 'OHKO'],
+      species: ['diglett', 'dugtrio', 'nidoking', 'rhyhorn', 'rhydon', 'lapras', 'cloyster', 'dewgong', 'kingler', 'pinsir', 'seaking'],
+    },
+    perish: {
+      name: 'Perish Song + Mean Look',
+      held: 'leftovers',
+      moves: ['perish_song', 'mean_look', 'protect'],
+      species: ['lapras', 'gengar', 'haunter', 'gastly'],
+    },
+    sono: {
+      name: 'Rest + Chesto',
+      held: 'chesto_berry',
+      moves: ['rest', 'curse'],
+      species: ['snorlax', 'slowbro', 'slowpoke', 'muk', 'vaporeon', 'lapras'],
+    },
+    parafusao: {
+      name: 'Paralisia + confusão',
+      held: 'bright_powder',
+      moves: ['thunder_wave', 'swagger', 'double_team'],
+      species: ['pikachu', 'raichu', 'jolteon', 'electabuzz', 'magneton', 'electrode', 'gengar'],
+    },
+  };
+  // espécies do combo com o id daqui (mr_mime -> mrmime); as que não existem saem da lista
+  for (const st of Object.values(TRAINER_SETS))
+    st.species = st.species
+      .map((x) => (SPECIES[x] ? x : ID_BY_KEY[dbKey(x)]))
+      .filter(Boolean);
+  /** O golpe de nocaute que combina com quem usa. */
+  function ohkoFor(c) {
+    const t = typesOf(c);
+    if (t.includes('terra')) return 'fissure';
+    if (t.includes('gelo')) return 'sheer_cold';
+    if (t.includes('inseto') || c.species === 'kingler') return 'guillotine';
+    return 'horn_drill';
+  }
+  /** Põe o combo no bicho (golpes + item). Devolve true se aplicou. */
+  function applySet(c, setId) {
+    const st = TRAINER_SETS[setId];
+    if (!st) return false;
+    const want = st.moves
+      .map((mv) =>
+        mv === 'OHKO'
+          ? ohkoFor(c)
+          : Array.isArray(mv)
+            ? mv.find((x) => MOVES[x])
+            : mv,
+      )
+      .filter((id) => id && MOVES[id]);
+    // o resto: os golpes que ele já tinha. O melhor de dano, depois os que causam status (Toxic,
+    // Hypnosis...), depois os outros de dano e por fim o resto
+    const old = c.moves.filter((id) => !want.includes(id) && MOVES[id]);
+    const dmg = old
+      .filter((id) => MOVES[id].cat !== 'status')
+      .sort((a, b) => moveValue(c, b) - moveValue(c, a));
+    const inflict = old.filter(
+      (id) => MOVES[id].cat === 'status' && MOVES[id].effect && MOVES[id].effect.status,
+    );
+    const rest = [
+      ...new Set([
+        ...dmg.slice(0, 1),
+        ...inflict,
+        ...dmg.slice(1),
+        ...old,
+      ]),
+    ];
+    c.moves = [...want, ...rest].slice(0, 4);
+    for (const id of c.moves) if (!c.known.includes(id)) c.known.push(id);
+    c.pp = Object.fromEntries(c.moves.map((id) => [id, MOVES[id].pp]));
+    if (st.held && HELD[st.held]) c.held = st.held;
+    c.trainerSet = setId;
+    return true;
+  }
+  /** sets: { especie: 'combo' } do gyms.js -> o combo em cada bicho daquela espécie do time. */
+  function trainerSets(raw, team, warn) {
+    if (!raw || typeof raw !== 'object') return team;
+    return team.map((m) => {
+      const key = Object.keys(raw).find(
+        (k) => k === m.species || ID_BY_KEY[dbKey(k)] === m.species,
+      );
+      if (!key) return m;
+      if (!TRAINER_SETS[raw[key]]) {
+        warn(
+          `sets: combo "${raw[key]}" não existe (use ${Object.keys(TRAINER_SETS).join(', ')})`,
+        );
+        return m;
+      }
+      return { ...m, set: raw[key] };
+    });
+  }
+
   // Estratégias que a IA dos treinadores aceita (strategy no gyms.js) e o que cada uma favorece.
   const STRATEGIES = ['hazards', 'status', 'setup', 'stall', 'offense'];
   /** strategy: 'x' ou ['x', 'y'] -> lista válida (avisa as desconhecidas). */
@@ -1626,10 +1795,14 @@
       warn(
         `treinador "${tid}" não está no banco (coloque o trainers.h e o trainer_parties.h do decomp em db/ e rode npm run db)`,
       );
-    const team = trainerTeach(
-      g.teach,
-      buildTeam(
-        Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [],
+    const team = trainerSets(
+      g.sets,
+      trainerTeach(
+        g.teach,
+        buildTeam(
+          Array.isArray(g.team) && g.team.length ? g.team : tr ? tr.party : [],
+          warn,
+        ),
         warn,
       ),
       warn,
@@ -1766,6 +1939,7 @@
           strategy: trainerStrategy(m.strategy, wl),
           itemsOverride: m.items != null ? trainerItems(m.items, wl) : null,
           teach: m.teach || null,
+          sets: m.sets || null,
           title:
             m.title ||
             (i === L.members.length - 1 ? 'Campeão' : 'Elite dos Quatro'),
@@ -2207,6 +2381,7 @@
 
   /** Chance de acertar: precisão do golpe × estágios (precisão − evasão, de −6 a +6) × itens. */
   function hitChance(att, def, m) {
+    if (att.lockOn > 0) return 1; // Lock-On / Mind Reader: o próximo golpe não erra
     if (m.acc == null) return 1;
     return (
       (m.acc / 100) *
@@ -2219,6 +2394,22 @@
   /** Baga da Vida: abaixo da metade do HP, recupera uma parte (1× por luta). */
   function checkBerry(b, ev) {
     const c = b.c;
+    // baga de aperto (Salac, Liechi...): com 1/4 do HP ou menos, sobe um atributo
+    const P = heldOf(b).pinch;
+    if (P && c.hp > 0 && c.hp <= maxHp(c) / 4 && canUseOnce(b, 'pinch')) {
+      b.used[c.held] = true;
+      ev.push({ kind: 'item', who: b.side, item: c.held, what: 'pinch' });
+      if (P === 'crit') {
+        b.critStage = Math.min(3, b.critStage + 2);
+        ev.push({ kind: 'critUp', who: b.side, failed: false });
+      } else {
+        const st =
+          P === 'random'
+            ? ['atk', 'def', 'spd', 'mag', 'res'][Math.floor(Math.random() * 5)]
+            : P;
+        applyStages(b, { [st]: P === 'random' ? 2 : 1 }, ev);
+      }
+    }
     if (
       c.hp > 0 &&
       c.hp <= maxHp(c) / 2 &&
@@ -2585,6 +2776,7 @@
     const c = att.c;
     if (!free) {
       att.turns = (att.turns || 0) + 1;
+      att.destinyBond = false; // Destiny Bond vale até a próxima ação de quem usou
 
       if (att.mustRecharge) {
         // turno perdido depois de um golpe com recarga
@@ -2665,6 +2857,8 @@
       return ev;
     }
     ev.push({ kind: 'use', who: att.side, move: id });
+    const prevMove = att.lastMove;
+    att.lastMove = id;
 
     // ---- golpes especiais (sem dano direto) ----
     const failNow = () => {
@@ -2694,8 +2888,41 @@
       return ev;
     }
     if (m.endure) {
+      // como Proteger: seguido, falha cada vez mais
+      if (rng() >= 1 / Math.pow(3, att.protectChain)) {
+        att.protectChain = 0;
+        return failNow();
+      }
+      att.protectChain++;
       att.enduring = true;
       ev.push({ kind: 'endure', who: att.side });
+      return ev;
+    }
+    if (m.destinyBond) {
+      // quem nocautear esse bicho antes da próxima ação dele cai junto (não dá pra usar duas vezes seguidas)
+      if (prevMove === id) return failNow();
+      att.destinyBond = true;
+      ev.push({ kind: 'destinyBondSet', who: att.side });
+      return ev;
+    }
+    if (m.lockOn) {
+      if (def.c.hp <= 0) return failNow();
+      att.lockOn = 2; // vale até o fim do próximo turno
+      ev.push({ kind: 'lockOn', who: att.side });
+      return ev;
+    }
+    if (m.perish) {
+      // os dois desmaiam no fim do 3º turno (quem sai da luta escapa)
+      const hit = [att, def].filter((b) => b.c.hp > 0 && !b.perish);
+      if (!hit.length) return failNow();
+      for (const b of hit) b.perish = 4;
+      ev.push({ kind: 'perish', who: att.side });
+      return ev;
+    }
+    if (m.meanLook) {
+      if (def.meanLooked || def.c.hp <= 0) return failNow();
+      def.meanLooked = true; // não pode mais trocar
+      ev.push({ kind: 'meanLook', who: def.side });
       return ev;
     }
     if (m.hazard) {
@@ -2781,6 +3008,20 @@
       c.status = 'sono';
       c.sleep = 3;
       ev.push({ kind: 'status', who: att.side, status: 'sono', rest: true });
+      const cure = heldOf(att).berryCure;
+      if (canUseOnce(att, 'berryCure') && (cure === true || cure === 'sono')) {
+        // Rest + Chesto: acorda na hora, de HP cheio
+        att.used[c.held] = true;
+        c.status = null;
+        c.sleep = 0;
+        ev.push({
+          kind: 'item',
+          who: att.side,
+          item: c.held,
+          what: 'cure',
+          status: 'sono',
+        });
+      }
       return ev;
     }
 
@@ -2807,7 +3048,21 @@
       return ev;
     }
 
-    if (m.cat !== 'status') {
+    if (m.counter) {
+      // Counter / Mirror Coat: devolve 2× o dano (físico / mágico) que levou neste turno
+      const h = att.hitThisTurn;
+      if (!h || h.cat !== m.counter || h.amount <= 0 || def.c.hp <= 0)
+        return failNow();
+      if (typeMult(m.type, typesOf(def.c)) === 0) {
+        ev.push({ kind: 'immune', who: def.side });
+        return ev;
+      }
+      const amount = Math.min(def.c.hp, h.amount * 2);
+      def.c.hp -= amount;
+      ev.push({ kind: 'damage', who: def.side, amount, crit: false, mult: 1 });
+      ev.push({ kind: 'counter', who: att.side });
+      checkBerry(def, ev);
+    } else if (m.cat !== 'status') {
       const r = moveDamage(att, def, id, rng);
       if (r.mult === 0) {
         // tipo imune (ex.: Normal em Fantasma, Elétrico em Terra): não faz nada
@@ -2874,6 +3129,7 @@
         });
         if (held1 && def.enduring) ev.push({ kind: 'endured', who: def.side });
       }
+      def.hitThisTurn = { amount: dealt, cat: m.cat }; // pra Counter / Mirror Coat
       checkBerry(def, ev);
       if (m.recharge) att.mustRecharge = true;
       if (m.drain && dealt > 0) {
@@ -2985,6 +3241,11 @@
       ev.push({ kind: 'recoil', who: att.side, amount: c.hp });
       c.hp = 0;
     }
+    if (def.c.hp <= 0 && def.destinyBond && c.hp > 0) {
+      // Destiny Bond: levou quem o nocauteou junto
+      ev.push({ kind: 'destinyBond', who: def.side, by: att.side });
+      c.hp = 0;
+    }
     if (def.c.hp <= 0) ev.push({ kind: 'faint', who: def.side });
     if (c.hp <= 0) ev.push({ kind: 'faint', who: att.side });
     return ev;
@@ -2997,10 +3258,22 @@
     b.protecting = false;
     b.flinch = false;
     b.enduring = false;
+    b.hitThisTurn = null;
+    if (b.lockOn > 0) b.lockOn--;
     for (const sc of ['reflect', 'lightScreen'])
       if (b[sc] > 0 && --b[sc] === 0)
         ev.push({ kind: 'screenEnd', who: b.side, screen: sc });
     if (c.hp <= 0) return ev;
+    if (b.perish > 0) {
+      // Perish Song: conta 3, 2, 1... e desmaia
+      b.perish--;
+      ev.push({ kind: 'perishCount', who: b.side, n: b.perish });
+      if (b.perish === 0) {
+        c.hp = 0;
+        ev.push({ kind: 'faint', who: b.side });
+        return ev;
+      }
+    }
     if (b.trapped) {
       // preso: perde 1/16 do HP por turno
       const amount = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) / 16)));
@@ -3072,6 +3345,10 @@
     const pa = MOVES[aMove]?.priority || 0,
       pb = MOVES[bMove]?.priority || 0;
     if (pa !== pb) return pa > pb;
+    // Garra Rápida: às vezes age primeiro
+    const qa = !!heldOf(a).quickClaw && rng() < heldOf(a).quickClaw,
+      qb = !!heldOf(b).quickClaw && rng() < heldOf(b).quickClaw;
+    if (qa !== qb) return qa;
     const sa = effStat(a, 'spd'),
       sb = effStat(b, 'spd');
     if (sa !== sb) return sa > sb;
@@ -3154,8 +3431,12 @@
         hitChance(self, foe, MOVES[id]) >= 0.85 &&
         actsFirst(self, id, foe, threat.id),
     );
+    // Focus Sash inteira: o golpe que mataria deixa com 1 de HP
+    const sashUp = canUseOnce(self, 'sash') && hp === mx;
+    // HP depois do próximo golpe do outro (se ele agir antes)
+    const hpAfter = threat.dmg >= hp ? (sashUp ? 1 : 0) : hp - threat.dmg;
     // aguenta mais um golpe do outro? (pra gastar um turno sem atacar)
-    const doomed = threat.dmg >= hp && foeFaster;
+    const doomed = threat.dmg >= hp && foeFaster && !sashUp;
     const safe = threat.dmg < hp * (strat.has('setup') ? 0.55 : 0.45);
     const lasting = threat.dmg * 2 < hp; // aguenta dois (subir atributo vale a pena)
 
@@ -3195,9 +3476,24 @@
       const m = MOVES[id];
       const acc = hitChance(self, foe, m);
       let score = 0;
-      if (m.cat !== 'status' || m.fixed) {
-        const d = estDamage(self, foe, id);
+      if (m.counter) {
+        // devolve 2× o golpe mais forte do outro, se ele for da categoria certa e der pra aguentar
+        const fits = threat.id && MOVES[threat.id].cat === m.counter;
+        const sash = sashUp && threat.dmg >= hp;
+        const survive = threat.dmg < hp || sash;
+        const back = fits ? Math.min(fhp, (sash ? hp - 1 : threat.dmg) * 2) : 0;
+        score =
+          fits && survive && typeMult(m.type, typesOf(foe.c)) > 0
+            ? back >= fhp
+              ? 190
+              : (back / fmx) * 100 * 0.9
+            : 0;
+      } else if (m.cat !== 'status' || m.fixed) {
+        let d = estDamage(self, foe, id);
         const first = actsFirst(self, id, foe, threat.id);
+        // Endeavor depois de levar o golpe (com a faixa, fica com 1): o outro vai pra perto de 1 também
+        if (m.fixed === 'endeavor' && !first && hpAfter > 0)
+          d = Math.max(0, fhp - hpAfter);
         if (d >= fhp) {
           // mata: o mais certeiro, e quem age antes
           score = 200 * acc + (first ? 60 : 0) + (m.priority > 0 && foeFaster ? 40 : 0);
@@ -3285,7 +3581,13 @@
           else v += 10;
         }
         score = (safe ? v : v * 0.3) * acc;
-        if (m.effect.confuse) score += foe.confused ? 0 : 30;
+        if (m.effect.confuse)
+          // Swagger num paralisado (ou com evasão alta): confuso e paralisado quase não age
+          score += foe.confused
+            ? 0
+            : foe.c.status === 'paralisia' || self.stages.eva >= 2
+              ? 110
+              : 30;
       } else if (m.effect && m.effect.confuse) {
         score = foe.confused || !safe ? 0 : 50 * acc;
       } else if (m.heal) {
@@ -3302,7 +3604,10 @@
       } else if (m.protect) {
         score = self.protectChain
           ? 0
-          : (foe.c.status === 'veneno' || foe.c.status === 'queimadura' || foe.seeded
+          : (foe.c.status === 'veneno' ||
+            foe.c.status === 'queimadura' ||
+            foe.seeded ||
+            (foe.perish > 0 && foe.perish < (self.perish || 99)) // o outro cai primeiro
               ? 55
               : 6) + (strat.has('stall') ? 30 : 0);
       } else if (m.screen) {
@@ -3318,6 +3623,42 @@
         score = hpR < 0.4 && fhp / fmx > 0.6 ? 100 : 0;
       } else if (m.transform) {
         score = self.tf || foe.tf ? 0 : 110;
+      } else if (m.endure) {
+        // Endure + Flail/Reversal/Endeavor/baga de aperto: aguenta o golpe que mataria e vira o jogo
+        const combo =
+          usableMoves(self).some(
+            (x) => MOVES[x].byHp === 'low' || MOVES[x].fixed === 'endeavor',
+          ) || !!heldOf(self).pinch;
+        score =
+          combo && threat.dmg >= hp && hpR > 0.25 && !canKill
+            ? 170 / Math.pow(3, self.protectChain)
+            : 0;
+      } else if (m.destinyBond) {
+        // vai cair no próximo golpe do outro: leva junto. Mais lento, o laço tem que estar armado antes
+        // do turno em que ele mata (com a faixa, o primeiro golpe deixa com 1 e o seguinte dispara o laço)
+        const killsNext = foeFaster
+          ? hpAfter > 0 && threat.dmg >= hpAfter
+          : threat.dmg >= hp && !sashUp;
+        score = self.lastMove === id || canKill ? 0 : killsNext ? 165 : 0;
+      } else if (m.lockOn) {
+        const ohko = usableMoves(self).some(
+          (x) => MOVES[x].ohko && foe.c.level <= c.level,
+        );
+        score = ohko && !(self.lockOn > 0) && !doomed ? 150 : 0;
+      } else if (m.perish) {
+        // os dois caem em 3 turnos: vale quando o treinador ainda tem gente e o outro é mais forte
+        const reserve = self.hz ? self.hz.reserve : 0;
+        score =
+          !foe.perish && reserve > 0 && (threat.dmg * 2 >= hp || mine.dmg * 3 < fhp)
+            ? 120
+            : 0;
+      } else if (m.meanLook) {
+        score =
+          foe.meanLooked || foe.c.hp <= 0
+            ? 0
+            : usableMoves(self).some((x) => MOVES[x].perish) && foe.hz && foe.hz.reserve > 0
+              ? 60 // segura o outro no Perish Song (por turnos, você não troca)
+              : 5;
       } else if (m.metronome) {
         score = 30;
       } else score = 0; // golpe sem mecânica aqui (Roar, Mist...): não gasta turno
@@ -3327,6 +3668,8 @@
         best = id;
       }
     }
+    // nada vale a pena (tudo 0): joga como a IA simples em vez de repetir o primeiro golpe
+    if (bestScore <= 0) return { move: chooseMove(self, foe, rng) };
     return { move: best || 'debater' };
   }
 
@@ -4050,6 +4393,7 @@
         c.pp[id] = MOVES[id].pp;
       }
       c.held = m.held;
+      if (m.set) applySet(c, m.set); // combo do gyms.js (golpes + item)
       c.hp = maxHp(c);
       return c;
     });
@@ -4092,7 +4436,7 @@
       return {
         title: m.title,
         leader: m.leader || v.leader || m.title,
-        team: trainerTeach(m.teach, v.team, () => {}),
+        team: trainerSets(m.sets, trainerTeach(m.teach, v.team, () => {}), () => {}),
         items: (m.itemsOverride || v.items || []).filter(
           (id) => SHOP[id] && SHOP[id].med,
         ),
@@ -4234,6 +4578,23 @@
     [30, ['super_potion', 'great-ball', 'full_heal', 'revive', 'ether']],
     [Infinity, ['hyper_potion', 'ultra-ball', 'full_heal', 'revive', 'max_revive', 'rare_candy']],
   ];
+  const ROUTE_SET_CHANCE = 0.15; // treinador de rota (nível 15+) com um combo num dos bichos
+  /** Time do treinador de rota; às vezes um bicho vem com um combo (e a IA dele vira a esperta). */
+  function routeTrainerTeam(t, rng = Math.random) {
+    const team = gymTeam({ team: t.team }, rng);
+    if (t.top >= 15 && rng() < ROUTE_SET_CHANCE) {
+      const opts = [];
+      team.forEach((c, i) => {
+        for (const [id, st] of Object.entries(TRAINER_SETS))
+          if (st.species.includes(c.species)) opts.push([i, id]);
+      });
+      if (opts.length) {
+        const [i, id] = opts[randInt(rng, 0, opts.length - 1)];
+        applySet(team[i], id);
+      }
+    }
+    return team;
+  }
   /** Venceu o treinador de rota: moedas, talvez um item e (na primeira vez) talvez uma MT. */
   function winRouteTrainer(state, t, rng = Math.random) {
     const first = !(state.trainersBeaten || {})[t.id];
@@ -5231,6 +5592,9 @@
     trainerUseItem,
     estDamage,
     STRATEGIES,
+    TRAINER_SETS,
+    applySet,
+    routeTrainerTeam,
     afterBattle,
     catchChance,
     newGame,

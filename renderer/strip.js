@@ -339,7 +339,7 @@
   }
   /** O que o lado de lá faz: selvagem = IA simples; treinador (ginásio/Liga) = IA esperta, com remédios e estratégia. */
   function wildAction() {
-    if (!sim.gym || sim.gym.kind === 'trainer') return { move: G.chooseMove(sim.bw, sim.bl) }; // treinador de rota: IA simples
+    if (!sim.gym || (sim.gym.kind === 'trainer' && !sim.gym.smart)) return { move: G.chooseMove(sim.bw, sim.bl) }; // treinador de rota: IA simples (com combo, a esperta)
     const sg = gymStage();
     return G.trainerChoice(sim.bw, sim.bl, { items: sim.trainerItems || [], strategy: sg.strategy || [] });
   }
@@ -397,6 +397,7 @@
         const next = state.team.find((c) => c.uid === arg && c.hp > 0);
         if (!next || next.uid === lead.uid) return;
         const forced = sim.choosing === 'faint';
+        if (!forced && sim.bl && sim.bl.meanLooked) { toast(`${name(lead)} não consegue fugir do olhar!`); return; } // Mean Look
         sim.choosing = null;
         switchIn(next, forced);
         break;
@@ -503,14 +504,18 @@
   // No lugar de um encontro selvagem, às vezes um treinador do banco desafia (G.pickRouteTrainer). A luta é
   // como a do ginásio (time um por um, sem captura, FUGIR = desistir), com a IA simples; prêmio no fim.
   /** Sorteia um treinador pro encontro (ou força o de id, pelo console). Devolve true se começou a luta. */
-  function routeTrainer(id = null) {
+  function routeTrainer(id = null, forceSet = null) {
     if (!id && (state.stats.battles < 5 || Math.random() >= G.ROUTE_TRAINER_CHANCE)) return false;
     if (!state.team.some((c) => c.hp > 0)) return false;
     const t = G.pickRouteTrainer(state, Math.random, id);
     if (!t) return false;
     if (G.getLead(state).hp <= 0) state.lead = state.team.find((c) => c.hp > 0).uid;
-    beginChallenge({ kind: 'trainer', id: t.id, trainer: t, stages: [{ title: t.title, leader: t.name, team: G.gymTeam({ team: t.team }), items: t.items, strategy: [], sprite: t.sprite }] },
+    const team = G.routeTrainerTeam(t);
+    if (forceSet) G.applySet(team[team.length - 1], forceSet); // console: combo no último bicho
+    const trick = team.some((c) => c.trainerSet); // tem combo: a IA vira a esperta
+    beginChallenge({ kind: 'trainer', id: t.id, trainer: t, smart: trick, stages: [{ title: t.title, leader: t.name, team, items: t.items, strategy: [], sprite: t.sprite }] },
       `${t.title} ${t.name} quer lutar!`);
+    if (trick) toast('Esse treinador parece perigoso…', 3, { kind: 'alert' });
     return true;
   }
   /** Venceu o treinador de rota: moedas, item, MT. */
@@ -584,7 +589,7 @@
 
   // ---------- Efeito do golpe (fx/<tipo>.png) ----------
   // Eventos que mostram o efeito (no e.who deles) e os que cancelam (errou, não afeta, falhou).
-  const FX_ON = new Set(['damage', 'stat', 'status', 'confused', 'trap', 'screen', 'protect', 'endure', 'critUp', 'haze', 'bellyDrum', 'painSplit', 'heal', 'seed', 'hazard', 'transform']);
+  const FX_ON = new Set(['damage', 'stat', 'status', 'confused', 'trap', 'screen', 'protect', 'endure', 'critUp', 'haze', 'bellyDrum', 'painSplit', 'heal', 'seed', 'hazard', 'transform', 'destinyBondSet', 'lockOn', 'perish', 'meanLook']);
   const FX_OFF = new Set(['miss', 'immune', 'fail', 'nothing', 'cant', 'protected']);
   // Toca uma vez em cima de quem leva o golpe (ou de quem usa, num golpe em si mesmo). Ajustes >
   // "Efeitos de batalha" desliga.
@@ -648,6 +653,7 @@
             cure: `${who} usou a ${it.name} e se curou!`,
             sash: `${who} aguentou firme com a ${it.name}!`,
             orb: `${who} perdeu um pouco de HP pela ${it.name}.`,
+            pinch: `${who} comeu a ${it.name} no aperto!`,
             leftovers: `${who} recuperou um pouco de HP com as ${it.name}.`,
           }[e.what];
           if (e.what === 'heal' || e.what === 'leftovers') floater(`+${e.amount}`, x, y, '#8ac25a');
@@ -711,6 +717,13 @@
           log(e.hazard === 'rocks' ? `Pedras pontudas cravaram em ${who}!` : `${who} se machucou nos espinhos!`);
           break;
         }
+        case 'destinyBondSet': floater('LAÇO', x, ty, '#a070c0', 1.2, 11); sim.glow = { who: e.who, t: 0, color: '#a070c0' }; log(`${who} quer levar o oponente junto!`); break;
+        case 'destinyBond': floater('LEVOU JUNTO!', posOf(e.by), ty, '#a070c0', 1.4, 12); log(`${who} levou ${nameSide(e.by)} junto!`); break;
+        case 'counter': floater('DEVOLVEU!', x, ty, '#e0a040', 1.2, 11); log(`${who} devolveu o golpe em dobro!`); break;
+        case 'lockOn': floater('MIRA', x, ty, '#e06a52', 1.2, 11); sim.glow = { who: e.who, t: 0, color: '#e06a52' }; log(`${who} mirou no oponente!`); break;
+        case 'perish': floater('CANTO DA MORTE', x, ty, '#c8ccc4', 1.4, 11); log('Os dois vão desmaiar em 3 turnos!'); break;
+        case 'perishCount': floater(`${e.n}`, x, ty, e.n ? '#c8ccc4' : '#e06a52', 1, 16); log(e.n ? `Contagem de ${who}: ${e.n}` : `A contagem de ${who} chegou a 0!`); break;
+        case 'meanLook': floater('PRESO', x, ty, '#a070c0', 1.2, 11); log(`${who} não pode mais fugir!`); break;
         case 'trainerItem': {
           const it = G.SHOP[e.item];
           const by = sim.gym ? gymStage().leader : 'O treinador';
@@ -2868,7 +2881,7 @@
           ? { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: true, tip: { title: 'CÁPSULA', stats: 'É DO LÍDER', desc: 'Não dá pra capturar o bicho de um treinador.' } }
           : { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: !ball, tip: { title: 'CÁPSULA', stats: ball ? `${G.ballCount(state)} CÁPSULAS · CHANCE ~${chance}%` : 'SEM CÁPSULAS', desc: 'Joga uma cápsula. A chance sobe com o HP do alvo baixo.' } },
         { hit: 'bt:item', icon: 'bag', label: 'ITEM', tip: { title: 'ITEM', stats: meds.length ? meds.slice(0, 2).map(([id, it]) => `${it.name.toUpperCase()} ×${state.items[id]}`).join(' · ') : 'NADA QUE AJUDE AGORA', desc: 'Usa um remédio da mochila. Gasta o turno.' } },
-        { hit: 'bt:swap', icon: 'swap', label: 'TROCAR', off: !mates.length, tip: { title: 'TROCAR', stats: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', desc: `Chama outro bicho. ${G.SPECIES[w.species].name} ataca quem entrar.` } },
+        { hit: 'bt:swap', icon: 'swap', label: 'TROCAR', off: !mates.length || !!(sim.bl && sim.bl.meanLooked), tip: { title: 'TROCAR', stats: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', desc: `Chama outro bicho. ${G.SPECIES[w.species].name} ataca quem entrar.` } },
         sim.gym
           ? { hit: 'bt:run', icon: 'run', label: 'DESISTIR', tip: { title: 'DESISTIR', stats: sim.gym.kind === 'league' ? 'A LIGA RECOMEÇA' : 'SEM INSÍGNIA', desc: 'Desiste do desafio. Dá pra tentar de novo depois.' } }
           : { hit: 'bt:run', icon: 'run', label: 'FUGIR', tip: { title: 'FUGIR', stats: `CHANCE ~${flee}% · SEM EXP`, desc: 'Sai da luta e volta a andar.' } },
@@ -3180,7 +3193,7 @@
     'lendario  - o lendário do lugar aparece agora (Seafoam, Power Plant, Mt. Ember, Cerulean, Faraway Island)',
     'historia [reset]  - eventos de história (feitos ou não); reset faz acontecerem de novo',
     'ovo [bicho] | ovo chocar [n]  - um ovo na equipe (do casal da creche, ou do bicho); chocar (ou egg hatch) = os ovos da equipe chocam em n passos (padrão 5)',
-    'treinador [id]  - um treinador da rota desafia agora (id do banco, ex.: YOUNGSTER_BEN)',
+    'treinador [id] [combo]  - um treinador da rota desafia agora (id do banco, ex.: YOUNGSTER_BEN; combo no último bicho, ex.: endeavor)',
     'catch on|off  - toda captura sai 100%',
     'item <item> [qtd]  - ex.: item ultra-ball 10',
     'level <nv>  - nível do líder (aprende os golpes até lá)',
@@ -3266,8 +3279,9 @@
           state.team.forEach((c) => { if (c.hp <= 0) c.hp = G.maxHp(c); });
           sim.event = null; sim.fly = null;
           endBattle();
+          if (args[1] && !G.TRAINER_SETS[args[1]]) { say(`Combo não existe: ${args[1]} (${Object.keys(G.TRAINER_SETS).join(', ')})`); break; }
           const t = id || G.pickRouteTrainer(state).id;
-          routeTrainer(t);
+          routeTrainer(t, args[1] || null);
           say(`${G.ROUTE_TRAINERS.find((x) => x.id === t).name} (${t}) desafiou.`);
           break;
         }

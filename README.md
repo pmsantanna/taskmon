@@ -244,6 +244,17 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
   (`teach`): Brock e Giovanni armam Stealth Rock, Koga arma Toxic Spikes e vence no veneno, Surge e Erika
   espalham status, Sabrina sobe atributo antes de bater, Blaine e Bruno só atacam. Selvagens continuam com a
   IA simples.
+- **Combos** (`sets` no `gyms.js`, lista `TRAINER_SETS` no `game.js`): golpes + item que a IA sabe usar.
+  `endeavor` (Focus Sash + Endeavor + Quick Attack), `desespero` (Salac + Endure + Reversal/Flail), `laco`
+  (Focus Sash + Destiny Bond), `contra` (Focus Sash + Counter + Mirror Coat), `ohko` (Quick Claw + Mind Reader
+  + Fissure/Horn Drill/Sheer Cold), `perish` (Perish Song + Mean Look + Protect), `sono` (Chesto + Rest) e
+  `parafusao` (Brightpowder + Thunder Wave + Swagger + Double Team). Vêm com: Surge (Raichu parafusão), Koga
+  (Weezing laço), Sabrina (Mr. Mime contra), Giovanni (Dugtrio OHKO), Lorelei (Lapras perish), Bruno
+  (Hitmonchan contra) e Agatha (Gengar laço). Treinador de rota (nível 15+) às vezes aparece com um combo num
+  bicho que combina (aviso "Esse treinador parece perigoso…"), e aí usa a IA esperta. Mecânicas que vieram
+  junto: Focus Sash (item, à venda), bagas de aperto (Salac, Liechi, Petaya, Ganlon, Apicot, Lansat, Starf),
+  Quick Claw, Destiny Bond, Counter, Mirror Coat, Lock-On/Mind Reader, Perish Song, Mean Look (bloqueia
+  TROCAR), Rest + Chesto e Endure falhando se repetido. Console: `treinador <id> <combo>`.
 - Vitória: a **insígnia** (aparece girando na faixa), moedas (`reward`, padrão nível mais alto × 50; revanche
   dá 1/4), a MT de prêmio (`tm`) e os lugares do `opens` abrem. EXP de treinador = 1,5× (sem moedas nem itens
   por bicho). Revanche liberada, a não ser com `rematch: false`.

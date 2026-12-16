@@ -1191,6 +1191,20 @@
       out.push(
         'Veneno grave: o dano cresce a cada turno (1/16, 2/16, 3/16...) enquanto ele fica na luta.',
       );
+    if (m.destinyBond)
+      out.push(
+        'Até a próxima ação de quem usa: se ele for nocauteado por um golpe, quem nocauteou cai junto. Não funciona duas vezes seguidas.',
+      );
+    if (m.counter)
+      out.push(
+        `Age por último e devolve em dobro o dano ${m.counter === 'fisico' ? 'físico' : 'mágico'} que levou neste turno.`,
+      );
+    if (m.lockOn) out.push('Mira no alvo: o próximo golpe não erra (nem os de nocaute).');
+    if (m.perish)
+      out.push(
+        'Os dois bichos em campo desmaiam no fim do 3º turno, a não ser que saiam da luta.',
+      );
+    if (m.meanLook) out.push('O alvo não pode mais trocar.');
     if (m.transform)
       out.push(
         'Copia o alvo: forma, tipos, atributos (menos o HP), mudanças de atributos e golpes (com 5 PP cada), até sair da luta.',
