@@ -988,12 +988,13 @@
           row('Estatísticas', `${st.wins} vitórias · ${st.battles} batalhas · ${st.caught} capturas${st.hatched ? ` · ${st.hatched} ovos` : ''}`),
           row('Recomeçar', 'Apaga todo o progresso', '<button class="pk sm red" data-cmd="reset">RECOMEÇAR</button>'),
         ])}
-        ${sec('DEBUG', [
+        ${s.debugUnlocked || s.debug ? sec('DEBUG', [
           row('Modo debug', `Doce Raro e Pedra Coringa infinitos na mochila${s.debug ? '' : ', multiplicador de XP, diagnóstico do mouse e console de testes'}`, tg('debug', s.debug)),
           s.debug && row('XP ganho', 'Multiplica a experiência das batalhas', `<select id="xpMult">${[1, 2, 5, 10, 100].map((m) => opt(String(m), `${m}×`, String(s.xpMult))).join('')}</select>`),
           s.debug && stripCfg && row('Diagnóstico do mouse', 'Mostra na faixa onde o mouse está e o que ela recebe', tg('debugMouse', stripCfg.debugMouse)),
           consoleBox,
-        ])}
+          row('Esconder o DEBUG', 'Digite o código de novo (↑ ↑ ↓ ↓ ← → ← → B A) em qualquer painel'),
+        ]) : ''}
       </div>`;
   }
 
@@ -1418,6 +1419,29 @@
     if (el && line == null) el.value = '';
   }
   window.cmd = (line) => sendConsole(line);
+  // Código Konami (↑ ↑ ↓ ↓ ← → ← → B A) em qualquer painel: libera (ou esconde de novo) o DEBUG dos Ajustes.
+  const KONAMI = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+  let konamiAt = 0;
+  document.addEventListener('keydown', (e) => {
+    if (/^(input|select|textarea)$/i.test(e.target.tagName || '')) return; // digitando no console etc.
+    const k = String(e.key || '').toLowerCase();
+    konamiAt = k === KONAMI[konamiAt] ? konamiAt + 1 : k === KONAMI[0] ? 1 : 0;
+    if (konamiAt < KONAMI.length) return;
+    konamiAt = 0;
+    if (!state) return;
+    const on = !(state.settings.debugUnlocked || state.settings.debug);
+    send({ type: 'evoSettings', debugUnlocked: on });
+    notice(on ? 'MODO DEBUG LIBERADO' : 'MODO DEBUG ESCONDIDO', on ? 'Veja no fim dos Ajustes' : 'O código de novo libera');
+  });
+  /** Aviso rápido no meio da janela (some sozinho). */
+  function notice(title, sub) {
+    const el = document.createElement('div');
+    el.className = 'notice';
+    el.innerHTML = `<b class="ss">${esc(title)}</b><span>${esc(sub)}</span>`;
+    document.body.appendChild(el);
+    setTimeout(() => el.classList.add('out'), 1800);
+    setTimeout(() => el.remove(), 2300);
+  }
   document.addEventListener('keydown', (e) => {
     if (e.target.id !== 'conIn') return;
     if (e.key === 'Enter') { e.preventDefault(); sendConsole(); }

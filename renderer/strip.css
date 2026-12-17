@@ -2,6 +2,8 @@
    tarefas (arrastável). Fundo transparente; só o chão, os bichos, os balões e os cards aparecem. */
 
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+/* sem ligaduras: a fonte pixel junta "fi" num glifo que ela não tem ("fim" virava "Am") */
+* { font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'clig' 0; }
 #c { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 #ui { position: absolute; inset: 0; font-family: 'Pixelify Sans', monospace; color: #f2ecd8; }
 .ss { font-family: 'Silkscreen', monospace; }

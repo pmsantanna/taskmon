@@ -3344,7 +3344,7 @@
   });
 
   // ---------- Comandos do painel ----------
-  // ---------- Console de testes (Ajustes > modo debug, ou __taskmon.cmd('...') no devtools) ----------
+  // ---------- Console de testes (Ajustes > modo debug, liberado pelo código Konami; ou __taskmon.cmd('...') no devtools) ----------
   // A saída fica em state.consoleLog (as últimas linhas), que o painel mostra.
   const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s._'-]/g, '');
   const findIn = (ids, nameOf, q) => {
@@ -3723,6 +3723,10 @@
         if ('autoEvolve' in cmd) state.settings.autoEvolve = !!cmd.autoEvolve;
         if ('battleFx' in cmd) { state.settings.battleFx = !!cmd.battleFx; if (!cmd.battleFx) sim.moveFx = []; }
         if ('debug' in cmd) state.settings.debug = !!cmd.debug;
+        if ('debugUnlocked' in cmd) { // código Konami nos painéis: mostra/esconde o DEBUG dos Ajustes
+          state.settings.debugUnlocked = !!cmd.debugUnlocked;
+          if (!cmd.debugUnlocked) { state.settings.debug = false; state.settings.debugCatch = false; }
+        }
         if ([1, 2, 5, 10, 100].includes(cmd.xpMult)) state.settings.xpMult = cmd.xpMult;
         break;
       case 'useEvoItem': { // item de evolução usado na EQUIPE

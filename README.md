@@ -132,7 +132,8 @@ No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na 
   ativos; clique num golpe pra ver a descrição e clique de novo pra abrir os detalhes.
 - **Creche e ovos**: deixe um casal na **Creche** (ovo na EQUIPE); o ovo choca levado na equipe, com o tempo.
 - **Ajustes**: engrenagem no topo da EQUIPE. Agrupados em LUTA, CAPTURA, EQUIPE, FAIXA, SPRITES, PROGRESSO e
-  DEBUG. O som fica no botão da barra de cima dos painéis e recolher a faixa, no botão dela.
+  DEBUG (escondida até o código Konami). O som fica no botão da barra de cima dos painéis e recolher a faixa,
+  no botão dela.
 - **MTs**: aba MTs da Loja. Compre ou ache as exclusivas em batalha e ensine pra quem for compatível.
 - **Espécies** ficam todas em [`shared/species.js`](shared/species.js): nome, tipos, atributos, captura,
   ovos, evoluções, golpes por nível e ficha da Dex, com os campos explicados no topo do arquivo. A ordem
@@ -152,7 +153,8 @@ No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na 
   selvagem em campo) não dá pra evoluir nem usar pedra/Doce Raro; a evolução por XP da batalha acontece
   no fim dela. Uma evolução com `inBattle: true` no `species.js` (pras megas) pode ser usada na luta;
   com `temporary: true` ela só funciona na luta, não ensina golpes e volta à forma anterior quando a luta acaba.
-- **Modo debug** (Ajustes): Doce Raro (+1 nível) e Pedra Coringa (força qualquer evolução) infinitos na
+- **Modo debug** (Ajustes → DEBUG; a seção fica escondida até você digitar o **código Konami** ↑ ↑ ↓ ↓ ← → ← → B A
+  em qualquer painel; o código de novo esconde e desliga): Doce Raro (+1 nível) e Pedra Coringa (força qualquer evolução) infinitos na
   mochila da EQUIPE, e multiplicador do XP das batalhas (até 100×).
 - **Tipos**: os 18 do original mais "???" (ids no `species.js`: normal, fogo, agua, planta, eletrico, gelo,
   lutador, veneno, terra, voador, psiquico, inseto, pedra, fantasma, dragao, sombrio, aco, fada, misterio),
@@ -589,7 +591,7 @@ golpe que não existe é ignorado.
 
 ## Console de testes
 
-Com o **modo debug** ligado (Ajustes), aparece um console no fim do painel Ajustes (Enter envia, setas
+Com o **modo debug** ligado (Ajustes → DEBUG, liberado pelo código Konami), aparece um console no fim do painel Ajustes (Enter envia, setas
 navegam no histórico). Também dá pra usar `cmd('...')` no devtools do painel ou `__taskmon.cmd('...')`
 no da faixa. Nomes aceitam o id ou o nome, sem acento, e o começo da palavra (`char` = charmander).
 
