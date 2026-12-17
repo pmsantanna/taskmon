@@ -218,8 +218,25 @@ espécies do banco; nome e descrição, do `db/habilidades.h` (o `abilities.h` d
 - **Outras**: Synchronize, Rock Head, Liquid Ooze, Damp, Serene Grace, Pressure, Speed Boost, Shed Skin,
   Natural Cure (cura ao trocar), Early Bird, Arena Trap/Shadow Tag/Magnet Pull (prendem: sem TROCAR nem fuga),
   Run Away (sempre foge), Pickup (acha item depois da luta), Stench/Illuminate (no líder: menos/mais selvagens).
-- Sem efeito aqui (avisado no painel): as de clima (Chlorophyll, Swift Swim, Sand Veil, Cloud Nine...) e as
-  que dependem do que o jogo não tem (Cute Charm, Oblivious, Lightning Rod, Sticky Hold).
+- **Clima**: Drizzle, Drought e Sand Stream (clima a luta toda), Swift Swim e Chlorophyll (Velocidade 2×),
+  Sand Veil, Rain Dish, Cloud Nine/Air Lock (anulam o clima).
+- Sem efeito aqui (avisado no painel): as que dependem do que o jogo não tem (Cute Charm, Oblivious,
+  Lightning Rod, Sticky Hold).
+
+### Clima
+
+Chuva, sol forte, tempestade de areia e granizo. Na luta: Água 1,5× e Fogo 0,5× na chuva (o contrário no sol);
+areia e granizo tiram 1/16 do HP no fim do turno de quem não é imune (Pedra/Terra/Aço; Gelo); na areia, Pedra
+tem Resistência 1,5×. Solar Beam sai sem carga no sol (e com metade do poder em outro clima), Thunder não erra
+na chuva (50% no sol), ninguém congela no sol, Weather Ball vira o tipo do clima com poder 100 e Moonlight/
+Synthesis/Morning Sun curam 2/3 no sol e 1/4 nos outros. Rain Dance, Sunny Day, Sandstorm e Hail mudam o clima
+por 5 turnos (a IA dos treinadores usa quando o clima ajuda mais ela do que você).
+
+Os lugares têm **clima natural**, sorteado ao chegar e de 3 a 6 minutos depois, e a luta começa com ele: Mt.
+Ember e o vulcão com sol, Seafoam com granizo, Safari Zone e Victory Road com areia, lagos e florestas com chuva,
+campinas às vezes; cavernas e cidades sem clima. Dá pra mudar por lugar com `clima` no `regions.js` (`'chuva'`
+ou `{ chuva: 0.3 }`). Na faixa: chuva caindo, granizo, areia voando e o sol esquentando a cena (só por cima
+da cena; o fundo transparente fica intacto). Console: `clima chuva|sol|areia|granizo|nenhum`.
 
 ### Treinadores de rota
 

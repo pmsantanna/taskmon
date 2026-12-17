@@ -236,11 +236,12 @@
     // armadilhas do chão (Spikes, Stealth Rock): valem a luta toda; no desafio, até o treinador trocar
     const fk = sim.gym ? `${sim.gym.id}:${sim.gym.stage}` : null;
     if (!fk || sim.fieldKey !== fk) { // treinador novo: chão limpo e a mochila dele cheia
-      sim.field = G.newField(); sim.fieldKey = fk;
+      sim.field = G.newField(sim.zoneWeather); sim.fieldKey = fk; // a luta começa com o clima do lugar
       sim.trainerItems = sim.gym ? [...(gymStage().items || [])] : [];
     }
     const gym = sim.gym && gymStage();
     sim.log = [gym ? `${gym.leader} mandou ${name(sim.wild)} nv ${sim.wild.level}!` : `Um ${name(sim.wild)} selvagem nv ${sim.wild.level} apareceu!`];
+    if (sim.field && sim.field.weather) sim.log.push(G.WEATHER[sim.field.weather.kind].still);
     setPhase('appear');
     if (gym) {
       state.dex.seen[sim.wild.species] = true;
@@ -736,6 +737,18 @@
           log(e.blocked ? `${nm} de ${who} impediu a queda de ${G.STAT_LABEL[e.blocked]}!` : msg || `${nm} de ${who}!`);
           break;
         }
+        case 'weather': {
+          const W = G.WEATHER[e.weather];
+          floater(W.name.toUpperCase(), (posOf('lead') + posOf('wild')) / 2, ty - 20, WEATHER_COLOR[e.weather], 1.6, 11);
+          log(W.start);
+          break;
+        }
+        case 'weatherEnd': log(G.WEATHER[e.weather].end); break;
+        case 'weatherDamage':
+          floater(`-${e.amount}`, x, y, WEATHER_COLOR[e.weather]);
+          sim.hit = { who: e.who, t: 0 };
+          log(`${who} é atingido ${e.weather === 'areia' ? 'pela areia' : 'pelo granizo'}!`);
+          break;
         case 'cured': floater('CUROU', x, ty, '#8ac25a', 1.1, 11); log(`${who} se curou!`); break;
         case 'destinyBondSet': floater('LAÇO', x, ty, '#a070c0', 1.2, 11); sim.glow = { who: e.who, t: 0, color: '#a070c0' }; log(`${who} quer levar o oponente junto!`); break;
         case 'destinyBond': floater('LEVOU JUNTO!', posOf(e.by), ty, '#a070c0', 1.4, 12); log(`${who} levou ${nameSide(e.by)} junto!`); break;
@@ -808,7 +821,7 @@
     const act = sim.queue.shift();
     let events;
     if (act.end) {
-      events = [...G.endOfTurn(sim.bl, sim.bw), ...G.endOfTurn(sim.bw, sim.bl)];
+      events = [...G.weatherTick(sim.field, [sim.bl, sim.bw]), ...G.endOfTurn(sim.bl, sim.bw), ...G.endOfTurn(sim.bw, sim.bl)];
       if (!events.length) return 0.15;
     } else {
       const [att, def] = act.who === 'lead' ? [sim.bl, sim.bw] : [sim.bw, sim.bl];
@@ -1093,6 +1106,7 @@
 
     switch (sim.phase) {
       case 'walk':
+        updateZoneWeather(dt);
         sim.walkT += dt;
         lead.steps = (lead.steps || 0) + dt * 2; // ~2 passos por segundo andando
         sim.scroll += dt * 32; // 4 px a cada quadro de 8 fps, como no design
@@ -2360,6 +2374,76 @@
   }
 
   // avanço no ataque: o líder vai 20 px pra frente, o selvagem 16 px pra trás (pro lado do líder)
+  // ---------- Clima ----------
+  // Clima natural do lugar (G.rollZoneWeather): sorteado ao chegar e de 3 a 6 minutos depois, andando. A
+  // luta começa com ele; golpes e habilidades mudam o da luta (sim.field.weather). Desenhado por cima da cena.
+  const WEATHER_COLOR = { chuva: '#8ab8f0', sol: '#f8c050', areia: '#d8b070', granizo: '#d8ecff' };
+  function updateZoneWeather(dt) {
+    if (sim.weatherZone !== state.zone || (sim.weatherT -= dt) <= 0) {
+      const before = sim.zoneWeather;
+      sim.zoneWeather = G.rollZoneWeather(state.zone);
+      if (sim.weatherZone === state.zone && sim.zoneWeather !== before)
+        log(sim.zoneWeather ? G.WEATHER[sim.zoneWeather].start : before ? G.WEATHER[before].end : '');
+      sim.weatherZone = state.zone;
+      sim.weatherT = G.rand(Math.random, 180, 360);
+    }
+  }
+  function activeWeather() {
+    if (sim.field && sim.bl) return sim.field.weather ? sim.field.weather.kind : null;
+    return sim.phase === 'fly' ? null : sim.zoneWeather || null;
+  }
+  // partícula i: posição que se repete (sem guardar estado), andando com o tempo
+  const wrap = (v, m) => ((v % m) + m) % m;
+  function drawWeather() {
+    const k = activeWeather();
+    if (!k) return;
+    const t = sim.anim, W = DW + 80, Hh = 250, top = -40;
+    ctx.save();
+    // só por cima do que já foi desenhado (a faixa é transparente em volta: o clima não pinta a área de trabalho)
+    ctx.globalCompositeOperation = 'source-atop';
+    const tint = { chuva: 'rgba(30,40,80,0.2)', sol: 'rgba(255,175,50,0.17)', areia: 'rgba(190,135,60,0.36)', granizo: 'rgba(190,215,245,0.16)' }[k];
+    ctx.fillStyle = tint;
+    ctx.fillRect(-40, top, W, Hh);
+    if (k === 'chuva') {
+      ctx.fillStyle = 'rgba(200,220,255,0.7)';
+      for (let i = 0; i < 110; i++) {
+        const x = wrap(i * 137.5 - t * 120, W) - 40, y = wrap(i * 53.3 + t * 520, Hh) + top;
+        ctx.fillRect(snap(x), snap(y), 2, 10);
+        ctx.fillRect(snap(x) - 2, snap(y) + 10, 2, 4);
+      }
+    } else if (k === 'granizo') {
+      for (let i = 0; i < 45; i++) {
+        const x = wrap(i * 151.7 - t * 60, W) - 40, y = wrap(i * 71.9 + t * 360, Hh) + top;
+        ctx.fillStyle = 'rgba(120,150,200,0.7)'; ctx.fillRect(snap(x) - 2, snap(y) - 2, 8, 8);
+        ctx.fillStyle = 'rgba(245,250,255,0.95)'; ctx.fillRect(snap(x), snap(y), 4, 4);
+      }
+    } else if (k === 'areia') {
+      // faixas de poeira passando e rajadas de areia
+      for (let j = 0; j < 3; j++) {
+        const by = wrap(j * 83 + t * 9, Hh) + top;
+        ctx.fillStyle = 'rgba(215,170,100,0.18)';
+        ctx.fillRect(-40, snap(by), W, 22 + j * 6);
+      }
+      for (let i = 0; i < 200; i++) {
+        const x = wrap(i * 97.3 - t * (340 + (i % 5) * 40), W) - 40, y = wrap(i * 41.7, Hh) + top + Math.sin(t * 3 + i) * 6;
+        ctx.fillStyle = i % 4 ? 'rgba(245,215,155,0.95)' : 'rgba(140,100,50,0.85)';
+        ctx.fillRect(snap(x), snap(y), i % 3 ? 10 : 6, 2);
+      }
+    } else if (k === 'sol') {
+      // brilho descendo do alto e umas faíscas subindo devagar
+      for (let j = 0; j < 5; j++) {
+        ctx.fillStyle = `rgba(255,235,160,${0.09 - j * 0.015})`;
+        ctx.fillRect(-40, top, W, 70 + j * 30);
+      }
+      ctx.fillStyle = 'rgba(255,240,180,0.7)';
+      for (let i = 0; i < 18; i++) {
+        const x = wrap(i * 173.1 + t * 10, W) - 40, y = Hh + top - wrap(i * 37.7 + t * 18, Hh);
+        if ((Math.floor(t * 4) + i) % 3) ctx.fillRect(snap(x), snap(y), 2, 2);
+      }
+    }
+    ctx.restore();
+  }
+
   // ---------- Treinador na faixa ----------
   // Quem desafia (líder, Liga, treinador de rota) entra andando pelo lado aberto até ficar atrás do bicho
   // dele, com um "!" em cima, e fica de lado olhando pra equipe durante a luta. Acabou: ele fica no chão
@@ -2716,6 +2800,7 @@
     drawFrontTufts();
     drawEventFx();
     drawFlyFx(team);
+    drawWeather();
     if (anim && animX != null) {
       if (anim.t < EVO_S) drawEvolution(animX, anim);
       else { // mostrando o bicho evoluído, com umas faíscas no começo
@@ -3221,6 +3306,7 @@
     'historia [reset]  - eventos de história (feitos ou não); reset faz acontecerem de novo',
     'ovo [bicho] | ovo chocar [n]  - um ovo na equipe (do casal da creche, ou do bicho); chocar (ou egg hatch) = os ovos da equipe chocam em n passos (padrão 5)',
     'treinador [id] [combo]  - um treinador da rota desafia agora (id do banco, ex.: YOUNGSTER_BEN; combo no último bicho, ex.: endeavor)',
+    'clima chuva|sol|areia|granizo|nenhum  - muda o clima do lugar agora',
     'catch on|off  - toda captura sai 100%',
     'item <item> [qtd]  - ex.: item ultra-ball 10',
     'level <nv>  - nível do líder (aprende os golpes até lá)',
@@ -3297,6 +3383,14 @@
           endBattle();
           startEncounter(G.legendWild(state, state.zone));
           say(`${name(sim.wild)} nv ${sim.wild.level} apareceu.`);
+          break;
+        }
+        case 'clima': case 'weather': {
+          const k = args[0] && args[0] !== 'nenhum' && args[0] !== 'off' ? args[0] : null;
+          if (k && !G.WEATHER[k]) { say(`Clima não existe: ${k} (${Object.keys(G.WEATHER).join(', ')}, nenhum)`); break; }
+          sim.zoneWeather = k; sim.weatherZone = state.zone; sim.weatherT = 600;
+          if (sim.field) sim.field.weather = k ? { kind: k, turns: Infinity, natural: true } : null;
+          say(k ? `${G.WEATHER[k].name} (por 10 minutos)` : 'Sem clima');
           break;
         }
         case 'treinador': case 'trainer': {

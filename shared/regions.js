@@ -34,6 +34,8 @@
 //            pontos do via (cada trecho reto). Veja a Região 3 (Exemplos) lá embaixo: tem um de cada.
 //   biome    visual da faixa e eventos do caminho: 'campina' | 'lago' | 'caverna' | 'floresta' | 'vulcao' | 'cidade'
 //            (padrão pelo kind: cidade -> cidade, caverna -> caverna, agua -> lago, o resto -> campina)
+//   clima    clima natural (chuva, sol, areia, granizo): 'chuva' = sempre, ou { chuva: 0.3 } = 30% das vezes
+//            (sorteado ao chegar e de tempos em tempos). Sem isso: o padrão do lugar/bioma (ZONE_WEATHER no game.js)
 //   unlock   nível do líder pra liberar a viagem (padrão 1), ou { level, badges, gym, item }: nível, nº de
 //            insígnias, a insígnia de um ginásio e/ou um item-chave na mochila (ex.: item: 'ss_ticket')
 //   wild     false = sem selvagens comuns, mesmo não sendo cidade (ex.: a ilha do Mew)

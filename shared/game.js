@@ -337,6 +337,8 @@
     }[E];
     if (E === 'THAW_HIT') m.thawUser = true; // descongela quem usa
     if (E === 'TOXIC') m.badPoison = true; // veneno grave: o dano cresce a cada turno
+    if (E === 'THUNDER') m.thunder = true; // na chuva não erra; no sol, 50%
+    if (E === 'MORNING_SUN' || E === 'SYNTHESIS' || E === 'MOONLIGHT') m.sunHeal = true; // cura conforme o clima
     const multi = { MULTI_HIT: 3, DOUBLE_HIT: 2, TWINEEDLE: 2, TRIPLE_KICK: 6 }[
       E
     ]; // golpes de vários acertos: média
@@ -370,7 +372,6 @@
         case 'BRICK_BREAK':
         case 'KNOCK_OFF':
         case 'THIEF':
-        case 'WEATHER_BALL':
         case 'REVENGE':
           break;
         case 'HIDDEN_POWER':
@@ -555,7 +556,23 @@
           break;
         case 'SOLAR_BEAM':
           m.charge = true;
+          m.solar = true; // no sol sai na hora; na chuva/areia/granizo, metade do poder
           m.chargeText = 'está absorvendo luz';
+          break;
+        case 'RAIN_DANCE':
+          m.weather = 'chuva';
+          break;
+        case 'SUNNY_DAY':
+          m.weather = 'sol';
+          break;
+        case 'SANDSTORM':
+          m.weather = 'areia';
+          break;
+        case 'HAIL':
+          m.weather = 'granizo';
+          break;
+        case 'WEATHER_BALL':
+          m.weatherBall = true; // no clima: poder 100 e o tipo do clima
           break;
         case 'RAZOR_WIND':
         case 'SKULL_BASH':
@@ -616,6 +633,8 @@
   }
   for (const [id, d] of Object.entries(DB.moves || {}))
     if (!MOVES[id]) MOVES[id] = moveFromDb(id, d);
+  // golpes escritos à mão no moves.js que o clima precisa reconhecer
+  for (const id of ['solar_beam', 'raio_sol']) if (MOVES[id] && MOVES[id].charge) MOVES[id].solar = true;
   // Stealth Rock não existe nos dados da 3ª geração: entra aqui (ensinada pela MT51, ver as MTs do banco).
   if (!MOVES.stealth_rock)
     MOVES.stealth_rock = {
@@ -2388,12 +2407,17 @@
   /** Chance de acertar: precisão do golpe × estágios (precisão − evasão, de −6 a +6) × itens. */
   function hitChance(att, def, m) {
     if (att.lockOn > 0) return 1; // Lock-On / Mind Reader: o próximo golpe não erra
+    if (m.thunder && weatherOf(att) === 'chuva') return 1; // Thunder na chuva não erra
     if (m.acc == null) return 1;
+    const wAcc =
+      (m.thunder && weatherOf(att) === 'sol' ? 50 / m.acc : 1) *
+      (weatherOf(def) === 'areia' && abl(def) === 'sand_veil' ? 0.8 : 1); // Sand Veil: mais evasão na areia
     const ab =
       (abl(att) === 'compound_eyes' ? 1.3 : 1) *
       (abl(att) === 'hustle' && m.cat === 'fisico' ? 0.8 : 1);
     return (
       ab *
+      wAcc *
       (m.acc / 100) *
       accStageMult(clamp(att.stages.acc - def.stages.eva, -6, 6)) *
       (heldOf(att).accMult || 1) *
@@ -2509,15 +2533,15 @@
     oblivious: 'Sem efeito aqui (não tem Atração).',
     sticky_hold: 'Sem efeito aqui (ninguém rouba item).',
     lightning_rod: 'Sem efeito aqui (só vale em duplas).',
-    chlorophyll: 'Sem efeito aqui (não tem clima).',
-    swift_swim: 'Sem efeito aqui (não tem clima).',
-    sand_veil: 'Sem efeito aqui (não tem clima).',
-    cloud_nine: 'Sem efeito aqui (não tem clima).',
-    air_lock: 'Sem efeito aqui (não tem clima).',
-    rain_dish: 'Sem efeito aqui (não tem clima).',
-    drizzle: 'Sem efeito aqui (não tem clima).',
-    drought: 'Sem efeito aqui (não tem clima).',
-    sand_stream: 'Sem efeito aqui (não tem clima).',
+    chlorophyll: 'Velocidade dobrada no sol.',
+    swift_swim: 'Velocidade dobrada na chuva.',
+    sand_veil: 'Mais evasão na tempestade de areia, e a areia não machuca.',
+    cloud_nine: 'Em campo, anula os efeitos do clima.',
+    air_lock: 'Em campo, anula os efeitos do clima.',
+    rain_dish: 'Na chuva, recupera 1/16 do HP por turno.',
+    drizzle: 'Ao entrar, faz chover (a luta toda).',
+    drought: 'Ao entrar, deixa o sol forte (a luta toda).',
+    sand_stream: 'Ao entrar, começa uma tempestade de areia (a luta toda).',
   };
   /** Habilidade de um bicho (id, ou null). Transformado: a do alvo; Trace: a copiada. */
   function abilityOf(c) {
@@ -2561,6 +2585,11 @@
     if (abl(b) === 'trace' && abl(foe) && abl(foe) !== 'trace') {
       b.traced = abl(foe);
       ev.push({ kind: 'ability', who: b.side, ability: 'trace', copied: b.traced });
+    }
+    const wa = { drizzle: 'chuva', drought: 'sol', sand_stream: 'areia' }[abl(b)];
+    if (wa && b.field && !(b.field.weather && b.field.weather.kind === wa)) {
+      ev.push({ kind: 'ability', who: b.side, ability: abl(b) });
+      setWeather(b.field, wa, Infinity, ev, b.side);
     }
     if (abl(b) === 'intimidate') {
       ev.push({ kind: 'ability', who: b.side, ability: 'intimidate' });
@@ -2607,6 +2636,107 @@
     }
   }
 
+  // ---------- Clima ----------
+  // Chuva, sol, tempestade de areia e granizo. Fica no campo da luta (field.weather = { kind, turns }):
+  // por golpe dura 5 turnos; por habilidade (Drizzle...) ou do lugar (clima natural), a luta toda.
+  //   chuva   Água 1,5×, Fogo 0,5×; Thunder não erra; Swift Swim dobra a Velocidade; Rain Dish cura 1/16
+  //   sol     Fogo 1,5×, Água 0,5×; Solar Beam sem carga; Thunder 50%; ninguém congela; Chlorophyll
+  //   areia   1/16 por turno em quem não é Pedra/Terra/Aço; Pedra com Resistência 1,5×; Sand Veil
+  //   granizo 1/16 por turno em quem não é Gelo
+  // Moonlight/Synthesis/Morning Sun curam 2/3 no sol e 1/4 nos outros climas; Weather Ball vira o tipo do
+  // clima com poder 100; Solar Beam tem metade do poder fora do sol. Cloud Nine/Air Lock em campo anulam tudo.
+  const WEATHER = {
+    chuva: { name: 'Chuva', start: 'Começou a chover!', still: 'Está chovendo.', end: 'A chuva parou.', type: 'agua' },
+    sol: { name: 'Sol forte', start: 'O sol ficou forte!', still: 'O sol está forte.', end: 'O sol voltou ao normal.', type: 'fogo' },
+    areia: { name: 'Tempestade de areia', start: 'Começou uma tempestade de areia!', still: 'Uma tempestade de areia sopra.', end: 'A tempestade de areia passou.', type: 'pedra' },
+    granizo: { name: 'Granizo', start: 'Começou a cair granizo!', still: 'Está caindo granizo.', end: 'O granizo parou.', type: 'gelo' },
+  };
+  /** Clima que vale pra esse batalhador agora (null sem clima ou com Cloud Nine/Air Lock em campo). */
+  function weatherOf(b) {
+    const f = b && b.field;
+    const w = f && f.weather;
+    if (!w) return null;
+    for (const x of Object.values(f.active || {}))
+      if (x && x.c.hp > 0 && (abilityOf(x.c) === 'cloud_nine' || abilityOf(x.c) === 'air_lock')) return null;
+    return w.kind;
+  }
+  /** Muda o clima do campo. turns: 5 (golpe) ou Infinity. Devolve false se já era esse. */
+  function setWeather(field, kind, turns, ev, who = null) {
+    if (!field || !WEATHER[kind]) return false;
+    if (field.weather && field.weather.kind === kind) return false;
+    field.weather = { kind, turns };
+    ev.push({ kind: 'weather', weather: kind, who });
+    return true;
+  }
+  /** Fim do turno: dano de areia/granizo, Rain Dish e a contagem do clima. Chame uma vez por turno. */
+  function weatherTick(field, battlers) {
+    const ev = [];
+    const w = field && field.weather;
+    if (!w) return ev;
+    for (const b of battlers) {
+      if (!b || b.c.hp <= 0) continue;
+      const k = weatherOf(b);
+      if (!k) continue;
+      const t = typesOf(b.c),
+        a = abl(b);
+      const hurts =
+        (k === 'areia' && !t.some((x) => ['pedra', 'terra', 'aco'].includes(x)) && a !== 'sand_veil') ||
+        (k === 'granizo' && !t.includes('gelo'));
+      if (hurts) {
+        const amount = Math.min(b.c.hp, Math.max(1, Math.floor(maxHp(b.c) / 16)));
+        b.c.hp -= amount;
+        ev.push({ kind: 'weatherDamage', who: b.side, weather: k, amount });
+        if (b.c.hp <= 0) ev.push({ kind: 'faint', who: b.side });
+      }
+      if (k === 'chuva' && a === 'rain_dish' && b.c.hp < maxHp(b.c)) {
+        const h = Math.min(maxHp(b.c) - b.c.hp, Math.max(1, Math.floor(maxHp(b.c) / 16)));
+        b.c.hp += h;
+        ev.push({ kind: 'ability', who: b.side, ability: a });
+        ev.push({ kind: 'heal', who: b.side, amount: h });
+      }
+    }
+    if (Number.isFinite(w.turns) && --w.turns <= 0) {
+      ev.push({ kind: 'weatherEnd', weather: w.kind });
+      field.weather = null;
+    }
+    return ev;
+  }
+  /** Weather Ball no clima: tipo do clima e poder 100 (cópia do golpe). */
+  function weatherMove(att, m) {
+    const k = m.weatherBall && weatherOf(att);
+    if (!k) return m;
+    const type = WEATHER[k].type;
+    return { ...m, type, power: 100, cat: SPECIAL_TYPES.has(type) ? 'magico' : 'fisico' }; // categoria pelo tipo (3ª geração)
+  }
+  // Clima natural dos lugares: `clima` no regions.js ({ chuva: 0.3 } = 30% de estar chovendo, ou só 'chuva'
+  // = sempre). Sem isso, o do lugar abaixo ou o do bioma. Sorteado de tempos em tempos enquanto anda.
+  const ZONE_WEATHER = {
+    'mt-ember': { sol: 0.5 },
+    cinnabar: { sol: 0.3 },
+    'seafoam-islands': { granizo: 0.5 },
+    'safari-zone': { areia: 0.25 },
+    'victory-road': { areia: 0.15 },
+  };
+  const BIOME_WEATHER = {
+    vulcao: { sol: 0.4 },
+    lago: { chuva: 0.3 },
+    campina: { chuva: 0.12, sol: 0.12 },
+    floresta: { chuva: 0.2 },
+  };
+  function rollZoneWeather(zoneId, rng = Math.random) {
+    const z = zoneById(zoneId);
+    if (!z) return null;
+    let table = z.clima != null ? z.clima : ZONE_WEATHER[z.id] || BIOME_WEATHER[z.biome] || {};
+    if (typeof table === 'string') table = { [table]: 1 };
+    let r = rng();
+    for (const [k, p] of Object.entries(table)) {
+      if (!WEATHER[k]) continue;
+      if (r < p) return k;
+      r -= p;
+    }
+    return null;
+  }
+
   const STAGES = ['atk', 'def', 'mag', 'res', 'spd', 'acc', 'eva'];
   const stageMult = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s)); // atributos: ×0.25 .. ×4
   const accStageMult = (s) => (s >= 0 ? (3 + s) / 3 : 3 / (3 - s)); // precisão/evasão: ×0.33 .. ×3
@@ -2616,9 +2746,11 @@
    * treinador), por isso ficam fora do battler: quem entra no lado leva o dano. reserve = quantos ainda
    * podem entrar desse lado (a IA só arma o chão se o outro lado tiver alguém pra trocar).
    */
-  const newField = () => ({
+  const newField = (weather = null) => ({
     lead: { spikes: 0, rocks: false, toxic: 0, web: false, reserve: 0 },
     wild: { spikes: 0, rocks: false, toxic: 0, web: false, reserve: 0 },
+    weather: weather ? { kind: weather, turns: Infinity, natural: true } : null, // clima (ver WEATHER)
+    active: {}, // quem está em campo de cada lado (pra Cloud Nine/Air Lock)
   });
   const hasHazards = (hz) =>
     !!hz && (hz.spikes > 0 || hz.rocks || hz.toxic > 0 || hz.web);
@@ -2626,7 +2758,8 @@
   /** Estado de uma criatura dentro da batalha (os estágios zeram quando a luta acaba). field = newField(). */
   function battler(c, side, field = null) {
     ensureMoves(c);
-    return {
+    const b = {
+      field, // campo da luta (armadilhas, clima)
       c,
       side,
       hz: field ? field[side] : null, // armadilhas do chão deste lado
@@ -2648,6 +2781,8 @@
       enduring: false, // Endure neste turno
       turns: 0, // quantas vezes já agiu (Fake Out só no primeiro)
     };
+    if (field) (field.active = field.active || {})[side] = b;
+    return b;
   }
 
   function effStat(
@@ -2660,6 +2795,12 @@
     if (ignoreBoosts) st = Math.min(0, st);
     let v = stats(b.c)[stat] * stageMult(st);
     if (stat === 'spd' && b.c.status === 'paralisia') v *= 0.5;
+    if (stat === 'spd') {
+      // Swift Swim (chuva) e Chlorophyll (sol) dobram a Velocidade
+      const k = weatherOf(b), a = abl(b);
+      if ((k === 'chuva' && a === 'swift_swim') || (k === 'sol' && a === 'chlorophyll')) v *= 2;
+    }
+    if (stat === 'res' && weatherOf(b) === 'areia' && typesOf(b.c).includes('pedra')) v *= 1.5; // areia: Pedra mais resistente
     return v;
   }
 
@@ -2679,6 +2820,7 @@
     if (status === 'veneno' && a === 'immunity') return true;
     if (status === 'queimadura' && a === 'water_veil') return true;
     if (status === 'congelado' && a === 'magma_armor') return true;
+    if (status === 'congelado' && weatherOf(target) === 'sol') return true; // ninguém congela no sol
     return false;
   }
 
@@ -2732,7 +2874,7 @@
 
   /** Cálculo de dano do original: ((2N/5+2)·Poder·A/D)/50+2, × mesmo tipo × tipo × crítico × aleatório × queimadura. */
   function moveDamage(att, def, id, rng = Math.random) {
-    const m = MOVES[id];
+    const m = weatherMove(att, MOVES[id]); // Weather Ball muda de tipo no clima
     const physical = m.cat === 'fisico';
     const aa = abl(att),
       da = abl(def);
@@ -2766,6 +2908,11 @@
     if (pinchType === m.type && att.c.hp <= maxHp(att.c) / 3) abMult *= 1.5;
     if (att.flashFire && m.type === 'fogo') abMult *= 1.5;
     if (da === 'thick_fat' && (m.type === 'fogo' || m.type === 'gelo')) abMult *= 0.5;
+    // clima: Fogo e Água; Solar Beam fraco fora do sol
+    const wk = weatherOf(att);
+    if (wk === 'sol') abMult *= m.type === 'fogo' ? 1.5 : m.type === 'agua' ? 0.5 : 1;
+    if (wk === 'chuva') abMult *= m.type === 'agua' ? 1.5 : m.type === 'fogo' ? 0.5 : 1;
+    if (m.solar && wk && wk !== 'sol') abMult *= 0.5;
     // itens de quem ataca
     const h = heldOf(att);
     let item = 1;
@@ -3070,7 +3217,7 @@
       if (abl(def) === 'pressure' && c.pp[id] > 0) c.pp[id]--; // Pressure: gasta 2 PP
     }
     // charge (ex.: um raio de sol): primeiro turno só prepara, o golpe sai no turno seguinte
-    if (m.charge && !fromCharge) {
+    if (m.charge && !fromCharge && !(m.solar && weatherOf(att) === 'sol')) {
       att.charging = id;
       ev.push({
         kind: 'charge',
@@ -3147,6 +3294,11 @@
       if (def.meanLooked || def.c.hp <= 0) return failNow();
       def.meanLooked = true; // não pode mais trocar
       ev.push({ kind: 'meanLook', who: def.side });
+      return ev;
+    }
+    if (m.weather) {
+      // Rain Dance, Sunny Day, Sandstorm, Hail: 5 turnos
+      if (!setWeather(att.field, m.weather, 5, ev, att.side)) return failNow();
       return ev;
     }
     if (m.hazard) {
@@ -3492,7 +3644,9 @@
         }
       }
       if (m.heal) {
-        const h = Math.min(maxHp(c) - c.hp, Math.floor(maxHp(c) * m.heal));
+        const wk = m.sunHeal && weatherOf(att); // Moonlight/Synthesis/Morning Sun: 2/3 no sol, 1/4 nos outros climas
+        const frac = wk ? (wk === 'sol' ? 2 / 3 : 1 / 4) : m.heal;
+        const h = Math.min(maxHp(c) - c.hp, Math.floor(maxHp(c) * frac));
         if (h > 0) {
           c.hp += h;
           ev.push({ kind: 'heal', who: att.side, amount: h });
@@ -3919,6 +4073,24 @@
         score = hpR > 0.75 && lasting && self.stages.atk < 6 ? 95 : 0;
       } else if (m.painSplit) {
         score = hpR < 0.4 && fhp / fmx > 0.6 ? 100 : 0;
+      } else if (m.weather) {
+        // clima que ajuda (tipo do melhor golpe, habilidade, imune ao dano) e não ajuda mais o outro
+        const k = m.weather;
+        const gain = (b, other) => {
+          const best = bestHit(b, other).id;
+          const t = best ? weatherMove(b, MOVES[best]).type : null;
+          const a = abl(b), ty = typesOf(b.c);
+          let g = 0;
+          if ((k === 'chuva' && t === 'agua') || (k === 'sol' && t === 'fogo')) g += 2;
+          if ((k === 'chuva' && t === 'fogo') || (k === 'sol' && t === 'agua')) g -= 2;
+          if ((k === 'chuva' && (a === 'swift_swim' || a === 'rain_dish')) || (k === 'sol' && a === 'chlorophyll')) g += 2;
+          if (k === 'sol' && usableMoves(b).some((x) => MOVES[x].solar)) g += 1;
+          if (k === 'areia') g += ty.some((x) => ['pedra', 'terra', 'aco'].includes(x)) || a === 'sand_veil' ? 1 : -1;
+          if (k === 'granizo') g += ty.includes('gelo') ? 1 : -1;
+          return g;
+        };
+        const net = gain(self, foe) - gain(foe, self);
+        score = weatherOf(self) === k || !safe || net <= 0 ? 0 : 40 + 15 * net;
       } else if (m.transform) {
         score = self.tf || foe.tf ? 0 : 110;
       } else if (m.endure) {
@@ -5918,6 +6090,10 @@
     endOfTurn,
     firstToAct,
     chooseMove,
+    WEATHER,
+    weatherOf,
+    weatherTick,
+    rollZoneWeather,
     ABILITIES,
     abilityOf,
     abilityInfo,
