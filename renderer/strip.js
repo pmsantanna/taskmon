@@ -2477,14 +2477,16 @@
       x = enterX + (base - enterX) * kk;
       walking = true;
     }
-    const fh = img.height, fw = img.width % 16 === 0 && fh === 32 ? 16 : fh;
+    // largura do quadro: a tira tem 9 ou 10 quadros (3 nos líderes) de 16 ou de 32 px (bicicleta, prancha...)
+    const fh = img.height, n16 = img.width / 16, n32 = img.width / 32;
+    const fw = [9, 10].includes(n16) ? 16 : [9, 10].includes(n32) ? 32 : [1, 2, 3].includes(n16) ? 16 : fh;
     const frames = Math.max(1, Math.floor(img.width / fw));
     // andando: 7, 2, 8, 2 (quando a tira tem os passos); parado: 2 (de lado); tira curta: o último que tiver
     const side = Math.min(2, frames - 1);
     const step = Math.floor(fx.t * 8) % 4;
     const f = walking && frames >= 9 ? [7, side, 8, side][step] : side;
     const dw = fw * 2, dh = fh * 2;
-    const px = snap(x), py = snap(FEET - dh + (walking && frames < 9 && step % 2 ? -2 : 0));
+    const px = snap(x + 16 - dw / 2), py = snap(FEET - dh + (walking && frames < 9 && step % 2 ? -2 : 0)); // centrado (quadro de 32 = moto)
     footShadow(px + dw / 2, FEET, dw);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
