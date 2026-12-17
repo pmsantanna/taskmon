@@ -2471,7 +2471,7 @@
     flash_fire: 'Imune a Fogo; levando um golpe de Fogo, os seus ficam 1,5×.',
     volt_absorb: 'Golpe Elétrico cura 1/4 do HP em vez de machucar.',
     water_absorb: 'Golpe de Água cura 1/4 do HP em vez de machucar.',
-    sturdy: 'Imune a golpes de nocaute (Fissure, Horn Drill...).',
+    sturdy: 'Com HP cheio, aguenta com 1 de HP o golpe que nocautearia; imune a golpes de nocaute (Fissure...).',
     rock_head: 'Não sofre recuo dos próprios golpes.',
     compound_eyes: 'Precisão 1,3×.',
     keen_eye: 'A precisão não cai.',
@@ -3334,8 +3334,14 @@
         dealt = Math.max(0, def.c.hp - 1);
         held1 = true;
       }
-      // Fita de Foco: com HP cheio, segura com 1
-      if (
+      // Sturdy (como nas gerações novas): com HP cheio, aguenta com 1 de HP; vale toda vez que estiver cheio
+      if (dealt >= def.c.hp && def.c.hp === maxHp(def.c) && def.c.hp > 1 && abl(def) === 'sturdy') {
+        dealt = def.c.hp - 1;
+        def.c.hp = 1;
+        ev.push({ kind: 'damage', who: def.side, amount: dealt, crit: r.crit, mult: r.mult });
+        ev.push({ kind: 'ability', who: def.side, ability: 'sturdy' });
+      } else if (
+        // Fita de Foco: com HP cheio, segura com 1 (1× por luta)
         dealt >= def.c.hp &&
         def.c.hp === maxHp(def.c) &&
         canUseOnce(def, 'sash')
@@ -3723,7 +3729,8 @@
         actsFirst(self, id, foe, threat.id),
     );
     // Focus Sash inteira: o golpe que mataria deixa com 1 de HP
-    const sashUp = canUseOnce(self, 'sash') && hp === mx;
+    const sashUp =
+      (canUseOnce(self, 'sash') || abl(self) === 'sturdy') && hp === mx && hp > 1;
     // HP depois do próximo golpe do outro (se ele agir antes)
     const hpAfter = threat.dmg >= hp ? (sashUp ? 1 : 0) : hp - threat.dmg;
     // aguenta mais um golpe do outro? (pra gastar um turno sem atacar)

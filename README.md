@@ -212,7 +212,7 @@ espécies do banco; nome e descrição, do `db/habilidades.h` (o `abilities.h` d
 - **Dano**: Overgrow/Blaze/Torrent/Swarm (1,5× no tipo com 1/3 do HP), Huge/Pure Power (Ataque 2×), Guts,
   Hustle, Marvel Scale, Thick Fat, Battle/Shell Armor (sem crítico), Flash Fire, Compound Eyes.
 - **Imunidades**: Levitate (Terra e armadilhas do chão), Volt/Water Absorb (curam 1/4), Flash Fire, Sturdy
-  (golpes de nocaute), Soundproof, Insomnia, Vital Spirit, Limber, Immunity, Water Veil, Magma Armor, Own
+  (como nas gerações novas: com HP cheio aguenta com 1 o golpe que nocautearia, toda vez; e imune a nocaute), Soundproof, Insomnia, Vital Spirit, Limber, Immunity, Water Veil, Magma Armor, Own
   Tempo, Inner Focus, Shield Dust, Clear Body, White Smoke, Hyper Cutter, Keen Eye.
 - **Contato** (golpe físico): Static, Poison Point, Flame Body, Effect Spore, Rough Skin.
 - **Outras**: Synchronize, Rock Head, Liquid Ooze, Damp, Serene Grace, Pressure, Speed Boost, Shed Skin,
