@@ -166,20 +166,36 @@
     const Ar = v.area;
     if (Ar.gym) { // lugar com ginásio: o desafio no lugar do resto
       return `<div style="display:flex;flex-direction:column;gap:5px">
-      <div class="row"><span class="k9 ss" style="overflow:hidden;text-overflow:ellipsis">${esc(Ar.gym.title || 'GINÁSIO')} · ${esc(Ar.zone)}</span></div>
+      <div class="row"><span class="k9 ss" style="overflow:hidden;text-overflow:ellipsis">${esc(Ar.gym.title || 'GINÁSIO')} · ${esc(Ar.zone)}</span>${Ar.weather ? wxIcon(Ar.weather) : ''}</div>
       ${gymRow(Ar.gym)}</div>`;
     }
     if (Ar.city) { // cidade: sem selvagens
       return `<div style="display:flex;flex-direction:column;gap:7px">
       <div class="row"><span class="k9 ss">${Ar.quiet ? 'SEM SELVAGENS' : 'CIDADE'}</span></div>
       <span style="font-size:12px;color:#a8b0a8;line-height:1.2">${Ar.quiet && Ar.note ? esc(Ar.note) : 'A equipe passeia e descansa. Viaje pelo MAPA pra lutar.'}</span>
-      <div class="row"><span class="ss" style="font-size:9px;color:#ead9b0;line-height:1;white-space:nowrap;overflow:hidden">${esc(Ar.zone)}</span></div></div>`;
+      <div class="row"><span class="ss" style="font-size:9px;color:#ead9b0;line-height:1;white-space:nowrap;overflow:hidden">${esc(Ar.zone)}</span>${wxChip(Ar.weather)}</div></div>`;
     }
     return `<div style="display:flex;flex-direction:column;gap:7px">
       <div class="row"><span class="k9 ss">NA ÁREA</span><span class="v9 ss"><span class="dot"></span>NV ${Ar.range}</span></div>
       <div class="mons">${Ar.mons.map((m, i) => `<span class="mon${m.state === 'unk' ? ' unk' : ''}" title="${m.state === 'unk' ? '???' : esc(m.name)}"><canvas class="px" data-mon="${i}" width="24" height="24" style="margin:0 -2px"></canvas>${m.state === 'caught' ? '<span class="got"></span>' : ''}</span>`).join('')}</div>
-      <div class="row"><span class="ss" style="font-size:10px;color:#ead9b0;line-height:1">DEX ${Ar.caught}/${Ar.total}</span><span class="ss" style="font-size:9px;color:#a8b0a8;line-height:1;white-space:nowrap;overflow:hidden">${esc(Ar.zone)}</span></div></div>`;
+      <div class="row"><span class="ss" style="font-size:10px;color:#ead9b0;line-height:1">DEX ${Ar.caught}/${Ar.total}</span><span class="ss" style="font-size:9px;color:#a8b0a8;line-height:1;white-space:nowrap;overflow:hidden">${esc(Ar.zone)}</span></div>
+      ${Ar.weather ? `<div class="row">${wxChip(Ar.weather)}</div>` : ''}</div>`;
   }
+
+  // Ícone do clima (pixel art 8×8 em SVG) e o nome, pro card
+  const WX = {
+    chuva: { name: 'CHUVA', color: '#8ab8f0', px: [[2,1,4,1,'#c8ccd4'],[1,2,6,2,'#c8ccd4'],[1,5,1,2,'#6aa0f0'],[4,5,1,2,'#6aa0f0'],[6,6,1,2,'#6aa0f0'],[3,7,1,1,'#6aa0f0']] },
+    sol: { name: 'SOL', color: '#f8c050', px: [[2,2,4,4,'#f8c050'],[3,0,2,1,'#f8d878'],[3,7,2,1,'#f8d878'],[0,3,1,2,'#f8d878'],[7,3,1,2,'#f8d878'],[1,1,1,1,'#f8d878'],[6,1,1,1,'#f8d878'],[1,6,1,1,'#f8d878'],[6,6,1,1,'#f8d878']] },
+    areia: { name: 'AREIA', color: '#d8b070', px: [[0,1,5,1,'#e8c890'],[2,3,6,1,'#d8b070'],[0,5,4,1,'#e8c890'],[3,7,5,1,'#b89050'],[6,1,1,1,'#b89050']] },
+    granizo: { name: 'GRANIZO', color: '#d8ecff', px: [[2,0,4,1,'#c8ccd4'],[1,1,6,2,'#c8ccd4'],[1,4,1,1,'#e8f6ff'],[4,4,1,1,'#e8f6ff'],[6,5,1,1,'#e8f6ff'],[2,6,1,1,'#e8f6ff'],[5,7,1,1,'#e8f6ff']] },
+  };
+  function wxIcon(k, size = 10) {
+    const w = WX[k];
+    if (!w) return '';
+    return `<svg width="${size}" height="${size}" viewBox="0 0 8 8" shape-rendering="crispEdges" style="flex-shrink:0">${w.px.map(([x, y, ww, hh, c]) => `<rect x="${x}" y="${y}" width="${ww}" height="${hh}" fill="${c}"/>`).join('')}</svg>`;
+  }
+  /** Chip do clima: ícone + nome (some sem clima). */
+  const wxChip = (k) => (WX[k] ? `<span class="ss" title="Clima: ${WX[k].name.toLowerCase()}" style="display:inline-flex;align-items:center;gap:3px;font-size:9px;line-height:1;color:${WX[k].color};white-space:nowrap">${wxIcon(k)}${WX[k].name}</span>` : '');
 
   /** Ginásio no card: líder, insígnia e o botão de desafiar (ou "vencido", se não tem revanche). */
   function gymRow(G) {

@@ -230,7 +230,9 @@ areia e granizo tiram 1/16 do HP no fim do turno de quem não é imune (Pedra/Te
 tem Resistência 1,5×. Solar Beam sai sem carga no sol (e com metade do poder em outro clima), Thunder não erra
 na chuva (50% no sol), ninguém congela no sol, Weather Ball vira o tipo do clima com poder 100 e Moonlight/
 Synthesis/Morning Sun curam 2/3 no sol e 1/4 nos outros. Rain Dance, Sunny Day, Sandstorm e Hail mudam o clima
-por 5 turnos (a IA dos treinadores usa quando o clima ajuda mais ela do que você).
+por 5 turnos; com o mesmo clima já ativo (natural ou não), o golpe falha ("Mas falhou!"). A IA dos treinadores
+usa quando o clima ajuda mais ela do que você. O card da faixa mostra o clima atual (ícone e nome; na faixa
+recolhida, junto do nome do lugar).
 
 Os lugares têm **clima natural**, sorteado ao chegar e de 3 a 6 minutos depois, e a luta começa com ele: Mt.
 Ember e o vulcão com sol, Seafoam com granizo, Safari Zone e Victory Road com areia, lagos e florestas com chuva,

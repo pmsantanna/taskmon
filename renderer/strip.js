@@ -680,7 +680,7 @@
           log(e.rest ? `${who} dormiu e recuperou a saúde!` : e.bad ? `${who} ficou gravemente envenenado!` : `${who} ficou ${st.label.toLowerCase()}!`);
           break;
         }
-        case 'fail': log('Não teve efeito…'); break;
+        case 'fail': floater('FALHOU', posOf(e.who), ty, '#a8b0a8', 1.1, 11); log('Mas falhou!'); break;
         case 'charge': // golpe com charge: turno de preparo (brilho amarelo em volta)
           floater('CARREGANDO', x, ty, '#f8d040', 1.1, 11);
           bubble(e.who, G.MOVES[e.move].name.toUpperCase(), { accent: '#e0a040', color: '#f8d040', life: 1.1 });
@@ -2903,6 +2903,7 @@
       note: zone.legend ? (G.legendCaught(state, zone.legend.species) ? 'A ilha ficou em silêncio.' : 'Algo se esconde no mato alto…') : zone.desc || '',
       range: G.hasWild(zone) ? `${zone.levels[0]}–${zone.levels[1]}` : '—', zone: zone.name.toUpperCase(), mons,
       caught: mons.filter((m) => m.state === 'caught').length, total: mons.length,
+      weather: activeWeather(), // clima agora (o da luta, se mudou; senão o do lugar)
     };
   }
 
@@ -3076,7 +3077,8 @@
     };
     const area = areaMons();
     if (st.collapsed) {
-      v.mini = { ...miniLine(area.city ? area.zone : `${area.zone} NV${area.range}`), dy: sim.phase === 'walk' && tick % 2 === 0 ? -2 : 0, gx: -(Math.floor(sim.scroll / 2) % 64) };
+      const wx = area.weather ? `${G.WEATHER[area.weather].name.toUpperCase()} · ` : '';
+      v.mini = { ...miniLine(`${wx}${area.city ? area.zone : `${area.zone} NV${area.range}`}`), dy: sim.phase === 'walk' && tick % 2 === 0 ? -2 : 0, gx: -(Math.floor(sim.scroll / 2) % 64) };
       return v;
     }
     v.area = area;
