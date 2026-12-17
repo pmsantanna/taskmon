@@ -959,26 +959,42 @@
           <div class="conlog" id="conLog">${(state.consoleLog || []).slice(-40).map((l) => `<div class="${l.startsWith('>') ? 'ci' : ''}">${esc(l)}</div>`).join('') || '<div class="ci">digite help e Enter</div>'}</div>
           <div style="display:flex;gap:6px"><input id="conIn" class="conin" type="text" spellcheck="false" autocomplete="off" placeholder="ex.: spawn charmander 5"><button class="tab tab-on" data-cmd="conSend" style="height:30px;padding:0 10px;font-size:12px">ENVIAR</button></div>
         </div>` : '';
+    // linhas agrupadas por assunto; título de seção em cima de cada grupo
+    const row = (title, desc, ctl = '') => `<div class="setrow"><span class="t"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</span>${ctl}</div>`;
+    const sec = (title, rows) => `<div class="sethead ss">${title}</div>${rows.filter(Boolean).join('')}`;
+    const st = state.stats;
     return `<div class="inset scroll" style="flex:1;min-height:0">
-        <div class="setrow"><span class="t"><b>Captura</b><small>Quando lançar cápsulas sozinho (AUTO na faixa)</small></span><select id="catchMode">${Object.entries(G.CATCH_MODES).map(([id, l]) => opt(id, l, s.catchMode)).join('')}</select></div>
-        <div class="setrow"><span class="t"><b>Luta</b><small>Automática ou por turnos (botão AUTO/TURNO na faixa)</small></span><select id="battleMode">${Object.entries(G.BATTLE_MODES).map(([id, l]) => opt(id, l, s.battleMode || 'auto')).join('')}</select></div>
-        <div class="setrow"><span class="t"><b>Comprar cápsulas sozinho</b><small>Compra 5 quando acabam</small></span>${tg('autoBuy', s.autoBuy)}</div>
-        <div class="setrow"><span class="t"><b>Aprender golpes sozinho</b><small>Troca o mais fraco por um melhor</small></span>${tg('autoMoves', s.autoMoves !== false)}</div>
-        <div class="setrow"><span class="t"><b>Som</b><small>Grito dos bichos na Dex</small></span>${tg('mute', !store.get('taskmon-mute', false))}</div>
-        ${stripCfg ? `<div class="setrow"><span class="t"><b>Tamanho da faixa</b><small>Pixels da tela por pixel de arte (Ctrl + roda do mouse na faixa também muda)</small></span><select id="stripSize">${stripCfg.sizes.map((z) => opt(String(z.n), `${z.name} (${z.n * 100} px)`, String(stripCfg.pixelN))).join('')}</select></div>` : ''}
-        <div class="setrow"><span class="t"><b>Equipe toda na faixa</b><small>Desligado: só o líder anda</small></span>${tg('showTeam', s.showTeam !== false)}</div>
-        <div class="setrow"><span class="t"><b>Faixa recolhida</b><small>Só a barrinha com o líder</small></span>${tg('collapse', s.collapsed)}</div>
-        <div class="setrow"><span class="t"><b>Efeitos de batalha</b><small>Animação do tipo do golpe em cima de quem leva</small></span>${tg('battleFx', s.battleFx !== false)}</div>
-        <div class="setrow"><span class="t"><b>Evoluir sozinho</b><small>Desligado: fica na forma atual com ▲ e você evolui no STATUS</small></span>${tg('autoEvolve', s.autoEvolve !== false)}</div>
-        <div class="setrow"><span class="t"><b>Modo debug</b><small>Doce Raro e Pedra Coringa infinitos na mochila${s.debug ? '' : ', multiplicador de XP'}</small></span>${tg('debug', s.debug)}</div>
-        ${s.debug && stripCfg ? `<div class="setrow"><span class="t"><b>Diagnóstico do mouse</b><small>Mostra na faixa onde o mouse está e o que ela recebe</small></span>${tg('debugMouse', stripCfg.debugMouse)}</div>` : ''}
-        ${s.debug ? `<div class="setrow"><span class="t"><b>XP ganho (debug)</b><small>Multiplica a experiência das batalhas</small></span><select id="xpMult">${[1, 2, 5, 10, 100].map((m) => opt(String(m), `${m}×`, String(s.xpMult))).join('')}</select></div>` : ''}
-        ${consoleBox}
-        <div class="setrow"><span class="t"><b>Sprites e tiles</b><small>${A.list().length} arquivo(s) customizado(s)</small></span><button class="pk sm" data-cmd="openSprites">PASTA</button><button class="pk sm" data-cmd="reloadSprites">RECARREGAR</button></div>
-        <div class="setrow"><span class="t"><b>Estatísticas</b><small>${state.stats.wins} vitórias · ${state.stats.battles} batalhas · ${state.stats.caught} capturas${state.stats.hatched ? ` · ${state.stats.hatched} ovos` : ''}</small></span></div>
-        <div class="setrow"><span class="t"><b>Recomeçar</b><small>Apaga todo o progresso</small></span><button class="pk sm red" data-cmd="reset">RECOMEÇAR</button></div>
-      </div>
-      <span class="muted" style="font-size:13px;flex-shrink:0">Bandeja (perto do relógio): mover a faixa, largura, tamanho e monitor.</span>`;
+        ${sec('LUTA', [
+          row('Modo de luta', 'Contra líderes é sempre por turnos', `<select id="battleMode">${Object.entries(G.BATTLE_MODES).map(([id, l]) => opt(id, l, s.battleMode || 'auto')).join('')}</select>`),
+          row('Efeitos de batalha', 'Animação do tipo do golpe em cima de quem leva', tg('battleFx', s.battleFx !== false)),
+        ])}
+        ${sec('CAPTURA', [
+          row('Captura automática', 'Quem a faixa captura sozinha (AUTO)', `<select id="catchMode">${Object.entries(G.CATCH_MODES).map(([id, l]) => opt(id, l, s.catchMode)).join('')}</select>`),
+          row('Comprar cápsulas sozinho', 'Compra 5 quando acabam', tg('autoBuy', s.autoBuy)),
+        ])}
+        ${sec('EQUIPE', [
+          row('Aprender golpes sozinho', 'Troca o mais fraco por um melhor', tg('autoMoves', s.autoMoves !== false)),
+          row('Evoluir sozinho', 'Desligado: fica na forma atual com ▲ e você evolui no STATUS', tg('autoEvolve', s.autoEvolve !== false)),
+        ])}
+        ${sec('FAIXA', [
+          stripCfg && row('Tamanho', 'Pixels da tela por pixel de arte (Ctrl + roda do mouse na faixa também muda)', `<select id="stripSize">${stripCfg.sizes.map((z) => opt(String(z.n), `${z.name} (${z.n * 100} px)`, String(stripCfg.pixelN))).join('')}</select>`),
+          row('Equipe toda na faixa', 'Desligado: só o líder anda', tg('showTeam', s.showTeam !== false)),
+          row('Mover e largura', 'Arraste a faixa pelo chão pra mover; pela borda aberta (longe do card) pra mudar a largura'),
+        ])}
+        ${sec('SPRITES', [
+          row('Sprites e tiles', `${A.list().length} arquivo(s) customizado(s)`, '<button class="pk sm" data-cmd="openSprites">PASTA</button><button class="pk sm" data-cmd="reloadSprites">RECARREGAR</button>'),
+        ])}
+        ${sec('PROGRESSO', [
+          row('Estatísticas', `${st.wins} vitórias · ${st.battles} batalhas · ${st.caught} capturas${st.hatched ? ` · ${st.hatched} ovos` : ''}`),
+          row('Recomeçar', 'Apaga todo o progresso', '<button class="pk sm red" data-cmd="reset">RECOMEÇAR</button>'),
+        ])}
+        ${sec('DEBUG', [
+          row('Modo debug', `Doce Raro e Pedra Coringa infinitos na mochila${s.debug ? '' : ', multiplicador de XP, diagnóstico do mouse e console de testes'}`, tg('debug', s.debug)),
+          s.debug && row('XP ganho', 'Multiplica a experiência das batalhas', `<select id="xpMult">${[1, 2, 5, 10, 100].map((m) => opt(String(m), `${m}×`, String(s.xpMult))).join('')}</select>`),
+          s.debug && stripCfg && row('Diagnóstico do mouse', 'Mostra na faixa onde o mouse está e o que ela recebe', tg('debugMouse', stripCfg.debugMouse)),
+          consoleBox,
+        ])}
+      </div>`;
   }
 
   // ---------- barra de cima ----------
@@ -1379,7 +1395,6 @@
         else if (opts.length) openModal({ kind: 'evoPick', uid: c.uid, options: opts, force: true });
         break;
       }
-      case 'collapse': send({ type: 'stripUi', collapsed: !state.settings.collapsed }); break;
       case 'showTeam': send({ type: 'stripUi', showTeam: state.settings.showTeam === false }); break;
       case 'debugMouse': if (bridge.setDebugMouse && stripCfg) bridge.setDebugMouse(!stripCfg.debugMouse); break;
       case 'openSprites': bridge.openSpritesFolder(); break;

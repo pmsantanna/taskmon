@@ -131,7 +131,8 @@ No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na 
 - **Golpes**: cada criatura tem até 4, aprendidos por nível ou por MT. No STATUS, **TROCAR** escolhe os
   ativos; clique num golpe pra ver a descrição e clique de novo pra abrir os detalhes.
 - **Creche e ovos**: deixe um casal na **Creche** (ovo na EQUIPE); o ovo choca levado na equipe, com o tempo.
-- **Ajustes**: engrenagem no topo da EQUIPE.
+- **Ajustes**: engrenagem no topo da EQUIPE. Agrupados em LUTA, CAPTURA, EQUIPE, FAIXA, SPRITES, PROGRESSO e
+  DEBUG. O som fica no botão da barra de cima dos painéis e recolher a faixa, no botão dela.
 - **MTs**: aba MTs da Loja. Compre ou ache as exclusivas em batalha e ensine pra quem for compatível.
 - **Espécies** ficam todas em [`shared/species.js`](shared/species.js): nome, tipos, atributos, captura,
   ovos, evoluções, golpes por nível e ficha da Dex, com os campos explicados no topo do arquivo. A ordem
