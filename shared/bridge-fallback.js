@@ -91,6 +91,11 @@
     onResizeEnd: (cb) => { (listeners.resizeEnd = listeners.resizeEnd || []).push(cb); },
     stripScale: () => {},
     stripWidth: () => {},
+    // no navegador o tamanho é o da aba: os Ajustes mostram, mas não muda nada
+    getStripConfig: () => Promise.resolve({ pixelN: 2, sizes: [1, 2, 3, 4].map((n, i) => ({ n, name: ['Pequeno', 'Médio', 'Grande', 'Enorme'][i] })), debugMouse: false }),
+    onStripConfig: () => {},
+    setStripSize: () => {},
+    setDebugMouse: () => {},
     // ?mirror=1 na URL testa a faixa espelhada (lado direito da tela)
     onSide: (cb) => setTimeout(() => cb(new URLSearchParams(location.search).get('mirror') === '1'), 0),
     loadAssets,

@@ -965,11 +965,13 @@
         <div class="setrow"><span class="t"><b>Comprar cápsulas sozinho</b><small>Compra 5 quando acabam</small></span>${tg('autoBuy', s.autoBuy)}</div>
         <div class="setrow"><span class="t"><b>Aprender golpes sozinho</b><small>Troca o mais fraco por um melhor</small></span>${tg('autoMoves', s.autoMoves !== false)}</div>
         <div class="setrow"><span class="t"><b>Som</b><small>Grito dos bichos na Dex</small></span>${tg('mute', !store.get('taskmon-mute', false))}</div>
+        ${stripCfg ? `<div class="setrow"><span class="t"><b>Tamanho da faixa</b><small>Pixels da tela por pixel de arte (Ctrl + roda do mouse na faixa também muda)</small></span><select id="stripSize">${stripCfg.sizes.map((z) => opt(String(z.n), `${z.name} (${z.n * 100} px)`, String(stripCfg.pixelN))).join('')}</select></div>` : ''}
         <div class="setrow"><span class="t"><b>Equipe toda na faixa</b><small>Desligado: só o líder anda</small></span>${tg('showTeam', s.showTeam !== false)}</div>
         <div class="setrow"><span class="t"><b>Faixa recolhida</b><small>Só a barrinha com o líder</small></span>${tg('collapse', s.collapsed)}</div>
         <div class="setrow"><span class="t"><b>Efeitos de batalha</b><small>Animação do tipo do golpe em cima de quem leva</small></span>${tg('battleFx', s.battleFx !== false)}</div>
         <div class="setrow"><span class="t"><b>Evoluir sozinho</b><small>Desligado: fica na forma atual com ▲ e você evolui no STATUS</small></span>${tg('autoEvolve', s.autoEvolve !== false)}</div>
         <div class="setrow"><span class="t"><b>Modo debug</b><small>Doce Raro e Pedra Coringa infinitos na mochila${s.debug ? '' : ', multiplicador de XP'}</small></span>${tg('debug', s.debug)}</div>
+        ${s.debug && stripCfg ? `<div class="setrow"><span class="t"><b>Diagnóstico do mouse</b><small>Mostra na faixa onde o mouse está e o que ela recebe</small></span>${tg('debugMouse', stripCfg.debugMouse)}</div>` : ''}
         ${s.debug ? `<div class="setrow"><span class="t"><b>XP ganho (debug)</b><small>Multiplica a experiência das batalhas</small></span><select id="xpMult">${[1, 2, 5, 10, 100].map((m) => opt(String(m), `${m}×`, String(s.xpMult))).join('')}</select></div>` : ''}
         ${consoleBox}
         <div class="setrow"><span class="t"><b>Sprites e tiles</b><small>${A.list().length} arquivo(s) customizado(s)</small></span><button class="pk sm" data-cmd="openSprites">PASTA</button><button class="pk sm" data-cmd="reloadSprites">RECARREGAR</button></div>
@@ -1148,11 +1150,14 @@
     if (cm) cm.addEventListener('change', (e) => send({ type: 'catchMode', value: e.target.value }));
     const bm = $('battleMode');
     if (bm) bm.addEventListener('change', (e) => send({ type: 'battleMode', value: e.target.value }));
+    const ss = $('stripSize');
+    if (ss) ss.addEventListener('change', (e) => bridge.setStripSize && bridge.setStripSize(Number(e.target.value)));
     const xm = $('xpMult');
     if (xm) xm.addEventListener('change', (e) => send({ type: 'evoSettings', xpMult: Number(e.target.value) }));
   }
 
   let drawnOnce = false;
+  let stripCfg = null; // { pixelN, sizes, debugMouse } da janela da faixa (Ajustes)
   let drag = null; // arrastando um bicho (EQUIPE/BAÚ): { from, uid, el }
   function onState(s) {
     state = s;
@@ -1376,6 +1381,7 @@
       }
       case 'collapse': send({ type: 'stripUi', collapsed: !state.settings.collapsed }); break;
       case 'showTeam': send({ type: 'stripUi', showTeam: state.settings.showTeam === false }); break;
+      case 'debugMouse': if (bridge.setDebugMouse && stripCfg) bridge.setDebugMouse(!stripCfg.debugMouse); break;
       case 'openSprites': bridge.openSpritesFolder(); break;
       case 'reloadSprites': bridge.reloadAssets(); break;
       case 'reset': if (confirm('Apagar todo o progresso e começar de novo?')) send({ type: 'reset' }); break;
@@ -1519,6 +1525,10 @@
   header();
   A.onChange(rerender);
   await A.load();
+  // tamanho da faixa e diagnóstico do mouse vêm do main (a config da janela); muda também pelo Ctrl + roda
+  const gotStripCfg = (c) => { stripCfg = c; lastKey = ''; if (state) rerender(); };
+  if (bridge.getStripConfig) bridge.getStripConfig().then(gotStripCfg).catch(() => {});
+  if (bridge.onStripConfig) bridge.onStripConfig(gotStripCfg);
   bridge.onState(onState);
   bridge.requestState();
 })();

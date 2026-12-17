@@ -29,6 +29,11 @@ contextBridge.exposeInMainWorld('bridge', {
   onResizeEnd: (cb) => ipcRenderer.on('strip:resizeEnd', (_e, r) => cb(r)),
   stripScale: (dir) => ipcRenderer.send('strip:scale', dir),
   stripWidth: (w) => ipcRenderer.send('strip:width', w),
+  // Ajustes: tamanho da faixa e diagnóstico do mouse (config da janela, no main)
+  getStripConfig: () => ipcRenderer.invoke('strip:config'),
+  onStripConfig: (cb) => ipcRenderer.on('strip:config', (_e, c) => cb(c)),
+  setStripSize: (n) => ipcRenderer.send('strip:size', n),
+  setDebugMouse: (on) => ipcRenderer.send('strip:debugMouse', on),
   onSide: (cb) => ipcRenderer.on('strip:side', (_e, mirror) => cb(mirror)),
   // sprites customizados
   loadAssets: () => ipcRenderer.invoke('assets:load'),

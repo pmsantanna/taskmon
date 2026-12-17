@@ -123,8 +123,10 @@ No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na 
   passando do meio, vão pra direita e a faixa fica presa na borda direita (quando cresce, cresce pra
   esquerda). Os bichos andam da borda pro meio da tela: a fila começa colada no card e o selvagem
   chega pelo lado aberto. PNG de criatura vale como desenhado olhando pra **esquerda**; só os que olham pra direita precisam de `"facing": "right"` no `sprites.json`.
-- **Ícone na bandeja** (perto do relógio): mover a faixa pra esquerda/direita, largura, tamanho
-  (Pequeno a Enorme), voltar pra posição padrão, monitor, abrir/recarregar a pasta de sprites, iniciar com o Windows e sair.
+- **Ícone na bandeja** (perto do relógio): só o essencial: abrir os painéis, voltar a faixa pra posição padrão,
+  escolher o monitor (com mais de um), iniciar com o Windows e sair. Mover e mudar a largura se faz arrastando a
+  faixa; o **tamanho** (Pequeno a Enorme), a equipe toda na faixa e a pasta de sprites ficam nos **Ajustes**
+  (o diagnóstico do mouse também, dentro do modo debug).
 - Fechou o app? Ao abrir de novo você ganha o progresso do tempo fora (até 8 h).
 - **Golpes**: cada criatura tem até 4, aprendidos por nível ou por MT. No STATUS, **TROCAR** escolhe os
   ativos; clique num golpe pra ver a descrição e clique de novo pra abrir os detalhes.
@@ -423,12 +425,12 @@ Naturezas e itens ficam em `shared/items.js`.
 
 Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout B).
 
-- **Faixa B2**: um overlay transparente de 760×200 em px do design (largura na bandeja), encostado na
+- **Faixa B2**: um overlay transparente de 760×200 em px do design (largura pela borda aberta), encostado na
   barra de tarefas até você arrastar pra outro lugar. Tudo é desenhado no grid de pixel de arte
   (1 pixel de arte = 2 px do design) e a janela tem altura múltipla de 100 px físicos, então nada
   fica "tremido". Só aparecem o chão (de ponta a ponta, vista lateral com grama na frente dos pés,
   paleta por zona com luz amarelada e sombra azulada) com arbustos rolando, sombra embaixo de cada bicho, a **equipe inteira
-  andando em fila** (ou só o líder: Ajustes ou bandeja) com etiquetas espelhadas no líder e no selvagem (nome, NV, HP, EXP do líder e os selos de tipo em inglês, no estilo dos portáteis antigos), os botões **Recolher**, **Painéis**
+  andando em fila** (ou só o líder: Ajustes) com etiquetas espelhadas no líder e no selvagem (nome, NV, HP, EXP do líder e os selos de tipo em inglês, no estilo dos portáteis antigos), os botões **Recolher**, **Painéis**
   e **Mochila** e o card da direita; fora deles o clique passa pra área de trabalho.
   - Balões em cima dos bichos: "!" no encontro, o nome do golpe, "· · ·" na cápsula, PEGOU!, +EXP,
     ESCAPOU!, FUGIU!. Na luta aparece a etiqueta de HP do selvagem e os números de dano.
@@ -494,7 +496,7 @@ Feita a partir do design do Claude Design ("Taskmon · interface retrô", Layout
 
 ## Sprites e tiles customizados
 
-Coloque PNGs em `%APPDATA%\taskmon\sprites\` (bandeja → **Abrir pasta de sprites**) ou em
+Coloque PNGs em `%APPDATA%\taskmon\sprites\` (Ajustes → Sprites e tiles → **PASTA**) ou em
 `assets/sprites/` do projeto. Eles substituem a pixel art na hora, sem reiniciar:
 
 | Arquivo | Uso |

@@ -218,6 +218,12 @@ function setPixelN(n) {
   config.pixelN = Math.max(1, Math.min(4, n));
   saveConfig();
   placeStrip({ force: true });
+  broadcastStripConfig();
+}
+// Config da janela da faixa que os Ajustes do painel mostram e mudam (tamanho, diagnóstico do mouse)
+const stripConfig = () => ({ pixelN: pixelN(), sizes: SIZES.map(([n, name]) => ({ n, name })), debugMouse: !!config.debugMouse });
+function broadcastStripConfig() {
+  for (const w of panelWindows()) if (alive(w)) w.webContents.send('strip:config', stripConfig());
 }
 const stepScale = (dir) => setPixelN(pixelN() + (dir > 0 ? 1 : -1));
 
@@ -653,41 +659,14 @@ function watchUserSprites() {
 }
 
 // ---------- Bandeja ----------
-function moveBy(dx) {
-  config.offsetX = Math.max(0, config.offsetX + dx);
-  config.offsetR = Math.max(0, (config.offsetR || 0) - dx);
-  saveConfig();
-  placeStrip();
-}
-
 function buildTrayMenu() {
   const displays = screen.getAllDisplays();
   const current = targetDisplay().id;
+  // Só o essencial: o resto (tamanho, equipe, sprites, diagnóstico) fica nos Ajustes do painel, e mover e
+  // mudar a largura se faz arrastando a própria faixa.
   return Menu.buildFromTemplate([
     { label: 'Abrir painéis', click: () => showPanel() },
     { type: 'separator' },
-    { label: '← Mover para a esquerda', click: () => moveBy(-60) },
-    { label: '→ Mover para a direita', click: () => moveBy(60) },
-    {
-      label: 'Largura',
-      submenu: [560, 680, 760, 900, 1100].map((w) => ({
-        label: `${w}px`, type: 'radio', checked: config.width === w,
-        click: () => { config.width = w; saveConfig(); placeStrip({ force: true }); },
-      })),
-    },
-    {
-      label: 'Tamanho',
-      submenu: SIZES.map(([n, name]) => ({
-        label: `${name} (${n * 100} px)`, type: 'radio', checked: pixelN() === n,
-        click: () => setPixelN(n),
-      })),
-    },
-    {
-      label: 'Mostrar a equipe toda',
-      type: 'checkbox',
-      checked: !lastState || !lastState.settings || lastState.settings.showTeam !== false,
-      click: (item) => { if (alive(strip)) strip.webContents.send('cmd', { type: 'stripUi', showTeam: item.checked }); },
-    },
     {
       label: 'Voltar pra posição padrão',
       click: () => { config.offsetX = DEFAULT_CONFIG.offsetX; config.offsetY = 0; config.anchor = 'left'; config.displayId = null; saveConfig(); placeStrip({ force: true }); },
@@ -701,19 +680,6 @@ function buildTrayMenu() {
         click: () => { config.displayId = d.id; saveConfig(); placeStrip({ force: true }); },
       })),
     },
-    { type: 'separator' },
-    {
-      label: 'Diagnóstico do mouse',
-      type: 'checkbox',
-      checked: !!config.debugMouse,
-      click: (item) => {
-        config.debugMouse = item.checked;
-        saveConfig();
-        if (alive(strip)) strip.webContents.send('strip:debug', { on: item.checked });
-      },
-    },
-    { label: 'Abrir pasta de sprites', click: () => shell.openPath(ensureUserSprites()) },
-    { label: 'Recarregar sprites', click: broadcastAssetsChanged },
     {
       label: 'Iniciar com o Windows',
       type: 'checkbox',
@@ -748,6 +714,14 @@ ipcMain.on('panel:open', (_e, section) => showPanel(section));
 ipcMain.on('strip:dragStart', dragStart);
 ipcMain.on('strip:dragEnd', dragEnd);
 ipcMain.on('strip:resizeStart', resizeStart);
+ipcMain.handle('strip:config', () => stripConfig());
+ipcMain.on('strip:size', (_e, n) => setPixelN(Math.round(Number(n)) || pixelN()));
+ipcMain.on('strip:debugMouse', (_e, on) => {
+  config.debugMouse = !!on;
+  saveConfig();
+  if (alive(strip)) strip.webContents.send('strip:debug', { on: config.debugMouse });
+  broadcastStripConfig();
+});
 ipcMain.on('strip:resizeEnd', resizeEnd);
 ipcMain.on('strip:scale', (_e, dir) => stepScale(dir));
 ipcMain.on('strip:width', (_e, w) => {
