@@ -110,8 +110,8 @@ No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na 
   Legends: Arceus, soltar dá itens de esforço (30% por bicho) e algumas moedas.
 - O cursor não muda em cima da faixa; só em cima do selvagem que dá pra capturar ele vira a cápsula, e na
   borda aberta (longe do card) vira ↔.
-- **Largura**: a faixa é o mapa desenrolado; na borda aberta fica o **rolo** (roxo com tampas douradas, como o
-  Town Map do FireRed). Arraste o rolo pra alargar ou estreitar (ele clareia com o mouse em cima e gira enquanto arrasta);
+- **Largura**: arraste a borda aberta da faixa (longe do card) pra alargar ou estreitar; com o mouse em cima
+  aparece uma abinha com ◂▸, no estilo dos botões da faixa;
   a borda do card fica parada e a largura fica salva (nunca menos que o necessário pra equipe caber). A cena
   se centraliza na largura: a fila, o líder e o selvagem (com o espaço do treinador, ou do menu de golpes na
   luta por turnos) ficam no meio do espaço entre o card e a borda.
