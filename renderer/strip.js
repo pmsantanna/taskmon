@@ -2387,16 +2387,43 @@
   }
 
   // avanço no ataque: o líder vai 20 px pra frente, o selvagem 16 px pra trás (pro lado do líder)
-  // ---------- Alça de largura ----------
-  // Na borda aberta: três tracinhos verticais que aparecem com o mouse em cima (ou arrastando).
+  // ---------- Alça de largura: o rolo do mapa ----------
+  // A faixa é o mapa desenrolado (como o Town Map do FireRed): na borda aberta fica o rolo, um tubo roxo
+  // com tampas e pinos dourados e a beirada do papel saindo dele. Mouse em cima: clareia; arrastando, as
+  // listras giram como se o rolo estivesse enrolando/desenrolando. Pixel art em 2 unidades por pixel.
+  const ROLL_W = 24; // largura do rolo (e da área de pegar), em unidades do design
+  const ROLL = {
+    out: '#20182e', dark: '#3a2c74', mid: '#5846ac', light: '#8674dc', hl: '#beb2f6',
+    gold: '#d8a828', goldHi: '#f8e070', goldLo: '#9a7016', goldOut: '#4e3a0e',
+    paper: '#efdfb6', paperLo: '#c4aa7c',
+  };
   function drawGrip() {
-    if (!sim.gripHover && !resizing) return;
-    const x = groundW - 8, y0 = FEET - 52;
+    if (!state.starterChosen) return;
+    const P = 2, on = sim.gripHover || resizing;
+    const x0 = groundW - ROLL_W, top = snap(FEET - 74), bot = 168;
+    const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x0 + x * P, y, w * P, h); };
     ctx.save();
-    ctx.fillStyle = 'rgba(10,12,14,0.55)';
-    ctx.fillRect(x - 4, y0 - 4, 12, 64);
-    ctx.fillStyle = '#e0a040';
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 7; j++) ctx.fillRect(x - 2 + i * 4, y0 + j * 8, 2, 4);
+    // beirada do papel (o mapa entrando no rolo) e a sombra dele
+    px(0, top + 8, 1, bot - top - 16, ROLL.paper);
+    px(1, top + 8, 1, bot - top - 16, ROLL.paperLo);
+    // tubo: colunas de sombreado (contorno, escuro, médio, claro, brilho...)
+    const cols = [ROLL.out, ROLL.dark, ROLL.mid, ROLL.light, on ? '#e6e0ff' : ROLL.hl, ROLL.light, ROLL.mid, ROLL.dark, ROLL.out];
+    cols.forEach((c, i) => px(2 + i, top + 6, 1, bot - top - 12, c));
+    // listras do papel enrolado: giram enquanto arrasta
+    const phase = resizing ? Math.floor(sim.anim * 24) % 6 : 0;
+    ctx.globalAlpha = 0.35;
+    for (let y = top + 8 + phase * P; y < bot - 8; y += 12) px(3, y, 7, 2, ROLL.out);
+    ctx.globalAlpha = 1;
+    // tampas douradas (em cima e embaixo) e os pinos
+    for (const [cy, knobY] of [[top + 2, top - 2], [bot - 8, bot - 2]]) {
+      px(4, knobY, 5, 4, ROLL.goldOut);
+      px(5, knobY + (knobY < cy ? 0 : 0), 3, 2, on ? ROLL.goldHi : ROLL.gold);
+      px(1, cy, 11, 6, ROLL.goldOut);
+      px(2, cy + 1 * 1, 9, 4, ROLL.gold);
+      px(2, cy + 1, 9, 1, ROLL.goldHi);
+      px(3, cy + 4, 7, 1, ROLL.goldLo);
+      if (on) px(5, cy + 1, 2, 1, '#fffbe0');
+    }
     ctx.restore();
   }
 
@@ -3173,7 +3200,7 @@
     if (sceneFlip) fx = axis - fx;
     if (fx < 0 || fx > groundW) return null;
     // alça de largura: a borda aberta da faixa (do chão pra cima, na altura da cena)
-    if (fx >= groundW - 12 && fy >= GROUND_Y - 70) return 'resize';
+    if (fx >= groundW - ROLL_W && fy >= FEET - 78) return 'resize';
     if (fy >= FEET - BOX_H - 14 && fy <= FEET + 4) { // bicho + barrinhas em cima dele
       if (fx >= leadX + 8 && fx <= leadX + BOX - 8) return 'lead';
       if (sim.wild && !sim.gym && ['fight', 'down'].includes(sim.phase) && fx >= sim.wildX + 6 && fx <= sim.wildX + BOX - 6) return 'wild';
