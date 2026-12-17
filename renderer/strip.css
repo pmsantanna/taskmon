@@ -14,11 +14,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .capico { display: inline-flex; }
 
 .st { font-size: 8px; color: #0a0c0e; padding: 1px 3px; line-height: 1; }
-.lbl8 { font-size: 8px; color: #8a8f86; line-height: 1; }
-.bar6 { height: 6px; box-sizing: border-box; border: 1px solid #0a0c0e; background: #2a3036; }
 .bar4 { height: 4px; background: #2a3036; }
-.bar6 > i, .bar4 > i, .bar5 > i { display: block; height: 100%; }
-.stack { display: flex; flex-direction: column; gap: 3px; }
+.bar4 > i { display: block; height: 100%; }
 
 /* botões da direita (recolher, painéis, mochila) */
 #tools { position: absolute; right: 4px; top: 20px; display: flex; gap: 4px; }
@@ -90,7 +87,6 @@ dl.today dt { font-size: 9px; color: #a8b0a8; } dl.today dd { margin: 0; font-si
   background: linear-gradient(var(--l) 0 50%, var(--b) 50% 100%); box-shadow: inset 0 0 0 1px var(--d); text-shadow: 1px 1px 0 var(--d);
   clip-path: polygon(1px 0, calc(100% - 1px) 0, 100% 1px, 100% calc(100% - 1px), calc(100% - 1px) 100%, 1px 100%, 0 calc(100% - 1px), 0 1px);
 }
-.bar5 { height: 5px; box-sizing: border-box; border: 1px solid #0a0c0e; background: #12161a; }
 
 /* pergunta de captura */
 #prompt {

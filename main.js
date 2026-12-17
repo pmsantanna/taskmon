@@ -368,7 +368,6 @@ const mouseButton = (() => {
 })();
 
 let cursorInside = false;
-let stripGrabbing = false; // a faixa está aceitando clique (mouse em cima de algo clicável)
 let wasDown = false;
 let lastPress = null;
 function trackCursor() {
@@ -708,7 +707,6 @@ ipcMain.on('save:write', (_e, data) => {
 ipcMain.on('strip:clickthrough', (_e, ignore) => {
   if (!alive(strip)) return;
   strip.setIgnoreMouseEvents(ignore, { forward: true });
-  stripGrabbing = !ignore;
 });
 ipcMain.on('panel:open', (_e, section) => showPanel(section));
 ipcMain.on('strip:dragStart', dragStart);

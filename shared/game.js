@@ -5777,8 +5777,6 @@
     Math.round(
       (STAT_KEYS.reduce((t, k) => t + (c.ivs?.[k] || 0), 0) / (31 * 6)) * 100,
     );
-  const perfectIvs = (c) =>
-    STAT_KEYS.filter((k) => (c.ivs?.[k] || 0) >= 31).length;
 
   /**
    * Filtro da caixa. f = { species, nature, natureNot, maxIv, minIv, shiny: 'any'|'only'|'no', gender }
@@ -5981,7 +5979,6 @@
     wantsCatch,
     autoBuyCapsules,
     ivPercent,
-    perfectIvs,
     matchesFilter,
     releaseCreatures,
     toggleLock,

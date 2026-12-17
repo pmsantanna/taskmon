@@ -14,9 +14,9 @@
   const ctx = canvas.getContext('2d');
 
   // ---------- Layout ----------
-  // Faixa B2: tudo em px do design (800×200), ampliado por k = altura da janela / 200.
-  // O "campo" (chão + bichos) começa em x=196 (depois da ficha do líder) e vai até o card da direita.
-  const FX = 0;            // início do campo (a ficha do líder saiu; o chão vai de ponta a ponta)
+  // Faixa B2: tudo em px do design (largura da janela × 200), ampliado por k = altura da janela / 200.
+  // O chão vai de ponta a ponta; o card fica por cima dele num dos lados.
+  const FX = 0;            // início do campo (o chão começa na borda)
   const FEET = 148;        // linha dos pés (bottom: 52 no design)
   const BOX = 64;          // caixa de cada bicho (64×48, sprite 12×12 em 4×)
   const BOX_H = 48;
@@ -84,10 +84,10 @@
     fieldW = Math.max(200, Math.round(DW - (state.settings.cardClosed ? 48 : 148)));
     const n = state.settings.showTeam === false ? 1 : state.team.length;
     // Contas "lógicas": o card fica na esquerda e os bichos andam pra direita, saindo da borda da
-    // tela pro meio. A fila começa colada no card (o último da fila do lado dele), o líder vai na
-    // frente e o selvagem 110 px adiante, chegando pelo lado aberto. Com o card na borda DIREITA da
-    // tela a cena é espelhada (aí eles andam pra esquerda). O card passa por cima do chão e
-    // abrir/fechar ele não mexe na cena.
+    // tela pro meio. A fila vai atrás do líder e o selvagem fica TAG_GAP adiante, chegando pelo lado
+    // aberto; o conjunto se centraliza na largura (ver abaixo). Com o card na borda DIREITA da tela a
+    // cena é espelhada (aí eles andam pra esquerda). O card passa por cima do chão e abrir/fechar ele
+    // não mexe na cena.
     const CARD = 148;
     sceneFlip = !mirror;                                // mirror = card à esquerda (vem do main)
     // etiquetas centralizadas em cima de cada um (até ~140 de largura): o líder sozinho se afasta um
