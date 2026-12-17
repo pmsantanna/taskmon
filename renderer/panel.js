@@ -147,6 +147,13 @@
       <button class="hb hb-x" data-cmd="close" title="Fechar" aria-label="Fechar ${title.toLowerCase()}">${svg('x', 14)}</button>`;
   }
 
+  /** Linha HABILIDADE da ficha (descrição no tooltip e embaixo, pequena). */
+  function abilityRow(c) {
+    const ab = G.abilityInfo(G.abilityOf(c));
+    if (!ab) return '';
+    return `<span class="ss" style="font-size:10px;color:#8a8f86">HABILIDADE</span><span style="font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(ab.desc)}${ab.en && ab.desc !== ab.en ? ` (${esc(ab.en)})` : ''}">${esc(ab.name)} <span class="muted" style="font-size:11px;font-weight:400;cursor:help">ⓘ</span></span>`;
+  }
+
   // ---------- STATUS ----------
   function viewStatus() {
     const c = current();
@@ -355,8 +362,8 @@
           <div style="display:flex;gap:6px;align-items:center">${typeBadges(c.species)}${statusTag(c.status)}<span class="grow"></span>${actions}</div>
           <div style="display:grid;grid-template-columns:82px minmax(0,1fr);row-gap:4px;align-items:baseline">
             <span class="ss" style="font-size:10px;color:#8a8f86">NATUREZA</span><span style="font-size:15px;font-weight:600">${esc(nat.name || '—')}${nat.up ? ` <span class="muted" style="font-size:12px">+${esc(G.STAT_LABEL[nat.up].slice(0, 3))} −${esc(G.STAT_LABEL[nat.down].slice(0, 3))}</span>` : ''}</span>
-            <span class="ss" style="font-size:10px;color:#8a8f86">GENES</span><span style="font-size:15px;font-weight:600">IV ${G.ivPercent(c)}%${c.locked ? ' · 🔒' : ''}</span>
-            <span class="ss" style="font-size:10px;color:#8a8f86">CARINHO</span><span style="font-size:13px;letter-spacing:1px;color:#e06a8a" title="${c.friendship ?? 70}/255 (evolui por carinho a partir de 220)">${'♥'.repeat(Math.round((c.friendship ?? 70) / 51))}<span style="color:#3a3a44">${'♥'.repeat(5 - Math.round((c.friendship ?? 70) / 51))}</span></span>
+            ${abilityRow(c)}
+            <span class="ss" style="font-size:10px;color:#8a8f86">GENES</span><span style="font-size:15px;font-weight:600">IV ${G.ivPercent(c)}%${c.locked ? ' · 🔒' : ''} <span style="font-size:12px;letter-spacing:1px;color:#e06a8a;margin-left:6px" title="Carinho ${c.friendship ?? 70}/255 (evolui por carinho a partir de 220)">${'♥'.repeat(Math.round((c.friendship ?? 70) / 51))}<span style="color:#3a3a44">${'♥'.repeat(5 - Math.round((c.friendship ?? 70) / 51))}</span></span></span>
           </div>
           <div class="held">
             <button class="ico${held ? '' : ' none'}" data-cmd="heldPick" data-uid="${c.uid}" title="Trocar item segurado">${held ? spr(c.held, { item: true, size: 32 }) : '<span class="ss muted" style="font-size:16px">+</span>'}</button>

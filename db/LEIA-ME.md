@@ -16,6 +16,7 @@ Extensões lidas: `.txt`, `.h`, `.c`, `.inc` e `.json`.
 | Encontros | JSON `{ "wild_encounter_groups": [ { "fields": [...], "encounters": [ { "map": "MAP_ROUTE1", "land_mons": {...} } ] } ] }` | Bichos selvagens de cada lugar, com chance e nível |
 | Itens | JSON `{ "items": [ { "english", "itemId", "price", "holdEffect", ... } ] }` | Remédios, pedras e itens de segurar |
 | Treinadores | `[TRAINER_X] = { .trainerClass = ..., .trainerName = _("NOME"), .party = ... sParty_X }` (o `trainers.h`) | Nome e classe de cada treinador e qual time é dele |
+| Habilidades | `gAbilityNames[...] = { [ABILITY_X] = _("NOME") }` e as descrições (o `abilities.h`, aqui `habilidades.h`) | Nome e descrição de cada habilidade; quem tem qual vem do `.abilities` das espécies |
 | Times de treinador | `static const struct ... sParty_X[] = { { .lvl = 12, .species = SPECIES_Y, .moves = {...} }, ... };` (o `trainer_parties.h`) | Espécies, níveis, IVs, item segurado e golpes de cada time |
 | Efeitos (opcional) | JSON `{ "ITEM_POTION": { "heal": 20 }, ... }` | Efeito de item escrito à mão (vence o da descrição) |
 

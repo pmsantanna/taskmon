@@ -139,7 +139,7 @@
   queuePendingEvolutions(); // evolução que ficou pendente (o jogo fechou antes da animação)
 
   const name = (c) => G.SPECIES[c.species].name + (c.shiny ? ' ✨' : '');
-  const nextEncounter = () => G.rand(Math.random, 5, 10);
+  const nextEncounter = () => G.rand(Math.random, 5, 10) / G.encounterMult(state); // Stench/Illuminate do líder
 
   // ---------- Mensagens ----------
   /** Mensagem na caixa de diálogo da faixa. opts: { sub, kind: 'info'|'success'|'alert' } */
@@ -398,6 +398,7 @@
         if (!next || next.uid === lead.uid) return;
         const forced = sim.choosing === 'faint';
         if (!forced && sim.bl && sim.bl.meanLooked) { toast(`${name(lead)} não consegue fugir do olhar!`); return; } // Mean Look
+        if (!forced && G.trappedBy(sim.bl, sim.bw)) { toast(`${name(lead)} está preso pela habilidade do oponente!`); return; } // Arena Trap...
         sim.choosing = null;
         switchIn(next, forced);
         break;
@@ -447,11 +448,13 @@
     sim.fought.add(lead.uid);
     log(forced ? `Vai, ${name(next)}!` : `${name(lead)}, volte! Vai, ${name(next)}!`);
     state.lead = next.uid;
+    if (G.switchOut(sim.bl)) log(`Natural Cure: ${name(lead)} se curou ao sair!`); // Natural Cure
     sim.bl = G.battler(next, 'lead', sim.field);
     sim.fought.add(next.uid);
     bubble('lead', `VAI, ${G.SPECIES[next.species].name.toUpperCase()}!`, { accent: '#e0a040', color: '#f2ecd8', life: 1.3 });
     sim.flash = 0.5;
     if (enterField(sim.bl)) { sim.queue = []; faint(); save(); return; } // caiu nas armadilhas
+    showEvents(G.entryAbilities(sim.bl, sim.bw)); // Intimidate, Trace
     if (forced) { sim.queue = []; sim.turnT = 0.6; }
     else wildOnlyRound();
     save();
@@ -717,6 +720,23 @@
           log(e.hazard === 'rocks' ? `Pedras pontudas cravaram em ${who}!` : `${who} se machucou nos espinhos!`);
           break;
         }
+        case 'ability': { // habilidade agiu: o nome sobe em cima do bicho
+          const ab = G.abilityInfo(e.ability), nm = ab ? ab.name : e.ability;
+          floater(nm.toUpperCase(), x, ty - 14, '#e8d8a0', 1.3, 10);
+          const msg = {
+            intimidate: `${nm} de ${who} assustou o oponente!`,
+            trace: `${who} copiou ${G.abilityInfo(e.copied)?.name || e.copied} com ${nm}!`,
+            volt_absorb: `${who} absorveu a eletricidade!`,
+            water_absorb: `${who} absorveu a água!`,
+            flash_fire: `${who} absorveu o fogo e ficou mais forte!`,
+            liquid_ooze: `${who} soltou um líquido tóxico!`,
+            damp: `${nm} de ${who} impediu a explosão!`,
+            synchronize: `${who} passou o status de volta!`,
+          }[e.ability];
+          log(e.blocked ? `${nm} de ${who} impediu a queda de ${G.STAT_LABEL[e.blocked]}!` : msg || `${nm} de ${who}!`);
+          break;
+        }
+        case 'cured': floater('CUROU', x, ty, '#8ac25a', 1.1, 11); log(`${who} se curou!`); break;
         case 'destinyBondSet': floater('LAÇO', x, ty, '#a070c0', 1.2, 11); sim.glow = { who: e.who, t: 0, color: '#a070c0' }; log(`${who} quer levar o oponente junto!`); break;
         case 'destinyBond': floater('LEVOU JUNTO!', posOf(e.by), ty, '#a070c0', 1.4, 12); log(`${who} levou ${nameSide(e.by)} junto!`); break;
         case 'counter': floater('DEVOLVEU!', x, ty, '#e0a040', 1.2, 11); log(`${who} devolveu o golpe em dobro!`); break;
@@ -822,6 +842,7 @@
     if (res.tm) toast(`Achou a ${res.tm.toUpperCase()}: ${G.MOVES[G.TMS[res.tm].move].name}! (exclusiva)`, 4.5);
     if (res.drop) toast(`O ${G.SPECIES[sim.wild.species].name} deixou cair: ${G.SHOP[res.drop].name}!`, 3);
     handleXpEvents(res.events, lead);
+    for (const p of G.pickupFinds(state)) toast(`${name(p.c)} achou ${(G.SHOP[p.item] || G.HELD[p.item]).name} (Pickup)!`, 3); // Pickup
     sim.defeated = true; // já ganhou XP; daqui pra frente é só a captura
     sim.catchTries = 0;
     log(`${name(sim.wild)} foi derrotado!`);
@@ -1109,6 +1130,12 @@
           sim.turnT = 0.4;
           setPhase('fight');
           if (enterField(sim.bw)) { sim.turnT = 0.9; win(); } // o próximo do treinador caiu nas armadilhas
+          else {
+            // habilidades de entrada: o líder só na luta nova (no desafio, quem entra é o do treinador)
+            const fresh = !sim.gym || sim.gym.idx === 0;
+            const ev = [...(fresh ? G.entryAbilities(sim.bl, sim.bw) : []), ...G.entryAbilities(sim.bw, sim.bl)];
+            if (ev.length) { showEvents(ev); sim.turnT = 1.1; }
+          }
         }
         break;
       }
@@ -2881,7 +2908,7 @@
           ? { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: true, tip: { title: 'CÁPSULA', stats: 'É DO LÍDER', desc: 'Não dá pra capturar o bicho de um treinador.' } }
           : { hit: 'bt:ball', icon: 'ball', label: 'CÁPSULA', off: !ball, tip: { title: 'CÁPSULA', stats: ball ? `${G.ballCount(state)} CÁPSULAS · CHANCE ~${chance}%` : 'SEM CÁPSULAS', desc: 'Joga uma cápsula. A chance sobe com o HP do alvo baixo.' } },
         { hit: 'bt:item', icon: 'bag', label: 'ITEM', tip: { title: 'ITEM', stats: meds.length ? meds.slice(0, 2).map(([id, it]) => `${it.name.toUpperCase()} ×${state.items[id]}`).join(' · ') : 'NADA QUE AJUDE AGORA', desc: 'Usa um remédio da mochila. Gasta o turno.' } },
-        { hit: 'bt:swap', icon: 'swap', label: 'TROCAR', off: !mates.length || !!(sim.bl && sim.bl.meanLooked), tip: { title: 'TROCAR', stats: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', desc: `Chama outro bicho. ${G.SPECIES[w.species].name} ataca quem entrar.` } },
+        { hit: 'bt:swap', icon: 'swap', label: 'TROCAR', off: !mates.length || !!(sim.bl && (sim.bl.meanLooked || G.trappedBy(sim.bl, sim.bw))), tip: { title: 'TROCAR', stats: mates.length ? `${mates.length} ${mates.length > 1 ? 'BICHOS' : 'BICHO'} NA RESERVA` : 'NINGUÉM DE PÉ NA RESERVA', desc: `Chama outro bicho. ${G.SPECIES[w.species].name} ataca quem entrar.` } },
         sim.gym
           ? { hit: 'bt:run', icon: 'run', label: 'DESISTIR', tip: { title: 'DESISTIR', stats: sim.gym.kind === 'league' ? 'A LIGA RECOMEÇA' : 'SEM INSÍGNIA', desc: 'Desiste do desafio. Dá pra tentar de novo depois.' } }
           : { hit: 'bt:run', icon: 'run', label: 'FUGIR', tip: { title: 'FUGIR', stats: `CHANCE ~${flee}% · SEM EXP`, desc: 'Sai da luta e volta a andar.' } },

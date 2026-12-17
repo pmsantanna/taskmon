@@ -778,6 +778,11 @@
           ? st.eggs.map((g) => (g === 'undiscovered' ? 'indefinido' : g))
           : d.egg || ['indefinido'],
       friendship: st && st.friendship != null ? st.friendship : 70, // carinho com que nasce/é capturado
+      // habilidades possíveis (do banco, ou abilities: ['blaze'] no species.js); cada bicho tem uma
+      abilities: (st && st.abilities && st.abilities.length
+        ? st.abilities
+        : d.abilities || []
+      ).map((a) => String(a).toLowerCase()),
       legendary: !!d.legendary,
       evolutions: (Array.isArray(d.evolutions) ? d.evolutions : []).filter(
         Boolean,
@@ -2204,6 +2209,7 @@
     if (!c.met)
       c.met = { how: 'antigo', zone: null, level: c.level, at: Date.now() }; // saves antigos
     if (c.steps === undefined) c.steps = 0;
+    if (c.abilitySlot === undefined) c.abilitySlot = randInt(rng, 0, 1); // qual das duas habilidades da espécie
     if (c.friendship === undefined)
       c.friendship = SPECIES[c.species]
         ? (SPECIES[c.species].friendship ?? 70)
@@ -2383,7 +2389,11 @@
   function hitChance(att, def, m) {
     if (att.lockOn > 0) return 1; // Lock-On / Mind Reader: o próximo golpe não erra
     if (m.acc == null) return 1;
+    const ab =
+      (abl(att) === 'compound_eyes' ? 1.3 : 1) *
+      (abl(att) === 'hustle' && m.cat === 'fisico' ? 0.8 : 1);
     return (
+      ab *
       (m.acc / 100) *
       accStageMult(clamp(att.stages.acc - def.stages.eva, -6, 6)) *
       (heldOf(att).accMult || 1) *
@@ -2429,6 +2439,171 @@
         what: 'heal',
         amount: h,
       });
+    }
+  }
+
+  // ---------- Habilidades (passivas) ----------
+  // Nome e descrição: db/habilidades.h (abilities.h do decomp). Quem tem qual: as espécies do banco
+  // (.abilities). Cada bicho tem uma (abilitySlot 0 ou 1, sorteada como a natureza; muda junto na evolução).
+  // Efeitos em batalha: veja ABILITY_FX. As de clima (Chlorophyll, Swift Swim, Sand Veil, Cloud Nine...)
+  // e as de duplas/interação que o jogo não tem ficam sem efeito.
+  const ABILITIES = DB.abilities || {};
+  const ABILITY_PT = {
+    stench: 'Selvagens aparecem menos (líder).',
+    illuminate: 'Selvagens aparecem mais (líder).',
+    pickup: 'Às vezes acha um item depois da luta (sem item segurado).',
+    run_away: 'Sempre consegue fugir de selvagens.',
+    intimidate: 'Ao entrar, baixa o Ataque do oponente.',
+    trace: 'Ao entrar, copia a habilidade do oponente.',
+    overgrow: 'Golpes de Planta 1,5× com 1/3 do HP ou menos.',
+    blaze: 'Golpes de Fogo 1,5× com 1/3 do HP ou menos.',
+    torrent: 'Golpes de Água 1,5× com 1/3 do HP ou menos.',
+    swarm: 'Golpes de Inseto 1,5× com 1/3 do HP ou menos.',
+    huge_power: 'Ataque dobrado.',
+    pure_power: 'Ataque dobrado.',
+    guts: 'Com status, Ataque 1,5× (a queimadura não corta).',
+    hustle: 'Ataque 1,5×, mas golpes físicos erram mais.',
+    marvel_scale: 'Com status, Defesa 1,5×.',
+    thick_fat: 'Leva metade do dano de Fogo e Gelo.',
+    battle_armor: 'Não leva crítico.',
+    shell_armor: 'Não leva crítico.',
+    levitate: 'Imune a golpes de Terra e às armadilhas do chão.',
+    flash_fire: 'Imune a Fogo; levando um golpe de Fogo, os seus ficam 1,5×.',
+    volt_absorb: 'Golpe Elétrico cura 1/4 do HP em vez de machucar.',
+    water_absorb: 'Golpe de Água cura 1/4 do HP em vez de machucar.',
+    sturdy: 'Imune a golpes de nocaute (Fissure, Horn Drill...).',
+    rock_head: 'Não sofre recuo dos próprios golpes.',
+    compound_eyes: 'Precisão 1,3×.',
+    keen_eye: 'A precisão não cai.',
+    hyper_cutter: 'O Ataque não cai.',
+    clear_body: 'Os atributos não caem por golpes do oponente.',
+    white_smoke: 'Os atributos não caem por golpes do oponente.',
+    inner_focus: 'Não recua.',
+    own_tempo: 'Não fica confuso.',
+    insomnia: 'Não dorme.',
+    vital_spirit: 'Não dorme.',
+    limber: 'Não fica paralisado.',
+    immunity: 'Não é envenenado.',
+    water_veil: 'Não é queimado.',
+    magma_armor: 'Não congela.',
+    static: 'Quem encosta (golpe físico) pode ficar paralisado (30%).',
+    poison_point: 'Quem encosta (golpe físico) pode ser envenenado (30%).',
+    flame_body: 'Quem encosta (golpe físico) pode ser queimado (30%).',
+    effect_spore: 'Quem encosta (golpe físico) pode dormir, paralisar ou envenenar (10%).',
+    rough_skin: 'Quem encosta (golpe físico) perde 1/16 do HP.',
+    synchronize: 'Passa de volta veneno, paralisia e queimadura.',
+    shield_dust: 'Imune aos efeitos extras dos golpes.',
+    serene_grace: 'Dobra a chance dos efeitos extras dos próprios golpes.',
+    liquid_ooze: 'Quem suga HP dele (Absorb, semente) se machuca.',
+    damp: 'Ninguém consegue usar Explosion/Self-Destruct.',
+    soundproof: 'Imune a golpes de som (Growl, Sing, Supersonic...).',
+    speed_boost: 'Velocidade sobe no fim de cada turno.',
+    shed_skin: '1/3 de chance de curar o status no fim do turno.',
+    natural_cure: 'Cura o status ao sair da luta.',
+    early_bird: 'Acorda duas vezes mais rápido.',
+    pressure: 'Os golpes do oponente gastam 2 PP.',
+    arena_trap: 'O oponente (que não voa) não consegue trocar nem fugir.',
+    shadow_tag: 'O oponente não consegue trocar nem fugir.',
+    magnet_pull: 'Oponente de Aço não consegue trocar nem fugir.',
+    cute_charm: 'Sem efeito aqui (não tem Atração).',
+    oblivious: 'Sem efeito aqui (não tem Atração).',
+    sticky_hold: 'Sem efeito aqui (ninguém rouba item).',
+    lightning_rod: 'Sem efeito aqui (só vale em duplas).',
+    chlorophyll: 'Sem efeito aqui (não tem clima).',
+    swift_swim: 'Sem efeito aqui (não tem clima).',
+    sand_veil: 'Sem efeito aqui (não tem clima).',
+    cloud_nine: 'Sem efeito aqui (não tem clima).',
+    air_lock: 'Sem efeito aqui (não tem clima).',
+    rain_dish: 'Sem efeito aqui (não tem clima).',
+    drizzle: 'Sem efeito aqui (não tem clima).',
+    drought: 'Sem efeito aqui (não tem clima).',
+    sand_stream: 'Sem efeito aqui (não tem clima).',
+  };
+  /** Habilidade de um bicho (id, ou null). Transformado: a do alvo; Trace: a copiada. */
+  function abilityOf(c) {
+    const list = (SPECIES[c.species] && SPECIES[c.species].abilities) || [];
+    if (!list.length) return null;
+    return list[(c.abilitySlot || 0) % list.length] || list[0];
+  }
+  const abl = (b) => (b && (b.traced || abilityOf(b.c))) || null;
+  /** { id, name, desc } da habilidade (pro painel). */
+  function abilityInfo(id) {
+    if (!id) return null;
+    const a = ABILITIES[id] || {};
+    return {
+      id,
+      name:
+        a.name ||
+        id
+          .split('_')
+          .map((w) => w[0].toUpperCase() + w.slice(1))
+          .join(' '),
+      desc: ABILITY_PT[id] || a.desc || '',
+      en: a.desc || '',
+    };
+  }
+  const SOUND_MOVES = new Set(['growl', 'roar', 'sing', 'supersonic', 'screech', 'snore', 'uproar', 'grass_whistle', 'perish_song', 'heal_bell', 'metal_sound', 'hyper_voice']);
+  const grounded = (b) =>
+    !typesOf(b.c).includes('voador') && abl(b) !== 'levitate';
+  /** O oponente (b) está preso pela habilidade de quem está do outro lado (trap)? */
+  function trappedBy(b, trap) {
+    const a = abl(trap);
+    if (!b || !trap || trap.c.hp <= 0 || abl(b) === 'run_away') return false;
+    if (a === 'shadow_tag') return true;
+    if (a === 'arena_trap') return grounded(b);
+    if (a === 'magnet_pull') return typesOf(b.c).includes('aco');
+    return false;
+  }
+  /** Habilidades de quem acabou de entrar (Intimidate, Trace). */
+  function entryAbilities(b, foe) {
+    const ev = [];
+    if (!b || !foe || b.c.hp <= 0 || foe.c.hp <= 0) return ev;
+    if (abl(b) === 'trace' && abl(foe) && abl(foe) !== 'trace') {
+      b.traced = abl(foe);
+      ev.push({ kind: 'ability', who: b.side, ability: 'trace', copied: b.traced });
+    }
+    if (abl(b) === 'intimidate') {
+      ev.push({ kind: 'ability', who: b.side, ability: 'intimidate' });
+      applyStages(foe, { atk: -1 }, ev, true);
+    }
+    return ev;
+  }
+  /** Efeitos de contato (golpe físico) de quem levou o golpe em quem bateu. */
+  function contactAbilities(att, def, ev, rng) {
+    const a = abl(def);
+    if (!a || att.c.hp <= 0) return;
+    const roll = rng();
+    const st =
+      a === 'static' && roll < 0.3
+        ? 'paralisia'
+        : a === 'poison_point' && roll < 0.3
+          ? 'veneno'
+          : a === 'flame_body' && roll < 0.3
+            ? 'queimadura'
+            : a === 'effect_spore' && roll < 0.1
+              ? ['sono', 'paralisia', 'veneno'][Math.floor(rng() * 3)]
+              : null;
+    if (st && !att.c.status && !statusImmune(att, st)) {
+      ev.push({ kind: 'ability', who: def.side, ability: a });
+      applyStatus(att, st, null, ev, true);
+    }
+    if (a === 'rough_skin') {
+      const amount = Math.min(att.c.hp, Math.max(1, Math.floor(maxHp(att.c) / 16)));
+      att.c.hp -= amount;
+      ev.push({ kind: 'ability', who: def.side, ability: a });
+      ev.push({ kind: 'recoil', who: att.side, amount });
+    }
+  }
+  /** Synchronize: quem passou veneno/paralisia/queimadura recebe de volta. */
+  function syncBack(def, att, status, ev) {
+    if (
+      abl(def) === 'synchronize' &&
+      ['veneno', 'paralisia', 'queimadura'].includes(status) &&
+      !att.c.status &&
+      att.c.hp > 0
+    ) {
+      ev.push({ kind: 'ability', who: def.side, ability: 'synchronize' });
+      applyStatus(att, status, null, ev, true);
     }
   }
 
@@ -2498,6 +2673,12 @@
       return true;
     if (status === 'congelado' && t.includes('gelo')) return true;
     if (move && move.powder && t.includes('planta')) return true;
+    const a = abl(target);
+    if (status === 'sono' && (a === 'insomnia' || a === 'vital_spirit')) return true;
+    if (status === 'paralisia' && a === 'limber') return true;
+    if (status === 'veneno' && a === 'immunity') return true;
+    if (status === 'queimadura' && a === 'water_veil') return true;
+    if (status === 'congelado' && a === 'magma_armor') return true;
     return false;
   }
 
@@ -2553,12 +2734,38 @@
   function moveDamage(att, def, id, rng = Math.random) {
     const m = MOVES[id];
     const physical = m.cat === 'fisico';
-    const crit = rng() < CRIT_RATE[critStage(att, m)];
-    const A = effStat(att, physical ? 'atk' : 'mag', { ignoreDrops: crit });
-    const D = effStat(def, physical ? 'def' : 'res', { ignoreBoosts: crit });
-    const mult = m.typeless ? 1 : typeMult(m.type, typesOf(def.c));
+    const aa = abl(att),
+      da = abl(def);
+    const crit =
+      rng() < CRIT_RATE[critStage(att, m)] &&
+      da !== 'battle_armor' &&
+      da !== 'shell_armor';
+    let A = effStat(att, physical ? 'atk' : 'mag', { ignoreDrops: crit });
+    let D = effStat(def, physical ? 'def' : 'res', { ignoreBoosts: crit });
+    // habilidades de quem bate e de quem leva
+    if (physical && (aa === 'huge_power' || aa === 'pure_power')) A *= 2;
+    if (physical && aa === 'hustle') A *= 1.5;
+    if (physical && aa === 'guts' && att.c.status) A *= 1.5;
+    if (physical && da === 'marvel_scale' && def.c.status) D *= 1.5;
+    let mult = m.typeless ? 1 : typeMult(m.type, typesOf(def.c));
+    // imunidades por habilidade (a absorção acontece no useMove)
+    if (
+      !m.typeless &&
+      ((m.type === 'terra' && da === 'levitate') ||
+        (m.type === 'fogo' && da === 'flash_fire') ||
+        (m.type === 'eletrico' && da === 'volt_absorb') ||
+        (m.type === 'agua' && da === 'water_absorb'))
+    )
+      mult = 0;
     const stab = !m.typeless && typesOf(att.c).includes(m.type) ? 1.5 : 1;
-    const burn = physical && att.c.status === 'queimadura' ? 0.5 : 1;
+    const burn =
+      physical && att.c.status === 'queimadura' && aa !== 'guts' ? 0.5 : 1;
+    // Overgrow/Blaze/Torrent/Swarm (1/3 do HP), Flash Fire ativado, Thick Fat
+    const pinchType = { overgrow: 'planta', blaze: 'fogo', torrent: 'agua', swarm: 'inseto' }[aa];
+    let abMult = 1;
+    if (pinchType === m.type && att.c.hp <= maxHp(att.c) / 3) abMult *= 1.5;
+    if (att.flashFire && m.type === 'fogo') abMult *= 1.5;
+    if (da === 'thick_fat' && (m.type === 'fogo' || m.type === 'gelo')) abMult *= 0.5;
     // itens de quem ataca
     const h = heldOf(att);
     let item = 1;
@@ -2593,6 +2800,7 @@
           (crit ? 1.5 : 1) *
           burn *
           item *
+          abMult *
           ((physical ? def.reflect : def.lightScreen) && !crit ? 0.5 : 1) * // Reflect / Light Screen
           rand(rng, 0.85, 1),
       ),
@@ -2600,9 +2808,22 @@
     return { amount, crit, mult };
   }
 
-  function applyStages(target, changes, ev) {
+  function applyStages(target, changes, ev, fromFoe = false) {
     for (const [stat, delta] of Object.entries(changes)) {
       if (!STAGES.includes(stat)) continue; // atributo sem estágio de batalha (ex.: hp): ignora
+      // habilidades que seguram a queda (só contra o oponente)
+      const a = abl(target);
+      if (
+        fromFoe &&
+        delta < 0 &&
+        (a === 'clear_body' ||
+          a === 'white_smoke' ||
+          (a === 'hyper_cutter' && stat === 'atk') ||
+          (a === 'keen_eye' && stat === 'acc'))
+      ) {
+        ev.push({ kind: 'ability', who: target.side, ability: a, blocked: stat });
+        continue;
+      }
       const before = target.stages[stat];
       target.stages[stat] = clamp(before + delta, -6, 6);
       ev.push({
@@ -2659,7 +2880,7 @@
    */
   /** Confusão: 2 a 5 turnos. quiet = não avisa quando falha (efeito secundário). */
   function confuse(target, ev, quiet = false) {
-    if (target.confused > 0 || target.c.hp <= 0) {
+    if (target.confused > 0 || target.c.hp <= 0 || abl(target) === 'own_tempo') {
       if (!quiet) ev.push({ kind: 'fail', who: target.side });
       return false;
     }
@@ -2746,13 +2967,13 @@
         });
       }
     }
-    if (hz.spikes > 0 && c.hp > 0 && !typesOf(c).includes('voador')) {
+    if (hz.spikes > 0 && c.hp > 0 && grounded(b)) {
       const frac = [0, 1 / 8, 1 / 6, 1 / 4][Math.min(3, hz.spikes)];
       const amount = Math.min(c.hp, Math.max(1, Math.floor(mx * frac)));
       c.hp -= amount;
       ev.push({ kind: 'hazardDamage', who: b.side, hazard: 'spikes', amount });
     }
-    if (hz.toxic > 0 && c.hp > 0 && !typesOf(c).includes('voador')) {
+    if (hz.toxic > 0 && c.hp > 0 && grounded(b)) {
       // Toxic Spikes: quem é de veneno (e pisa no chão) recolhe os espinhos; os outros se envenenam
       if (typesOf(c).includes('veneno')) {
         hz.toxic = 0;
@@ -2760,7 +2981,7 @@
       } else
         applyStatus(b, 'veneno', { badPoison: hz.toxic >= 2 }, ev, true);
     }
-    if (hz.web && c.hp > 0 && !typesOf(c).includes('voador')) {
+    if (hz.web && c.hp > 0 && grounded(b)) {
       // Sticky Web: quem pisa na teia perde 1 estágio de Velocidade
       ev.push({ kind: 'webbed', who: b.side });
       applyStages(b, { spd: -1 }, ev);
@@ -2787,7 +3008,7 @@
 
       // Status que impedem de agir
       if (c.status === 'sono') {
-        c.sleep = (c.sleep || 1) - 1;
+        c.sleep = (c.sleep || 1) - (abl(att) === 'early_bird' ? 2 : 1); // Early Bird: acorda 2× mais rápido
         if (c.sleep > 0 && !(MOVES[id] && MOVES[id].needsSleep)) {
           // Snore: o único que sai dormindo
           ev.push({ kind: 'cant', who: att.side, why: 'sono' });
@@ -2844,7 +3065,10 @@
     )
       id = 'debater';
     const m = MOVES[id];
-    if (id !== 'debater' && !fromCharge && !free) c.pp[id]--;
+    if (id !== 'debater' && !fromCharge && !free) {
+      c.pp[id]--;
+      if (abl(def) === 'pressure' && c.pp[id] > 0) c.pp[id]--; // Pressure: gasta 2 PP
+    }
     // charge (ex.: um raio de sol): primeiro turno só prepara, o golpe sai no turno seguinte
     if (m.charge && !fromCharge) {
       att.charging = id;
@@ -3032,6 +3256,21 @@
       ev.push({ kind: 'protected', who: def.side });
       return ev;
     }
+    // Damp: ninguém explode
+    if (m.selfKO && m.power > 0 && (abl(att) === 'damp' || abl(def) === 'damp')) {
+      const who = abl(def) === 'damp' ? def : att;
+      ev.push({ kind: 'ability', who: who.side, ability: 'damp' });
+      return failNow();
+    }
+    // Soundproof (golpe de som) e Sturdy (nocaute) não pegam
+    if (
+      (SOUND_MOVES.has(id) && abl(def) === 'soundproof') ||
+      (m.ohko && abl(def) === 'sturdy')
+    ) {
+      ev.push({ kind: 'ability', who: def.side, ability: abl(def) });
+      ev.push({ kind: 'immune', who: def.side });
+      return ev;
+    }
     if (m.needsTargetSleep && def.c.status !== 'sono') return failNow(); // Dream Eater: só em quem dorme
     if (
       !selfTarget &&
@@ -3065,7 +3304,27 @@
     } else if (m.cat !== 'status') {
       const r = moveDamage(att, def, id, rng);
       if (r.mult === 0) {
-        // tipo imune (ex.: Normal em Fantasma, Elétrico em Terra): não faz nada
+        // tipo imune (ex.: Normal em Fantasma, Elétrico em Terra): não faz nada. Por habilidade: absorve
+        const da = abl(def);
+        if (
+          (da === 'volt_absorb' && m.type === 'eletrico') ||
+          (da === 'water_absorb' && m.type === 'agua')
+        ) {
+          ev.push({ kind: 'ability', who: def.side, ability: da });
+          const h = Math.min(maxHp(def.c) - def.c.hp, Math.floor(maxHp(def.c) / 4));
+          if (h > 0) {
+            def.c.hp += h;
+            ev.push({ kind: 'heal', who: def.side, amount: h });
+          }
+          return ev;
+        }
+        if (da === 'flash_fire' && m.type === 'fogo') {
+          def.flashFire = true;
+          ev.push({ kind: 'ability', who: def.side, ability: da });
+          return ev;
+        }
+        if (da === 'levitate' && m.type === 'terra')
+          ev.push({ kind: 'ability', who: def.side, ability: da });
         ev.push({ kind: 'immune', who: def.side });
         return ev;
       }
@@ -3132,7 +3391,13 @@
       def.hitThisTurn = { amount: dealt, cat: m.cat }; // pra Counter / Mirror Coat
       checkBerry(def, ev);
       if (m.recharge) att.mustRecharge = true;
-      if (m.drain && dealt > 0) {
+      if (m.drain && dealt > 0 && abl(def) === 'liquid_ooze') {
+        // Liquid Ooze: sugar machuca
+        const h = Math.min(c.hp, Math.max(1, Math.floor(dealt * m.drain)));
+        c.hp -= h;
+        ev.push({ kind: 'ability', who: def.side, ability: 'liquid_ooze' });
+        ev.push({ kind: 'recoil', who: att.side, amount: h });
+      } else if (m.drain && dealt > 0) {
         const h = Math.min(
           maxHp(c) - c.hp,
           Math.max(1, Math.floor(dealt * m.drain)),
@@ -3142,11 +3407,12 @@
           ev.push({ kind: 'heal', who: att.side, amount: h, drain: true });
         }
       }
-      if (m.recoil && dealt > 0) {
+      if (m.recoil && dealt > 0 && abl(att) !== 'rock_head') {
         const rc = Math.min(c.hp, Math.max(1, Math.floor(dealt * m.recoil)));
         c.hp -= rc;
         ev.push({ kind: 'recoil', who: att.side, amount: rc });
       }
+      if (m.cat === 'fisico' && dealt > 0) contactAbilities(att, def, ev, rng); // Static, Rough Skin...
       if (heldOf(att).orb && dealt > 0 && c.hp > 0) {
         // Orbe Vital cobra 10% do HP
         const oc = Math.min(c.hp, Math.max(1, Math.floor(maxHp(c) / 10)));
@@ -3162,11 +3428,16 @@
       checkBerry(att, ev);
       // efeito secundário (com chance), só se o alvo ainda está de pé
       const e = m.effect;
-      if (e && def.c.hp > 0 && rng() < (e.chance ?? 1)) {
-        if (e.status) applyStatus(def, e.status, m, ev, true);
-        if (e.stat) applyStages(e.target === 'self' ? att : def, e.stat, ev);
-        if (e.confuse) confuse(def, ev, true);
-        if (e.flinch) def.flinch = true; // só faz efeito se o alvo ainda não agiu neste turno
+      // Serene Grace dobra a chance; Shield Dust bloqueia o que cairia no alvo
+      const chance = (e && e.chance != null ? e.chance : 1) * (abl(att) === 'serene_grace' ? 2 : 1);
+      const dust = abl(def) === 'shield_dust';
+      if (e && def.c.hp > 0 && rng() < chance) {
+        if (e.status && !dust && applyStatus(def, e.status, m, ev, true))
+          syncBack(def, att, e.status, ev);
+        if (e.stat && (e.target === 'self' || !dust))
+          applyStages(e.target === 'self' ? att : def, e.stat, ev, e.target !== 'self');
+        if (e.confuse && !dust) confuse(def, ev, true);
+        if (e.flinch && !dust && abl(def) !== 'inner_focus') def.flinch = true; // só faz efeito se o alvo ainda não agiu neste turno
       }
       if (
         def.c.status === 'congelado' &&
@@ -3222,8 +3493,10 @@
         } else ev.push({ kind: 'fail', who: att.side });
       }
       const e = m.effect;
-      if (e && e.status) applyStatus(def, e.status, m, ev);
-      if (e && e.stat) applyStages(e.target === 'self' ? att : def, e.stat, ev);
+      if (e && e.status && applyStatus(def, e.status, m, ev))
+        syncBack(def, att, e.status, ev);
+      if (e && e.stat)
+        applyStages(e.target === 'self' ? att : def, e.stat, ev, e.target !== 'self');
       if (e && e.confuse) confuse(def, ev, !!e.stat);
       if (e && e.crit) {
         const before = att.critStage;
@@ -3300,8 +3573,15 @@
         Math.max(1, Math.floor(maxHp(c) * b.seeded)),
       );
       c.hp -= amount;
-      const healed = Math.min(maxHp(foe.c) - foe.c.hp, amount);
-      foe.c.hp += healed;
+      let healed = Math.min(maxHp(foe.c) - foe.c.hp, amount);
+      if (abl(b) === 'liquid_ooze') {
+        // Liquid Ooze: a semente machuca quem semeou
+        healed = 0;
+        const hurt = Math.min(foe.c.hp, amount);
+        foe.c.hp -= hurt;
+        ev.push({ kind: 'ability', who: b.side, ability: 'liquid_ooze' });
+        ev.push({ kind: 'recoil', who: foe.side, amount: hurt });
+      } else foe.c.hp += healed;
       ev.push({ kind: 'seedDrain', who: b.side, by: foe.side, amount, healed });
       if (c.hp <= 0) {
         ev.push({ kind: 'faint', who: b.side });
@@ -3335,6 +3615,17 @@
         what: 'leftovers',
         amount: h,
       });
+    }
+    if (c.hp > 0 && abl(b) === 'speed_boost' && b.stages.spd < 6) {
+      ev.push({ kind: 'ability', who: b.side, ability: 'speed_boost' });
+      applyStages(b, { spd: 1 }, ev);
+    }
+    if (c.hp > 0 && c.status && abl(b) === 'shed_skin' && Math.random() < 1 / 3) {
+      ev.push({ kind: 'ability', who: b.side, ability: 'shed_skin' });
+      ev.push({ kind: 'cured', who: b.side, status: c.status });
+      c.status = null;
+      c.sleep = 0;
+      b.toxic = 0;
     }
     checkBerry(b, ev);
     return ev;
@@ -3801,6 +4092,36 @@
       }
     }
     return best || 'debater';
+  }
+
+  /** Saindo da luta (troca): Natural Cure cura o status. Devolve true se curou. */
+  function switchOut(b) {
+    if (b && b.c.status && abl(b) === 'natural_cure') {
+      b.c.status = null;
+      b.c.sleep = 0;
+      return true;
+    }
+    return false;
+  }
+  // Pickup: depois de vencer, quem tem Pickup e não segura nada às vezes acha um item (vai pra mochila)
+  const PICKUP_ITEMS = ['potion', 'super_potion', 'antidote', 'paralyze_heal', 'awakening', 'full_heal', 'ether', 'revive', 'hyper_potion', 'rare_candy', 'nugget'];
+  function pickupFinds(state, rng = Math.random) {
+    const out = [];
+    for (const c of state.team) {
+      if (c.hp <= 0 || c.held || abilityOf(c) !== 'pickup' || rng() >= 0.1) continue;
+      const pool = PICKUP_ITEMS.filter((id) => SHOP[id] || HELD[id]);
+      const lvTier = Math.min(pool.length, 3 + Math.floor(c.level / 12));
+      const item = pool[randInt(rng, 0, lvTier - 1)];
+      state.items[item] = (state.items[item] || 0) + 1;
+      out.push({ c, item });
+    }
+    return out;
+  }
+  /** Multiplicador de encontros pelo líder (Stench menos, Illuminate mais). */
+  function encounterMult(state) {
+    const lead = getLead(state);
+    const a = lead && abilityOf(lead);
+    return a === 'stench' ? 0.5 : a === 'illuminate' ? 2 : 1;
   }
 
   /** Limpa o que só vale durante a luta (status some depois da batalha, pra não incomodar no idle). */
@@ -5188,6 +5509,8 @@
    * (velocidade do líder × 128 / velocidade do selvagem + 30 por tentativa anterior) / 256.
    */
   function fleeChance(bl, bw, tries = 0) {
+    if (abl(bl) === 'run_away') return 1; // Run Away: sempre foge
+    if (trappedBy(bl, bw)) return 0; // Arena Trap, Shadow Tag, Magnet Pull
     const a = effStat(bl, 'spd'),
       b = effStat(bw, 'spd');
     if (a >= b || b <= 0) return 1;
@@ -5588,6 +5911,14 @@
     endOfTurn,
     firstToAct,
     chooseMove,
+    ABILITIES,
+    abilityOf,
+    abilityInfo,
+    entryAbilities,
+    trappedBy,
+    switchOut,
+    pickupFinds,
+    encounterMult,
     trainerChoice,
     trainerUseItem,
     estDamage,

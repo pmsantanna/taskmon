@@ -201,6 +201,26 @@ entrar (selvagem não troca). **Transform** (Ditto, Mew): copia a forma, os tipo
 os estágios e os golpes do alvo (5 PP cada) até sair da luta; o sprite vira o do alvo, meio transparente e
 lavado. O bicho salvo não muda.
 
+### Habilidades
+
+Cada bicho tem uma **habilidade** (passiva), sorteada entre as da espécie quando nasce ou é capturado (como a
+natureza; evoluindo, vira a habilidade da mesma posição na nova forma). Quem tem qual vem do `.abilities` das
+espécies do banco; nome e descrição, do `db/habilidades.h` (o `abilities.h` do decomp). Aparece na EQUIPE
+(linha HABILIDADE; passe o mouse no ⓘ pra ver o que faz) e, quando age na luta, o nome sobe em cima do bicho.
+
+- **Ao entrar**: Intimidate (Ataque do oponente −1), Trace (copia a habilidade do oponente).
+- **Dano**: Overgrow/Blaze/Torrent/Swarm (1,5× no tipo com 1/3 do HP), Huge/Pure Power (Ataque 2×), Guts,
+  Hustle, Marvel Scale, Thick Fat, Battle/Shell Armor (sem crítico), Flash Fire, Compound Eyes.
+- **Imunidades**: Levitate (Terra e armadilhas do chão), Volt/Water Absorb (curam 1/4), Flash Fire, Sturdy
+  (golpes de nocaute), Soundproof, Insomnia, Vital Spirit, Limber, Immunity, Water Veil, Magma Armor, Own
+  Tempo, Inner Focus, Shield Dust, Clear Body, White Smoke, Hyper Cutter, Keen Eye.
+- **Contato** (golpe físico): Static, Poison Point, Flame Body, Effect Spore, Rough Skin.
+- **Outras**: Synchronize, Rock Head, Liquid Ooze, Damp, Serene Grace, Pressure, Speed Boost, Shed Skin,
+  Natural Cure (cura ao trocar), Early Bird, Arena Trap/Shadow Tag/Magnet Pull (prendem: sem TROCAR nem fuga),
+  Run Away (sempre foge), Pickup (acha item depois da luta), Stench/Illuminate (no líder: menos/mais selvagens).
+- Sem efeito aqui (avisado no painel): as de clima (Chlorophyll, Swift Swim, Sand Veil, Cloud Nine...) e as
+  que dependem do que o jogo não tem (Cute Charm, Oblivious, Lightning Rod, Sticky Hold).
+
 ### Treinadores de rota
 
 Andando num lugar com selvagens, às vezes (14% dos encontros, depois das 5 primeiras lutas) quem aparece é um

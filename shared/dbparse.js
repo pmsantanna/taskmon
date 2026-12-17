@@ -38,6 +38,7 @@
     if (/\[\s*MOVE_\w+\s*\]\s*=\s*_\(\s*"/.test(t)) return 'moveNames';
     if (/\{\s*EVO_[A-Z_]+\s*,/.test(t)) return 'evolutions';
     if (/\.baseHP\s*=/.test(t)) return 'stats';
+    if (/gAbilityNames\s*\[/.test(t)) return 'abilities';
     if (/sParty_\w+\s*\[\s*\]\s*=/.test(t)) return 'trainerParties';
     if (/\[\s*TRAINER_\w+\s*\]\s*=\s*\{[\s\S]*?\.trainerName\s*=/.test(t)) return 'trainers';
     return null;
@@ -97,7 +98,25 @@
       if (g) female = g[1] === 'PERCENT_FEMALE' ? Number(g[2]) / 100 : g[1] === 'MON_FEMALE' ? 1 : g[1] === 'MON_MALE' ? 0 : g[1] === 'MON_GENDERLESS' ? null : undefined;
       const eg = ch.match(/\.eggGroups\s*=\s*\{([^}]*)\}/);
       const eggs = eg ? [...new Set(eg[1].split(',').map((x) => x.trim().replace(/^EGG_GROUP_/, '').toLowerCase()).filter(Boolean))] : null;
-      if (!out[key(m[1])]) out[key(m[1])] = { ...stats, types, catchRate: num(ch, 'catchRate'), expYield: num(ch, 'expYield'), female, eggs, friendship: num(ch, 'friendship') };
+      // habilidades: .abilities = {ABILITY_OVERGROW, ABILITY_NONE} -> ['overgrow']
+      const ab = ch.match(/\.abilities\s*=\s*\{([^}]*)\}/);
+      const abilities = ab ? (ab[1].match(/ABILITY_\w+/g) || []).filter((x) => x !== 'ABILITY_NONE').map((x) => x.slice(8).toLowerCase()) : [];
+      if (!out[key(m[1])]) out[key(m[1])] = { ...stats, types, catchRate: num(ch, 'catchRate'), expYield: num(ch, 'expYield'), female, eggs, friendship: num(ch, 'friendship'), abilities };
+    }
+    return out;
+  }
+
+  /** abilities.h do decomp: { overgrow: { name: 'Overgrow', desc: 'Ups GRASS moves in a pinch.' } } */
+  function parseAbilities(text) {
+    const out = {};
+    const descs = {};
+    for (const m of String(text).matchAll(/s(\w+)Description\s*\[\s*\]\s*=\s*_\(\s*"([^"]*)"/g)) descs[m[1]] = m[2];
+    const ptr = {};
+    for (const m of String(text).matchAll(/\[\s*ABILITY_(\w+)\s*\]\s*=\s*s(\w+)Description/g)) ptr[m[1]] = descs[m[2]] || '';
+    const title = (s) => String(s).toLowerCase().replace(/(^|\s)([a-z])/g, (a, b, c) => b + c.toUpperCase());
+    for (const m of String(text).matchAll(/\[\s*ABILITY_(\w+)\s*\]\s*=\s*_\(\s*"([^"]*)"/g)) {
+      if (m[1] === 'NONE') continue;
+      out[m[1].toLowerCase()] = { name: title(m[2]), desc: (ptr[m[1]] || '').replace(/POKéMON/g, 'Pokémon') };
     }
     return out;
   }
@@ -269,7 +288,7 @@
 
   /** Lê vários arquivos { nome: texto } e junta tudo num só objeto (o que vai pro db-data.js). */
   function parseAll(files) {
-    const db = { species: {}, items: [], effects: {}, moves: {}, moveNames: {}, encounters: {}, trainers: {}, files: {} };
+    const db = { species: {}, items: [], effects: {}, moves: {}, moveNames: {}, encounters: {}, trainers: {}, abilities: {}, files: {} };
     const parties = {}, trainers = {};
     const texts = {};
     const sp = (k) => (db.species[k] = db.species[k] || {});
@@ -280,6 +299,7 @@
         if (kind === 'evolutions') for (const [k, v] of Object.entries(parseEvolutions(text))) sp(k).evolutions = v;
         else if (kind === 'learnsets') for (const [k, v] of Object.entries(parseLearnsets(text))) sp(k).learnset = v;
         else if (kind === 'stats') for (const [k, v] of Object.entries(parseStats(text))) sp(k).stats = v;
+        else if (kind === 'abilities') Object.assign(db.abilities, parseAbilities(text));
         else if (kind === 'items') db.items = parseItems(text);
         else if (kind === 'effects') Object.assign(db.effects, JSON.parse(text));
         else if (kind === 'moves') Object.assign(db.moves, parseMoves(text));
@@ -306,7 +326,7 @@
     return db;
   }
 
-  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseMoves, parseMoveNames, parseDexTexts, parseDexEntries, parseTmhm, parseEncounters, parseTrainerParties, parseTrainers, parseAll };
+  const api = { key, detect, parseEvolutions, parseLearnsets, parseStats, parseItems, parseMoves, parseMoveNames, parseDexTexts, parseDexEntries, parseTmhm, parseEncounters, parseTrainerParties, parseTrainers, parseAbilities, parseAll };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DBParse = api;
 })(typeof window !== 'undefined' ? window : globalThis);
