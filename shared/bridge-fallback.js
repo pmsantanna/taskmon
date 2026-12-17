@@ -85,6 +85,10 @@
     dragStart: () => {},
     dragEnd: () => (listeners.dragEnd || []).forEach((cb) => cb({ moved: false })),
     onDragEnd: (cb) => { (listeners.dragEnd = listeners.dragEnd || []).push(cb); },
+    // no navegador a largura é a da aba (a alça não faz nada)
+    resizeStart: () => {},
+    resizeEnd: () => (listeners.resizeEnd || []).forEach((cb) => cb({ moved: false })),
+    onResizeEnd: (cb) => { (listeners.resizeEnd = listeners.resizeEnd || []).push(cb); },
     stripScale: () => {},
     stripWidth: () => {},
     // ?mirror=1 na URL testa a faixa espelhada (lado direito da tela)

@@ -108,7 +108,12 @@ No Windows dá pra chamar direto: `scripts\build-docker.cmd` (ele abre o WSL na 
 - **Soltar** (Baú): filtre por espécie, natureza (é / não é / neutra), faixa de IV %, brilhante e sexo;
   ligue **MARCAR** e clique nos bichos (ou "Marcar filtro") e solte. Trancados 🔒 nunca saem. Como no
   Legends: Arceus, soltar dá itens de esforço (30% por bicho) e algumas moedas.
-- O cursor não muda em cima da faixa; só em cima do selvagem que dá pra capturar ele vira a cápsula.
+- O cursor não muda em cima da faixa; só em cima do selvagem que dá pra capturar ele vira a cápsula, e na
+  borda aberta (longe do card) vira ↔.
+- **Largura**: arraste a borda aberta da faixa (aparece uma alça com o mouse em cima) pra alargar ou estreitar;
+  a borda do card fica parada e a largura fica salva (nunca menos que o necessário pra equipe caber). A cena
+  se centraliza na largura: a fila, o líder e o selvagem (com o espaço do treinador, ou do menu de golpes na
+  luta por turnos) ficam no meio do espaço entre o card e a borda.
 - **Arraste a faixa** pelo chão ou pela barrinha recolhida, pra qualquer lugar
   (até pra outro monitor), inclusive descendo por cima da barra de tarefas; a posição fica salva.
   Dois ímãs: encostada em cima da barra, ou com a grama alinhada na linha da barra (a terra por cima dela). **Ctrl + roda do mouse** em cima dela muda o tamanho

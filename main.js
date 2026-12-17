@@ -100,7 +100,7 @@ const sameBounds = (a, b) =>
  */
 let placeTimers = [];
 function placeStrip({ force = false } = {}) {
-  if (!alive(strip) || drag) return;
+  if (!alive(strip) || drag || resizing) return;
   placeTimers.forEach(clearTimeout);
   const apply = () => {
     if (!alive(strip)) return;
@@ -164,6 +164,47 @@ function dragEnd() {
     placeStrip({ force: true }); // encaixa dentro da área útil (e acerta o tamanho no monitor novo)
   }
   strip.webContents.send('strip:dragEnd', { moved });
+}
+
+// Largura: a alça na borda aberta da faixa (longe do card). Arrastando, a janela cresce/encolhe desse lado
+// (a borda do card fica parada); soltou, vira a largura da bandeja (config.width, em px do design). Nunca
+// menor que a largura que a faixa pediu pra caber a equipe (wantWidth).
+let resizing = null, resizeTimer = null;
+function resizeStart() {
+  if (resizing || drag || !alive(strip)) return;
+  const p = screen.getCursorScreenPoint();
+  resizing = { sx: p.x, b: strip.getBounds(), t: Date.now(), moved: false };
+  clearInterval(resizeTimer);
+  resizeTimer = setInterval(resizeStep, 16);
+}
+function resizeStep() {
+  if (!resizing || !alive(strip)) return resizeEnd();
+  if (mouseButton && !mouseButton().down && Date.now() - resizing.t > 60) return resizeEnd();
+  if (Date.now() - resizing.t > 60000) return resizeEnd(); // trava de segurança
+  const p = screen.getCursorScreenPoint(), b = resizing.b;
+  const dx = p.x - resizing.sx;
+  if (!resizing.moved && Math.abs(dx) < 3) return;
+  resizing.moved = true;
+  const wa = screen.getDisplayMatching(b).workArea;
+  const minW = Math.round(Math.max(360, wantWidth || 0) * (b.height / STRIP_H));
+  let x = b.x, w;
+  if (stripMirrored()) w = Math.max(minW, Math.min(b.width + dx, wa.x + wa.width - b.x)); // card à esquerda: borda aberta à direita
+  else { w = Math.max(minW, Math.min(b.width - dx, b.x + b.width - wa.x)); x = b.x + b.width - w; }
+  strip.setBounds({ x, y: b.y, width: w, height: b.height });
+}
+function resizeEnd() {
+  clearInterval(resizeTimer);
+  if (!resizing) return;
+  const moved = resizing.moved;
+  resizing = null;
+  if (!alive(strip)) return;
+  if (moved) {
+    const b = strip.getBounds();
+    config.width = Math.max(360, Math.round(b.width / (b.height / STRIP_H)));
+    saveConfig();
+    placeStrip({ force: true });
+  }
+  strip.webContents.send('strip:resizeEnd', { moved });
 }
 
 // Tamanho = pixels da tela por pixel de arte (1 a 4). Sem escolha ainda, sai do "scale" antigo.
@@ -706,6 +747,8 @@ ipcMain.on('strip:clickthrough', (_e, ignore) => {
 ipcMain.on('panel:open', (_e, section) => showPanel(section));
 ipcMain.on('strip:dragStart', dragStart);
 ipcMain.on('strip:dragEnd', dragEnd);
+ipcMain.on('strip:resizeStart', resizeStart);
+ipcMain.on('strip:resizeEnd', resizeEnd);
 ipcMain.on('strip:scale', (_e, dir) => stepScale(dir));
 ipcMain.on('strip:width', (_e, w) => {
   w = Math.max(360, Math.round(Number(w) || 0));

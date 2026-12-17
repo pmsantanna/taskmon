@@ -92,14 +92,20 @@
     sceneFlip = !mirror;                                // mirror = card à esquerda (vem do main)
     // etiquetas centralizadas em cima de cada um (até ~140 de largura): o líder sozinho se afasta um
     // pouco do card e o selvagem fica longe o bastante pras duas etiquetas não se encostarem
-    leadX = snap(Math.max(CARD + 12 + GAP * (n - 1), CARD + 40));
+    const baseLead = snap(Math.max(CARD + 12 + GAP * (n - 1), CARD + 40));
+    // Centraliza a cena na largura da faixa: a fila + o líder + o selvagem + o que fica depois dele (o
+    // treinador, ou o menu de golpes na luta por turnos) no meio do espaço entre o card e a borda aberta.
+    const turnMenu = state.settings.battleMode === 'turno' || (typeof sim !== 'undefined' && sim && leaderFight());
+    const after = turnMenu ? 14 + 192 + 12 : 26 + BOX / 2 + 12;
+    const slack = DW - 12 - (baseLead + TAG_GAP + BOX + after);
+    leadX = snap(baseLead + Math.max(0, slack / 2));
     wildTargetX = leadX + TAG_GAP;
     fieldX0 = Math.round(DW - fieldW);                  // início (lógico) da parte visível do chão
     enterX = DW + 10;                                   // o selvagem entra pela borda aberta
     // largura mínima pra caber a fila inteira (a largura normal vem da bandeja)
     let need = 24 + GAP * (n - 1) + TAG_GAP + BOX + 60 + CARD;
     // luta por turnos: o painel de golpes (Turno H) fica no lado aberto e não pode cobrir o selvagem
-    if (state.settings.battleMode === 'turno' || (typeof sim !== 'undefined' && sim && leaderFight())) need = Math.max(need, leadX + TAG_GAP + BOX + 14 + 192 + 12);
+    if (turnMenu) need = Math.max(need, baseLead + TAG_GAP + BOX + 14 + 192 + 12);
     if (need !== layout.need) { layout.need = need; if (bridge.stripWidth) bridge.stripWidth(need); }
     if (sim && sim.wild && FIGHTING.includes(sim.phase)) sim.wildX = wildTargetX;
   }
@@ -119,6 +125,7 @@
   A.onChange(() => StripUI.icons());
   // fontes de pixel antes do primeiro desenho (sem travar se demorarem)
   let sim = null; // definido logo abaixo; layout() checa
+  let resizing = false; // arrastando a alça de largura (borda aberta)
   await Promise.race([
     Promise.all([...[500, 600, 700].map((w) => document.fonts.load(`${w} 16px "Pixelify Sans"`)), document.fonts.load('14px Silkscreen')]).catch(() => {}),
     new Promise((r) => setTimeout(r, 1500)),
@@ -2380,6 +2387,19 @@
   }
 
   // avanço no ataque: o líder vai 20 px pra frente, o selvagem 16 px pra trás (pro lado do líder)
+  // ---------- Alça de largura ----------
+  // Na borda aberta: três tracinhos verticais que aparecem com o mouse em cima (ou arrastando).
+  function drawGrip() {
+    if (!sim.gripHover && !resizing) return;
+    const x = groundW - 8, y0 = FEET - 52;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,12,14,0.55)';
+    ctx.fillRect(x - 4, y0 - 4, 12, 64);
+    ctx.fillStyle = '#e0a040';
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 7; j++) ctx.fillRect(x - 2 + i * 4, y0 + j * 8, 2, 4);
+    ctx.restore();
+  }
+
   // ---------- Clima ----------
   // Clima natural do lugar (G.rollZoneWeather): sorteado ao chegar e de 3 a 6 minutos depois, andando. A
   // luta começa com ele; golpes e habilidades mudam o da luta (sim.field.weather). Desenhado por cima da cena.
@@ -2809,6 +2829,7 @@
     drawEventFx();
     drawFlyFx(team);
     drawWeather();
+    drawGrip();
     if (anim && animX != null) {
       if (anim.t < EVO_S) drawEvolution(animX, anim);
       else { // mostrando o bicho evoluído, com umas faíscas no começo
@@ -3151,6 +3172,8 @@
     const fy = (y - oy) / k - SCENE_DY;
     if (sceneFlip) fx = axis - fx;
     if (fx < 0 || fx > groundW) return null;
+    // alça de largura: a borda aberta da faixa (do chão pra cima, na altura da cena)
+    if (fx >= groundW - 12 && fy >= GROUND_Y - 70) return 'resize';
     if (fy >= FEET - BOX_H - 14 && fy <= FEET + 4) { // bicho + barrinhas em cima dele
       if (fx >= leadX + 8 && fx <= leadX + BOX - 8) return 'lead';
       if (sim.wild && !sim.gym && ['fight', 'down'].includes(sim.phase) && fx >= sim.wildX + 6 && fx <= sim.wildX + BOX - 6) return 'wild';
@@ -3204,7 +3227,8 @@
     cursor = x == null ? null : { x, y };
     const hit = cursor ? hitTest(x, y) : null;
     // cursor normal em tudo; só em cima do selvagem que dá pra capturar vira a cápsula
-    document.body.style.cursor = hit === 'wild' ? captureCursor() : 'default';
+    document.body.style.cursor = hit === 'wild' ? captureCursor() : hit === 'resize' || resizing ? 'ew-resize' : 'default';
+    sim.gripHover = hit === 'resize';
     if (hit && /^bt:(mv|it|sw|bl):/.test(hit)) sim.selHit = hit; // Turno B: o golpe apontado fica escolhido
     if (!!hit === clickThrough) {
       clickThrough = !hit;
@@ -3280,11 +3304,24 @@
     if (from && !r.moved) act(from.x, from.y, 'clique');
     if (cursor) hover(cursor.x, cursor.y);
   });
+  // alça de largura: apertou, o main segue o cursor e muda a largura da janela até soltar
+  function startResize() {
+    if (resizing || dragging) return;
+    resizing = true;
+    if (bridge.resizeStart) bridge.resizeStart();
+  }
+  if (bridge.onResizeEnd) bridge.onResizeEnd(() => { resizing = false; layout(); if (cursor) hover(cursor.x, cursor.y); });
   window.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && DRAG_HITS.has(hitTest(e.clientX, e.clientY))) startDrag(e.clientX, e.clientY);
+    if (e.button !== 0) return;
+    const h = hitTest(e.clientX, e.clientY);
+    if (h === 'resize') startResize();
+    else if (DRAG_HITS.has(h)) startDrag(e.clientX, e.clientY);
   });
-  window.addEventListener('mouseup', () => { if (dragging) bridge.dragEnd(); });
-  window.addEventListener('click', (e) => { if (!DRAG_HITS.has(hitTest(e.clientX, e.clientY))) act(e.clientX, e.clientY, 'janela'); });
+  window.addEventListener('mouseup', () => {
+    if (resizing && bridge.resizeEnd) bridge.resizeEnd();
+    if (dragging) bridge.dragEnd();
+  });
+  window.addEventListener('click', (e) => { const h = hitTest(e.clientX, e.clientY); if (!DRAG_HITS.has(h) && h !== 'resize') act(e.clientX, e.clientY, 'janela'); });
   // Ctrl + roda do mouse em cima da faixa: muda o tamanho
   window.addEventListener('wheel', (e) => {
     if (!e.ctrlKey) return;
@@ -3294,7 +3331,9 @@
   // só leitura, pra diagnóstico/testes: o que está embaixo de um ponto da faixa
   window.__taskmon = { hit: (x, y) => hitTest(x, y), side: () => (mirror ? 'card à esquerda' : 'card à direita'), statFx: () => JSON.stringify(sim.statFx), moveFx: () => sim.moveFx.map((f) => `${f.type}@${f.who}`), evo: () => (sim.evoAnim ? sim.evoAnim.t : null), phase: () => sim.phase, drawScroll: () => drawScroll, flyT: () => (sim.fly ? sim.fly.t : null), log: () => (sim.log || []).slice(), field: () => JSON.stringify(sim.field || null), tf: () => JSON.stringify({ lead: sim.bl && sim.bl.tf, wild: sim.bw && sim.bw.tf }), gym: (id) => startGym(id), cmd: (line) => { runConsole(line); return (state.consoleLog || []).slice(-8).join('\n'); } };
   bridge.onPress((p) => {
-    if (DRAG_HITS.has(hitTest(p.x, p.y))) startDrag(p.x, p.y);
+    const h = hitTest(p.x, p.y);
+    if (h === 'resize') startResize();
+    else if (DRAG_HITS.has(h)) startDrag(p.x, p.y);
     else act(p.x, p.y, 'windows');
   });
 
