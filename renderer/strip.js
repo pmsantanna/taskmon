@@ -99,7 +99,7 @@
     // largura mínima pra caber a fila inteira (a largura normal vem da bandeja)
     let need = 24 + GAP * (n - 1) + TAG_GAP + BOX + 60 + CARD;
     // luta por turnos: o painel de golpes (Turno H) fica no lado aberto e não pode cobrir o selvagem
-    if (state.settings.battleMode === 'turno') need = Math.max(need, leadX + TAG_GAP + BOX + 14 + 192 + 12);
+    if (state.settings.battleMode === 'turno' || (typeof sim !== 'undefined' && sim && leaderFight())) need = Math.max(need, leadX + TAG_GAP + BOX + 14 + 192 + 12);
     if (need !== layout.need) { layout.need = need; if (bridge.stripWidth) bridge.stripWidth(need); }
     if (sim && sim.wild && FIGHTING.includes(sim.phase)) sim.wildX = wildTargetX;
   }
@@ -290,6 +290,7 @@
     delete sim.bubbles.cap;
     setPhase('walk');
     sim.encounterAt = nextEncounter();
+    layout(); // saiu do desafio de líder: a faixa volta à largura do ajuste
   }
 
   // ---------- Turnos (estilo original) ----------
@@ -346,10 +347,14 @@
   }
 
   // ---------- Luta por turnos ----------
+  // Desafio de líder (ginásio e Liga) é sempre por turnos, seja qual for o ajuste; treinador de rota e
+  // selvagem seguem o ajuste (AUTO/TURNO).
+  function leaderFight() { return !!(sim.gym && sim.gym.kind !== 'trainer'); }
+  function turnBased() { return G.isTurnBased(state) || leaderFight(); }
   // No modo 'turno' a luta para na vez do líder e mostra o menu: os golpes, CÁPSULA, ITEM, TROCAR e FUGIR.
   // sim.choosing = 'moves' | 'item' | 'swap' | 'faint' (desmaiou: escolher quem entra) | null
   /** Precisa perguntar? (carregando um golpe ou recarregando, o turno sai sozinho) */
-  const needsChoice = () => G.isTurnBased(state) && sim.bl && !sim.bl.charging && !sim.bl.mustRecharge && sim.bl.c.hp > 0;
+  const needsChoice = () => turnBased() && sim.bl && !sim.bl.charging && !sim.bl.mustRecharge && sim.bl.c.hp > 0;
   function openChoice(kind) {
     sim.choosing = kind;
     if (state.settings.collapsed) state.settings.collapsed = false; // recolhida: abre pra escolher
@@ -499,6 +504,7 @@
   function beginChallenge(gy, msg) {
     sim.gym = { ...gy, stage: 0, idx: 0 };
     sim.fieldKey = null; // desafio novo: chão limpo
+    if (gy.kind !== 'trainer') layout(); // líder: por turnos, a faixa precisa caber o menu de golpes
     if (state.settings.collapsed && gy.kind !== 'trainer') state.settings.collapsed = false; // treinador de rota: não abre a faixa
     toast(msg, 3.5, { kind: 'alert' });
     trainerEnters();
@@ -842,7 +848,7 @@
 
   function win() {
     const lead = G.getLead(state);
-    const res = G.rewardWin(state, sim.wild, Math.random, { manual: G.isTurnBased(state), deferEvolve: true, trainer: !!sim.gym }); // por turnos: XP padrão
+    const res = G.rewardWin(state, sim.wild, Math.random, { manual: turnBased(), deferEvolve: true, trainer: !!sim.gym }); // por turnos: XP padrão
     queuePendingEvolutions(); // evolui depois da luta, com a animação (o bicho só muda nela)
     sim.lastReward = res;
     sim.xpGain = res.xp;
@@ -939,14 +945,14 @@
     if (sim.gym) { // ginásio: o próximo de pé entra (por turnos, você escolhe); ninguém de pé = derrota
       const mates = aliveMates();
       if (gaveUp || !mates.length) { loseGym(gaveUp); return; }
-      if (!G.isTurnBased(state)) {
+      if (!turnBased()) {
         log(`${name(G.getLead(state))} desmaiou!`);
         switchIn(mates[0], true);
         sync();
         return;
       }
     }
-    if (!gaveUp && G.isTurnBased(state) && aliveMates().length) { // por turnos: escolhe quem entra
+    if (!gaveUp && turnBased() && aliveMates().length) { // por turnos: escolhe quem entra
       sim.queue = [];
       log(`${name(G.getLead(state))} desmaiou! Quem vai agora?`);
       openChoice('faint');
@@ -987,7 +993,7 @@
     const w = sim.wild;
     if (sim.capsule.success) {
       if (!sim.defeated) { // capturou no meio da luta (clique): ainda não tinha ganhado a XP
-        const res = G.rewardWin(state, w, Math.random, { manual: G.isTurnBased(state), deferEvolve: true });
+        const res = G.rewardWin(state, w, Math.random, { manual: turnBased(), deferEvolve: true });
         queuePendingEvolutions();
         sim.lastReward = res;
         handleXpEvents(res.events, G.getLead(state));
@@ -3063,7 +3069,7 @@
     const over = cursor && hitTest(cursor.x, cursor.y);
     const v = {
       width: W, height: 200 * k, starter: !state.starterChosen || !lead, collapsed: st.collapsed, cardClosed: st.cardClosed,
-      card: st.card, fieldW, caps, auto: G.isAuto(state), turn: G.isTurnBased(state), menu: null, ball: st.ball, ballIcon: ballIconUrl(st.ball),
+      card: st.card, fieldW, caps, auto: G.isAuto(state), turn: turnBased(), menu: null, ball: st.ball, ballIcon: ballIconUrl(st.ball),
       balls: sim.ballsOpen ? G.BALLS.filter((id) => (state.items[id] || 0) > 0 || id === st.ball).map((id) => ({ id, name: G.SHOP[id].name, qty: state.items[id] || 0, icon: ballIconUrl(id), on: id === st.ball, hint: G.ballText(id) })) : null, hot: over && !['lead', 'wild', 'drag', 'none'].includes(over) && !over.startsWith('mon:') ? over : null,
       tag: null, bubbles: [], prompt: null, toast: null, mirror, fieldX0: mirror ? fieldX0 : 0,
     };
@@ -3239,6 +3245,7 @@
     if (hit === 'card:next') st.card = { bichos: 'ovo', ovo: 'hoje', hoje: 'bichos' }[st.card] || 'bichos';
     if (hit === 'auto') G.toggleAuto(state);
     if (hit === 'battle') {
+      if (leaderFight()) { toast('Contra líderes a luta é sempre por turnos', 2.5); return; }
       G.toggleBattle(state);
       toast(G.isTurnBased(state) ? 'Luta por turnos: você escolhe cada ação' : 'Luta automática', 2.5);
       if (!G.isTurnBased(state) && sim.choosing) { sim.choosing = null; sim.turnT = 0.2; } // desligou no meio: segue sozinho

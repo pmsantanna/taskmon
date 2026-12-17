@@ -271,8 +271,10 @@ ginásio, o card da faixa e o MAPA mostram o botão **DESAFIAR**:
 - O líder manda o time um por um, na ordem do jogo original (espécies, níveis, golpes, item segurado e IVs vêm
   do `trainers.h` + `trainer_parties.h` do decomp na pasta `db/`). Em cima do bicho dele aparece o nome do
   líder e uma bolinha por bicho que falta.
-- Não dá pra capturar (CÁPSULA bloqueada) e FUGIR vira **DESISTIR**. Na luta automática, quem desmaia é
-  trocado pelo próximo de pé; por turnos, você escolhe. Todo mundo desmaiado = derrota: a equipe descansa e
+- A luta contra líderes (ginásio e Liga) é **sempre por turnos**, mesmo com o ajuste em AUTO: você escolhe cada
+  golpe e quem entra quando alguém desmaia (o botão AUTO/TURNO não troca no meio do desafio). Treinadores de
+  rota e selvagens seguem o ajuste.
+- Não dá pra capturar (CÁPSULA bloqueada) e FUGIR vira **DESISTIR**. Todo mundo desmaiado = derrota: a equipe descansa e
   dá pra tentar de novo. O status da sua equipe (veneno, sono, paralisia...) continua até o fim do desafio.
 - **IA dos treinadores** (ginásios e Liga): prevê o dano dos dois lados e quem age primeiro; mata quando dá
   (com prioridade se você for mais rápido), só gasta turno com armadilha, status ou subir atributo quando aguenta
